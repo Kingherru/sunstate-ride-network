@@ -1,3 +1,8 @@
+# Homepage full-screen photo slider
+- [x] Make the opening photo edge-to-edge and screen-filling on phones.
+- [x] Add the confirmed passenger-assistance photo with gentle directional fades on mobile and desktop.
+- [x] Provide accessible previous/next, pagination, swipe and reduced-motion behavior; verify phone, tablet and desktop.
+
 # Mobile menu and sign-in button presentation
 - [x] All seven mobile menu navigation links rendered as full-width outlined buttons matching Book a Trip / Call Us / Sign In.
 - [x] "Back to website" on the sign-in page and shared auth layout rendered as an outlined button.

@@ -1,29 +1,21 @@
 import {
   Accessibility, ArrowLeftRight, BadgePercent, BedSingle, CalendarPlus, ClipboardCheck, CreditCard, Footprints, LayoutDashboard, LayoutGrid, Network, Package, Truck, UserPlus, Users,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { HOME_IMAGES as IMG, LINKS } from "@/lib/site-config";
+import { LINKS } from "@/lib/site-config";
 import { btnAction, btnBlue, btnOnBlue } from "./buttons";
 import { HomeReveal } from "./HomeReveal";
+import { HeroSlider } from "./HeroSlider";
 import { publicFeatures } from '@/lib/feature-catalog';
 import { Link } from '@tanstack/react-router';
 
 export { btnAction as btnPrimary };
-
-function Img({ img, className, eager }: { img: (typeof IMG)[keyof typeof IMG]; className?: string; eager?: boolean }) {
-  return <img src={img.src} width={img.w} height={img.h} alt={img.alt} loading={eager ? "eager" : "lazy"} className={cn("h-full w-full object-cover", className)} />;
-}
 
 /* 1 — Hero */
 export function Hero() {
   return (
     <section aria-labelledby="hero-title" className="public-home-hero relative overflow-hidden bg-ds-primary text-ds-on-primary">
       <HomeReveal direction="right" className="public-hero-photo lg:absolute lg:inset-y-0 lg:right-0 lg:w-[55%]">
-        <div className="relative aspect-[16/10] lg:aspect-auto lg:h-full">
-          <Img img={IMG.hero} eager className="object-[35%_center]" />
-          {/* same-color fade: blue → transparent */}
-          <div aria-hidden className="public-hero-fade absolute inset-y-0 left-0 w-1/3" />
-        </div>
+        <HeroSlider />
       </HomeReveal>
       <div className="public-hero-content relative mfn-container pb-12 pt-4 lg:py-28">
         <HomeReveal direction="left" className="public-hero-copy max-w-2xl lg:max-w-[42%]">

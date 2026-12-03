@@ -35,8 +35,8 @@
   .public-header .public-header-actions a { font-size: .875rem; }
 }
 .theme-public .public-home-hero { border-bottom: 1px solid var(--public-on-blue-edge); }
-.public-hero-photo { padding: 1.25rem var(--mfn-gutter) 0; }
-.public-hero-photo > div { overflow: hidden; border: 1px solid var(--public-on-blue-edge); border-right: 3px solid var(--ds-accent); border-radius: var(--ds-radius-lg); box-shadow: var(--public-photo-depth); }
+.public-hero-photo { padding: 0; }
+.public-hero-photo > div { overflow: hidden; }
 .public-hero-fade { display: none; pointer-events: none; }
 .public-hero-copy p { max-width: 39rem; }
 .public-hero-copy h1 { font-size: 2rem; line-height: 1.1; letter-spacing: 0; }
@@ -45,7 +45,7 @@
 @media (min-width: 640px) { .public-hero-copy h1 { font-size: 2.75rem; } }
 @media (min-width: 1024px) {
   .public-hero-photo { padding: 1.75rem 1.75rem 1.75rem 0; }
-  .public-hero-photo > div { border-left: 0; border-radius: 0 var(--ds-radius-lg) var(--ds-radius-lg) 0; }
+  .public-hero-photo > div { border: 1px solid var(--public-on-blue-edge); border-left: 0; border-right: 3px solid var(--ds-accent); border-radius: 0 var(--ds-radius-lg) var(--ds-radius-lg) 0; box-shadow: var(--public-photo-depth); }
   .public-hero-fade { display: block; background: var(--public-image-fade); }
   .public-hero-content { display: flex; align-items: center; min-height: 36rem; padding-block: 4rem; }
   .public-hero-copy { max-width: 43%; }
