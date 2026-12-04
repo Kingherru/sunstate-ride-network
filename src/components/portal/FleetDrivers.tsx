@@ -13,7 +13,7 @@ import { useRecordEditAccess } from "@/components/portal/use-record-edit-access"
 import { listDrivers, listVehicles, getVehicleForEditing } from "@/lib/fleet.functions";
 import { listSharedPartnerDrivers, getOperatingLocation } from "@/lib/schedule-legs.functions";
 import { listMyDrivers } from "@/lib/schedule-board.functions";
-import { fleetRows, driverKind, vehiclesWithoutDriver, isOnVacation, type FleetDriver, type FleetVehicle } from "@/lib/fleet-table";
+import { fleetRows, driverKind, driverAreaLocation, vehiclesWithoutDriver, isOnVacation, type FleetDriver, type FleetVehicle } from "@/lib/fleet-table";
 
 type Section = "fleet" | "availability";
 export function FleetDrivers(_: { initial?: "vehicles" | "drivers" } = {}) {
@@ -39,11 +39,11 @@ function useFleetContext() {
   const { access } = useRouteContext({ strict: false }) as { access?: { primary?: { id?: string } } };
   const workspaceId = access?.primary?.id ?? "";
   const today = new Date().toISOString().slice(0, 10);
-  const rq = usePortalQuery({ queryKey: ["shared-partner-drivers", today, workspaceId], queryFn: () => listSharedPartnerDrivers({ data: { workspaceId, date: today } }), enabled: !!workspaceId && !preview.active });
-  const lq = usePortalQuery({ queryKey: ["operating-location", workspaceId], queryFn: () => getOperatingLocation({ data: { workspaceId } }), enabled: !!workspaceId && !preview.active });
+  const rq = usePortalQuery({ queryKey: ["shared-partner-drivers", today, workspaceId], queryFn: () => listSharedPartnerDrivers({ data: { workspaceId, date: today } }), enabled: preview.active || !!workspaceId, refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const lq = usePortalQuery({ queryKey: ["operating-location", workspaceId], queryFn: () => getOperatingLocation({ data: { workspaceId } }), enabled: preview.active || !!workspaceId });
   return { today, referrals: (rq.data ?? []) as Referral[], loc: (lq.data ?? { city: null, state: null, zip: null }) as Loc };
 }
-const locCells = (l: Loc | Referral) => <><td>{l.city || "—"}</td><td>{l.state || "—"}</td><td>{l.zip || "—"}</td></>;
+const locCells = (l: Loc | Referral) => <><td>{l.city || ""}</td><td>{l.state || ""}</td><td>{l.zip || ""}</td></>;
 const Kind = ({ kind }: { kind: keyof typeof KIND_LABEL }) => <span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span>;
 
 /** One compact table: each driver once, one line per assigned vehicle; referral drivers come from the existing opt-in sharing read. */
@@ -93,7 +93,7 @@ function FleetTable() {
               {i === 0 && <><td rowSpan={lines.length}><span className="inline-flex max-w-full items-center"><span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span><span className="truncate font-semibold">{d.first_name} {d.last_name}</span>{canDriver(d.id) && <Gear label={`Edit driver ${d.first_name} ${d.last_name}`} onClick={() => setEditing({ kind: "driver", row: d })} />}</span></td>
                 <td rowSpan={lines.length}>{d.phone || "—"}</td><td rowSpan={lines.length}>{d.email || "—"}</td></>}
               <td>{vehicleCell(v)}</td><td>{v ? VEHICLE_TYPE[v.vehicle_type ?? ""] ?? cap(v.vehicle_type) : "—"}</td>
-              {i === 0 && <>{[loc.city, loc.state, loc.zip].map((x, k) => <td key={k} rowSpan={lines.length}>{x || "—"}</td>)}<td rowSpan={lines.length}>{cap(d.status)}</td><td rowSpan={lines.length}>{away ? <StatusPill tone="yellow" status="Vacation" /> : availabilitySummary(d.availability)}</td></>}
+              {i === 0 && <>{(() => { const a = driverAreaLocation(d.regional_service_areas); return [a.city ?? loc.city, a.state ?? (a.zip ? null : loc.state), a.zip ?? loc.zip]; })().map((x, k) => <td key={k} rowSpan={lines.length}>{x || ""}</td>)}<td rowSpan={lines.length}>{cap(d.status)}</td><td rowSpan={lines.length}>{away ? <StatusPill tone="yellow" status="Vacation" /> : availabilitySummary(d.availability)}</td></>}
             </tr>);
           })}
           {referrals.map(r => <tr key={`ref-${r.driver_id}`}>
@@ -117,7 +117,7 @@ function Availability() {
     <tbody>{rows.length === 0 && referrals.length === 0 ? <tr><td colSpan={8} className="text-muted-foreground">No authorized drivers yet.</td></tr> : rows.map(d => {
       const kind = driverKind(d.employment_type);
       const vs = fleetRows([d], vehicles)[0]?.vehicles ?? [];
-      return <tr key={d.id}><td className="font-semibold">{d.first_name} {d.last_name}</td><td><span className="fleet-kind rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span></td><td>{cap(d.status)}</td><td>{vs.map(v => v.name).join(", ") || "—"}</td>{locCells(loc)}<td>{isOnVacation(d, today) ? <StatusPill tone="yellow" status={d.vacation_end && d.vacation_end < "2099-01-01" ? `Vacation through ${d.vacation_end.slice(0, 10)}` : "Vacation"} /> : availabilitySummary(d.availability)}</td></tr>;
+      return <tr key={d.id}><td className="font-semibold">{d.first_name} {d.last_name}</td><td><span className="fleet-kind rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span></td><td>{cap(d.status)}</td><td>{vs.map(v => v.name).join(", ") || "—"}</td>{(() => { const a = driverAreaLocation(d.regional_service_areas); return locCells({ city: a.city ?? loc.city, state: a.state ?? (a.zip ? null : loc.state), zip: a.zip ?? loc.zip }); })()}<td>{isOnVacation(d, today) ? <StatusPill tone="yellow" status={d.vacation_end && d.vacation_end < "2099-01-01" ? `Vacation through ${d.vacation_end.slice(0, 10)}` : "Vacation"} /> : availabilitySummary(d.availability)}</td></tr>;
     })}
     {referrals.map(r => <tr key={`ref-${r.driver_id}`}><td className="font-semibold">{r.display_name}</td><td><Kind kind="referral" /></td><td>Shared</td><td className="text-muted-foreground">Partner vehicle</td>{locCells(r)}<td>{r.day_start && r.day_end ? `Today ${r.day_start.slice(0, 5)}–${r.day_end.slice(0, 5)}` : "Not shared today"}</td></tr>)}</tbody></table></div></section>;
 }

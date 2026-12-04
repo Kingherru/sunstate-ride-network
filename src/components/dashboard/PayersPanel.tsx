@@ -8,6 +8,7 @@ import {DsButton} from '@/components/ds/controls';
 import {RegionalAddressFields} from '@/components/forms/RegionalAddressFields';
 import {PayerAgreement} from '@/components/portal/PayerAgreement';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { InlineFormShell } from '@/components/portal/InlineFormShell';
 import {useRecordEditAccess} from '@/components/portal/use-record-edit-access';
 
 type Payer = Awaited<ReturnType<typeof listMyPayers>>[number];
@@ -91,6 +92,7 @@ export function PayersPanel({ contacts = [] }: { contacts?: ContactOption[] }) {
 
       {editing && (!editing.id || canEdit(editing.id)) && (
         <PayerDialog
+          inline
           payer={editing}
           contacts={contacts}
           onClose={() => setEditing(null)}
@@ -101,7 +103,7 @@ export function PayersPanel({ contacts = [] }: { contacts?: ContactOption[] }) {
   );
 }
 
-export function PayerDialog({ payer, contacts, onClose, onSaved }: { payer: Partial<Payer>; contacts: ContactOption[]; onClose: () => void; onSaved: () => void }) {
+export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { payer: Partial<Payer>; contacts: ContactOption[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
   const [form, setForm] = useState<any>({
     name: payer.name ?? "",
     email: payer.email ?? "",
@@ -147,7 +149,7 @@ export function PayerDialog({ payer, contacts, onClose, onSaved }: { payer: Part
   const cap = "ds-label text-ds-primary";
 
   return (
-    <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose(); }}><DialogContent className="theme-portal !max-w-2xl"><DialogTitle className="uppercase text-ds-primary">{payer.id ? "Edit payer" : "New payer"}</DialogTitle>
+    <InlineFormShell inline={inline} busy={save.isPending} onClose={onClose} title={payer.id ? "Edit payer" : "New payer"}>
       <form
         onSubmit={(e) => { e.preventDefault(); save.mutate(); }}
         className="grid min-w-0 w-full gap-4 sm:grid-cols-2">
@@ -213,6 +215,6 @@ export function PayerDialog({ payer, contacts, onClose, onSaved }: { payer: Part
           </DsButton>
         </div>
       </form>
-    </DialogContent></Dialog>
+    </InlineFormShell>
   );
 }

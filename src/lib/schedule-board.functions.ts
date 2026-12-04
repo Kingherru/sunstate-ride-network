@@ -65,7 +65,7 @@ export const listMyDrivers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("drivers")
-      .select("id, first_name, last_name, status, employment_type, availability, vacation_start, vacation_end, service_capabilities, primary_vehicle_id, regional_service_areas")
+      .select("id, first_name, last_name, regional_service_areas, status, employment_type, availability, vacation_start, vacation_end, service_capabilities, primary_vehicle_id, regional_service_areas")
       .order("first_name");
     if (error) throw error;
     return data ?? [];

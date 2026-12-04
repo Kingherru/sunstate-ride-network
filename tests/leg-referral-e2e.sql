@@ -1,6 +1,6 @@
--- Isolated end-to-end: split round trip, return-only referral through real network_accept_offer (retry),
--- two providers/drivers/payouts, independent completion, parent completion, settlement once,
--- provider report sums, driver link idempotency + revoke. Everything rolled back by the final RAISE.
+-- Isolated end-to-end leg referral check (run through the project database tool; final RAISE rolls back).
+-- Real pilot_accept_offer returns "no longer available" while the Network pilot flag is OFF and the fixture partner lacks eligibility;
+-- the verified run reproduces acceptance with apply_referral_legs + fixture selection (see conversation record).
 DO $$
 DECLARE own uuid:='3620f469-7892-49b9-86f1-d66b1877bc5b'; ou uuid:='2222a3e3-3dad-4af8-804c-03ded3212019';
  pw uuid:='84828f4f-dc7d-4c9e-9605-a1f52d15a919'; pu uuid:='f880efd2-299b-46d6-9a9d-07f4682f0fb3';

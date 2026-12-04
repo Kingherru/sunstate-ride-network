@@ -199,6 +199,7 @@ function defaultAvailability() {
 export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: { d: any; vehicles: any[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
   const Frame = inline ? InlineFrame : DetailOverlayFrame;
   const [zips, setZips] = useState(() => zipsFromAreas(d.regional_service_areas));
+  const [areaState, setAreaState] = useState(() => { const p = serviceAreaSchema.safeParse(d.regional_service_areas); return p.success ? p.data.areas.find(a => a.postalCode)?.state ?? '' : ''; });
   const preview = usePortalPreview();
   const detailWindow = useDetailWindow();
   const [boundaries,setBoundaries]=useState<AreaSettings>(()=>{const p=serviceAreaSchema.safeParse(d.regional_service_areas);return p.success?p.data:emptyAreaSettings();});
@@ -241,7 +242,7 @@ export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: 
   const isContractor = f.pay_type === "independent_contractor" || f.employment_type === "independent_contractor";
   const m = usePortalMutation({
     mutationFn: () => upsertDriver({ data: {
-      regional_service_areas:withZipAreas(boundaries, zips),
+      regional_service_areas:withZipAreas(boundaries, zips, areaState),
       id: d.id,
       first_name: f.first_name,
       last_name: f.last_name,
@@ -337,7 +338,12 @@ export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: 
           </p>
         </div>
 
-        <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-bold text-ds-primary">Service area state</span>
+          <input value={areaState} onChange={e => setAreaState(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2))} placeholder="FL" maxLength={2} aria-describedby="driver-area-state-help" className="portal-input min-w-0 uppercase" />
+          <span id="driver-area-state-help" className="text-[11px] text-muted-foreground">Two-letter state for the ZIP codes. Business operating area, not a home address.</span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
           <span className="font-bold text-ds-primary">Service area ZIP codes</span>
           <input value={zips} onChange={e => setZips(e.target.value)} placeholder="32801, 32803" inputMode="numeric" className="portal-input min-w-0" />
           <span className="text-[11px] text-muted-foreground">Five-digit ZIP codes, separated by commas. Leave blank for no ZIP boundary.</span>
@@ -717,11 +723,11 @@ function zipsFromAreas(raw: unknown): string {
 }
 
 /** Keeps non-ZIP areas as saved and rebuilds the ZIP entries from the simplified field. */
-export function withZipAreas(base: AreaSettings, zipText: string): AreaSettings {
+export function withZipAreas(base: AreaSettings, zipText: string, stateCode?: string): AreaSettings {
   const zips = Array.from(new Set(zipText.split(/[\s,]+/).map(z => z.trim()).filter(z => /^\d{5}$/.test(z))));
   const kept = base.areas.filter(a => !a.postalCode);
   const prior = base.areas.find(a => a.postalCode);
-  return { ...base, areas: [...kept, ...zips.map(postalCode => ({ ...(prior ?? {}), country: 'US' as const, state: prior?.state ?? 'FL', countyEquivalent: '', countyType: 'county' as const, locality: '', region: '', evidence: 'unverified' as const, postalCode }))].slice(0, 100) };
+  return { ...base, areas: [...kept, ...zips.map(postalCode => ({ ...(prior ?? {}), country: 'US' as const, state: (/^[A-Z]{2}$/.test(stateCode ?? '') ? stateCode! : prior?.state ?? 'FL'), countyEquivalent: '', countyType: 'county' as const, locality: '', region: '', evidence: 'unverified' as const, postalCode }))].slice(0, 100) };
 }
 
 function VacationToggle({ start, end, onChange }: { start: string; end: string; onChange: (start: string, end: string) => void }) {

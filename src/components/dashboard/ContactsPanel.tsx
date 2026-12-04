@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { listContacts, upsertContact, deleteContact } from "@/lib/crm.functions";
 import { CONTACT_TYPES } from '@/lib/contact-rules';
 import {DsButton} from '@/components/ds/controls';
-import {Dialog,DialogContent,DialogTitle} from '@/components/ui/dialog';
+import {InlineFormShell} from '@/components/portal/InlineFormShell';
 import { usePortalMutation, usePortalQuery } from "@/components/portal/preview-data";
 import {RegionalAddressFields} from '@/components/forms/RegionalAddressFields';
 import {ContactImportExport} from '@/components/portal/ContactImportExport';
@@ -83,14 +83,14 @@ export function ContactsPanel({ payers = [] }: { payers?: PayerOption[] }) {
       )}
 
       {editing && (!editing.id || canEdit(editing.id)) && (
-        <ContactDialog contact={editing} payers={payers} onClose={() => setEditing(null)}
+        <ContactDialog inline contact={editing} payers={payers} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["contacts"] }); }} />
       )}
     </div>
   );
 }
 
-export function ContactDialog({ contact, payers, onClose, onSaved }: { contact: Partial<Contact>; payers: PayerOption[]; onClose: () => void; onSaved: () => void }) {
+export function ContactDialog({ contact, payers, onClose, onSaved, inline }: { contact: Partial<Contact>; payers: PayerOption[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
   const [form, setForm] = useState<any>({
     address:contact.address??'',city:contact.city??'',state:contact.state??'',zip:contact.zip??'',county_equivalent:contact.county_equivalent??'',timezone:contact.timezone??'',
     contact_type: contact.contact_type ?? "personal",
@@ -113,7 +113,7 @@ export function ContactDialog({ contact, payers, onClose, onSaved }: { contact: 
   });
 
   return (
-    <Dialog open onOpenChange={open=>{if(!open&&!m.isPending)onClose();}}><DialogContent className="theme-portal max-h-[90dvh] overflow-y-auto !max-w-2xl"><DialogTitle>{contact.id?'Edit contact':'New contact'}</DialogTitle>
+    <InlineFormShell inline={inline} busy={m.isPending} onClose={onClose} title={contact.id?'Edit contact':'New contact'}>
       <form
             onSubmit={(e) => { e.preventDefault(); m.mutate(); }}
             className="grid min-w-0 w-full gap-4 sm:grid-cols-2">
@@ -152,7 +152,7 @@ export function ContactDialog({ contact, payers, onClose, onSaved }: { contact: 
           </DsButton>
         </div>
       </form>
-    </DialogContent></Dialog>
+    </InlineFormShell>
   );
 }
 

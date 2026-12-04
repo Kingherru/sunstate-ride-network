@@ -56,7 +56,7 @@ export function ScheduleCalendarPanel() {
   const layoutGet = useServerFn(getDayLayout), layoutSave = useServerFn(setDayLayout);
   const layoutQ = usePortalQuery({ queryKey: ["schedule-day-layout", date, workspaceId], queryFn: () => layoutGet({ data: { workspaceId: workspaceId!, date } }), enabled: !!workspaceId && !preview.active });
   const rosterQ = usePortalQuery({ queryKey: ["schedule-day-roster", date, workspaceId], queryFn: () => rosterGet({ data: { workspaceId: workspaceId!, date } }), enabled: !!workspaceId });
-  const partnersQ = usePortalQuery({ queryKey: ["shared-partner-drivers", date, workspaceId], queryFn: () => partnerFn({ data: { workspaceId: workspaceId!, date } }), enabled: !!workspaceId });
+  const partnersQ = usePortalQuery({ queryKey: ["shared-partner-drivers", date, workspaceId], queryFn: () => partnerFn({ data: { workspaceId: workspaceId!, date } }), enabled: !!workspaceId, refetchInterval: 60_000, refetchOnWindowFocus: true });
   const patientIds = [...new Set(trips.map(t => t.saved_patient_id).filter(Boolean))] as string[];
   const prefQ = usePortalQuery({ queryKey: ["patient-driver-prefs", patientIds.join(",")], queryFn: () => prefFn({ data: { patientIds: patientIds.filter(id => /^[0-9a-f-]{36}$/.test(id)) } }) });
 
