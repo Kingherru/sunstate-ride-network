@@ -1191,3 +1191,15 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .sched-mini-grid button.is-today{font-weight:800;text-decoration:underline}.sched-mini-grid button[aria-pressed=true]{background:var(--ds-primary);color:var(--color-ds-surface)}
 .sched-empty-pick{display:grid;gap:0;width:100%;height:100%;text-align:center;color:var(--ds-primary);border-radius:4px;cursor:pointer}.sched-empty-pick:hover{background:var(--mfn-sky)}
 @media (max-width:767px){.sched-date-panel{grid-template-columns:minmax(0,1fr)}.sched-mini{width:100%;max-width:18rem;justify-self:center}.sched-mini-grid button{min-height:2.25rem}}
+
+/* Compact module look shared by Fleet & Drivers and People: inset headings/forms, faint inset separators, bordered compact actions. */
+.theme-portal .portal-compact-module .portal-business-section { padding: .75rem 1rem; }
+.theme-portal .portal-compact-module :is(.fleet-table, .portal-record-table) :is(th, td) { border-bottom: 1px solid color-mix(in srgb, var(--ds-border) 60%, transparent); }
+.theme-portal .portal-compact-module :is(.fleet-table, .portal-record-table) :is(th, td) + :is(th, td) { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--ds-border) 55%, transparent); }
+.theme-portal .portal-compact-module .portal-record-table :is(th, td) { padding: .4375rem .625rem; }
+.theme-portal .portal-compact-module .portal-record-table th { color: var(--ds-primary); font-size: .8125rem; font-weight: 700; }
+.theme-portal .fleet-btn { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.75rem; padding: .125rem .625rem; border: 1px solid var(--ds-primary); border-radius: var(--ds-radius-sm, 3px); background: var(--ds-surface); color: var(--ds-primary); font-size: .75rem; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+.theme-portal .fleet-btn:hover { background: var(--ds-sky); }
+.theme-portal .fleet-btn:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
+.theme-portal .portal-fleet-inline-form { padding: .75rem 1rem; }
+@media (min-width: 1024px) { .theme-portal .provider-overview > * + * { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--ds-border) 55%, transparent); padding-left: 1.25rem; } }

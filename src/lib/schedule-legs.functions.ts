@@ -34,7 +34,16 @@ export const listSharedPartnerDrivers = createServerFn({ method: 'GET' }).middle
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await (context.supabase as any).rpc('shared_partner_drivers', { _ws: data.workspaceId, _date: data.date });
     if (error) return [];
-    return (rows ?? []).map((r: any) => ({ driver_id: String(r.driver_id), display_name: String(r.display_name), city: r.city ?? null, day_start: r.day_start ?? null, day_end: r.day_end ?? null }));
+    return (rows ?? []).map((r: any) => ({ driver_id: String(r.driver_id), display_name: String(r.display_name), city: r.city ?? null, state: r.state ?? null, zip: r.zip ?? null, day_start: r.day_start ?? null, day_end: r.day_end ?? null }));
+  });
+
+/** The signed-in provider's business operating location (never a personal address). */
+export const getOperatingLocation = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: rows } = await (context.supabase as any).rpc('my_operating_location', { _ws: data.workspaceId });
+    const r = (rows ?? [])[0];
+    return { city: r?.city ?? null, state: r?.state ?? null, zip: r?.zip ?? null } as { city: string | null; state: string | null; zip: string | null };
   });
 
 /** Advisory patient preferred drivers for visible saved patients (RLS decides visibility). */

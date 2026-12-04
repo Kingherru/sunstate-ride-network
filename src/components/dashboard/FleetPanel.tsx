@@ -671,7 +671,7 @@ function MoneyI({ l, v, on }: { l: string; v: string; on: (v: string) => void })
 
 
 /** Per-connection opt-in: partners see only names, city and day availability, never trips or patients. */
-function DriverAvailabilitySharing() {
+export function DriverAvailabilitySharing() {
   const preview = usePortalPreview();
   const { access } = useRouteContext({ strict: false }) as any;
   const workspaceId: string = access?.primary?.id ?? "";
@@ -683,7 +683,7 @@ function DriverAvailabilitySharing() {
   if (!rows.length) return null;
   async function toggle(partnerId: string, enabled: boolean) {
     if (preview.active) { setLocal(l => ({ ...l, [partnerId]: enabled })); toast.info("Preview only — sharing not saved."); return; }
-    try { await setFn({ data: { workspaceId, partnerId, enabled } }); qc.invalidateQueries({ queryKey: ["driver-share-partners"] }); toast.success(enabled ? "Driver availability shared" : "Sharing turned off"); }
+    try { await setFn({ data: { workspaceId, partnerId, enabled } }); qc.invalidateQueries({ queryKey: ["driver-share-partners"] }); qc.invalidateQueries({ queryKey: ["shared-partner-drivers"] }); toast.success(enabled ? "Driver availability shared" : "Sharing turned off"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Sharing not changed."); }
   }
   return (
@@ -705,7 +705,7 @@ function InlineFrame({ title, idLabel, onClose, children }: { title: string; idL
   return <section aria-label={title} className="portal-business-section portal-fleet-inline-form min-w-0">
     <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
       <h3 className="ds-label truncate uppercase text-ds-primary">{title}{idLabel ? <span className="ds-caption ml-2 normal-case">MFN ID {idLabel}</span> : null}</h3>
-      <button type="button" onClick={onClose} aria-label="Close form" className="rounded-ds-sm p-1 text-ds-primary hover:bg-ds-sky focus-visible:outline-2"><X className="h-4 w-4" /></button>
+      <button type="button" onClick={onClose} aria-label="Close form" className="fleet-btn"><X className="h-3.5 w-3.5" aria-hidden /> Close</button>
     </div>
     {children}
   </section>;

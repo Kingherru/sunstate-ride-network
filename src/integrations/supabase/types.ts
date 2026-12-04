@@ -10927,6 +10927,14 @@ export type Database = {
           vacation_start: string
         }[]
       }
+      my_operating_location: {
+        Args: { _ws: string }
+        Returns: {
+          city: string
+          state: string
+          zip: string
+        }[]
+      }
       network_accept_offer: {
         Args: { _approve?: boolean; _offer: string }
         Returns: Json
@@ -11900,6 +11908,8 @@ export type Database = {
           display_name: string
           driver_id: string
           partner_workspace_id: string
+          state: string
+          zip: string
         }[]
       }
       start_direct_thread: { Args: { _recipient: string }; Returns: string }

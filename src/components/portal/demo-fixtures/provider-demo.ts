@@ -151,7 +151,8 @@ export function providerDemoKeyed(queryKey: readonly unknown[]): unknown | undef
   if (queryKey[0] === "day-reservations") return scheduleDemoTrips(String(queryKey[1]));
   if(queryKey[0] === "schedule-day-roster") return [];
   if (queryKey[0] === 'schedule-legs') return [];
-  if (queryKey[0] === 'shared-partner-drivers') return [{ driver_id: 'preview-partner-1', display_name: 'Riley P.', city: 'Kissimmee', day_start: '07:00', day_end: '18:00' }, { driver_id: 'preview-partner-2', display_name: 'Jordan Q.', city: 'Sanford', day_start: null, day_end: null }];
+  if (queryKey[0] === 'operating-location') return { city: 'Orlando', state: 'FL', zip: '32801' };
+  if (queryKey[0] === 'shared-partner-drivers') return [{ driver_id: 'preview-partner-1', display_name: 'Riley P.', city: 'Kissimmee', state: 'FL', zip: '34741', day_start: '07:00', day_end: '18:00' }, { driver_id: 'preview-partner-2', display_name: 'Jordan Q.', city: 'Sanford', state: 'FL', zip: '32771', day_start: null, day_end: null }];
   if (queryKey[0] === 'patient-driver-prefs') return { 'preview-patient-pat': 'preview-driver-4' };
   if (queryKey[0] === 'month-reservations') { const m = String(queryKey[1]).slice(0, 8); return [['05','d'],['05',null],['12',null],['25','d'],['25',null],['25',null]].map(([d,dr],i)=>({id:`demo-month-${i}`,pickup_date:`${m}${d}`,driver_id:dr})); }
   if (queryKey[0] === 'offer-history') return demoOfferDetail(String(queryKey[1])).versions.map((v,i)=>({...v,id:`demo-history-${i}`,business_note:'Synthetic negotiation history'}));

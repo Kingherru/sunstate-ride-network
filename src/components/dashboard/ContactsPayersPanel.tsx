@@ -32,7 +32,7 @@ export function ContactsPayersPanel({ tab, onTab,patient=false,workspaceId }: { 
   );
 
   return (
-    <div className="space-y-4">
+    <div className="portal-compact-module space-y-4">
       <PortalTabbedLayout
         label="People sections"
         value={tab}
