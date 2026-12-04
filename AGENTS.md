@@ -45,3 +45,4 @@
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
+- Provider People: one table built by src/lib/people-table.ts; payer links move only via setPayerLink (people-links.functions.ts) as the signed-in user, link-then-unlink. Why: no duplicate records or silent link loss.

@@ -8,6 +8,7 @@ import { PayersPanel } from "@/components/dashboard/PayersPanel";
 import { PatientManagement } from '@/components/portal/PatientManagement';
 import {NewConnections} from '@/components/portal/NewConnections';
 import {AccountConnections} from '@/components/portal/AccountConnections';
+import { PeopleTable } from '@/components/portal/PeopleTable';
 
 export type ContactOption = { id: string; name: string };
 
@@ -31,6 +32,13 @@ export function ContactsPayersPanel({ tab, onTab,patient=false,workspaceId }: { 
     [contactsQ.data],
   );
 
+  if (!patient) {
+    // Provider/facility People: one combined table; old patients/contacts/payers deep links land on it.
+    const v = tab === 'connections' ? 'connections' : 'patients';
+    return <div className="portal-compact-module space-y-4"><PortalTabbedLayout label="People sections" value={v} onChange={onTab}
+      options={[{ value: 'patients' as const, label: 'People' }, { value: 'connections' as const, label: 'New Connections' }]}>
+      {v === 'connections' ? <NewConnections /> : <PeopleTable />}</PortalTabbedLayout></div>;
+  }
   return (
     <div className="portal-compact-module space-y-4">
       <PortalTabbedLayout

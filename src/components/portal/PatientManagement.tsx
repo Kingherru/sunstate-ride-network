@@ -10,6 +10,7 @@ import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data
 import {LinkedPatientSelector} from './LinkedPatientSelector';
 import {PreferredDriver} from './PreferredDriver';
 import {PatientPeople} from './PatientPeople';
+import { InlineFormShell } from './InlineFormShell';
 
 type F = { key: string; label: string; type?: 'text' | 'date' | 'email' | 'tel' | 'number' | 'textarea'; max?: number };
 const GROUPS: { title: string; fields: F[] }[] = [
@@ -32,7 +33,7 @@ function toPayload(form: Record<string, any>) {
   return out;
 }
 
-export function PatientManagement() {
+export function PatientManagement({ inlineRecord, onInlineDone }: { inlineRecord?: Record<string, any>; onInlineDone?: () => void } = {}) {
   const preview = usePortalPreview();
   const qc = useQueryClient();
   const list = useServerFn(listSavedPatients);
@@ -61,8 +62,9 @@ export function PatientManagement() {
   }
   const [search, setSearch] = useState('');
   const [showInactive, setShowInactive] = useState(false);
-  const [editing, setEditing] = useState<Record<string, any> | null>(null);
-  const [savedForm, setSavedForm] = useState('');
+  const [editing, setEditingState] = useState<Record<string, any> | null>(inlineRecord ? { ...inlineRecord } : null);
+  const setEditing = (v: Record<string, any> | null) => { setEditingState(v); if (v === null) onInlineDone?.(); };
+  const [savedForm, setSavedForm] = useState(inlineRecord?.id ? JSON.stringify(toPayload(inlineRecord)) : '');
   const [busy, setBusy] = useState(false);
   const [statusFor, setStatusFor] = useState<{ id: string; active: boolean } | null>(null);
   const [reason, setReason] = useState('');
@@ -100,7 +102,9 @@ export function PatientManagement() {
     try { setHistory({ id, rows: await historyFn({ data: { id } }) }); } catch { toast.error('History unavailable.'); }
   }
 
-  if (editing) return (
+  if (editing && inlineRecord) return <InlineFormShell inline busy={busy} onClose={() => setEditing(null)} title={editing.id ? 'Edit patient' : 'Add patient'}>{patientForm()}</InlineFormShell>;
+  if (editing) return patientForm();
+  function patientForm() { if (!editing) return null; return (
     <form onSubmit={submit} className="space-y-5" aria-label="Patient profile">
       <h2 className="ds-subheading uppercase text-ds-primary">{editing.id ? 'Edit patient' : 'Add patient'}</h2>
       {!privateOnly&&editing.id&&editing.workspace_id&&<PatientPeople patientId={editing.id} workspaceId={editing.workspace_id} initialLinks={editing.relationship_links??{contactIds:[],businessIds:[]}} initialPreparation={editing.family_update_preparation}/>}
@@ -115,7 +119,7 @@ export function PatientManagement() {
         </div></fieldset>)}
       <div className="portal-business-actions"><DsButton type="submit" disabled={preview.active || busy || !editing.first_name?.trim() || !editing.last_name?.trim() || (editing.id && JSON.stringify(toPayload(editing)) === savedForm)}>{busy ? 'Saving…' : 'Save Changes'}</DsButton><DsButton type="button" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>Cancel</DsButton></div>
     </form>
-  );
+  ); }
 
   return (
     <section className="space-y-4" aria-labelledby="pm-h">

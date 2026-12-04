@@ -1184,6 +1184,13 @@
       "when": 1796421136547,
       "tag": "0168_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796423299337,
+      "tag": "0169_fix_contact_payer_scope_guard",
+      "breakpoints": true
     }
   ]
 }
