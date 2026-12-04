@@ -74,18 +74,18 @@ export const listMyDrivers = createServerFn({ method: "GET" })
 /** List the day's assigned-to-me reservations for the schedule board */
 export const listReservationsForDay = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { date: string }) => input)
+  .inputValidator((input: { date: string }) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Invalid date"); return input; })
   .handler(async ({ data, context }) => {
     const uid = context.userId;
     const { data: rows, error } = await context.supabase
       .from("trips")
-      .select("id, network_distribution_id, updated_at, additional_stops, transport_type, ride_requests(service_line,child_care_details), pickup_state, dropoff_state, pickup_timezone, dropoff_timezone, regional_time_events, pickup_date, pickup_time, appointment_time, patient_first_name, patient_last_name, pickup_address, pickup_city, dropoff_address, dropoff_city, round_trip, needs_wheelchair, service_level, driver_id, vehicle_id, estimated_pickup_at, estimated_dropoff_at, estimated_duration_seconds, scheduled_start_time, assignment_end_time, status, reservation_state, assigned_to, created_by")
-      .eq("pickup_date", data.date)
+      .select("id, network_distribution_id, updated_at, additional_stops, transport_type, ride_requests(service_line,child_care_details,saved_patient_id), return_date, return_pickup_time, return_dropoff_time, transport_type, trip_kind, pickup_state, dropoff_state, pickup_timezone, dropoff_timezone, regional_time_events, pickup_date, pickup_time, appointment_time, patient_first_name, patient_last_name, pickup_address, pickup_city, dropoff_address, dropoff_city, round_trip, needs_wheelchair, service_level, driver_id, vehicle_id, estimated_pickup_at, estimated_dropoff_at, estimated_duration_seconds, scheduled_start_time, assignment_end_time, status, reservation_state, assigned_to, created_by")
+      .or(`pickup_date.eq.${data.date},return_date.eq.${data.date}`)
       .not("status", "in", "(completed,canceled,cancelled,no_show)")
       .order("pickup_time");
     if (error) throw error;
     return (rows ?? []).map((r: any) => ({
-      ...r,service_line:r.ride_requests?.service_line,child_care_details:r.ride_requests?.child_care_details,
+      ...r,service_line:r.ride_requests?.service_line,saved_patient_id:r.ride_requests?.saved_patient_id??null,child_care_details:r.ride_requests?.child_care_details,
       assigned_driver_id: r.driver_id,
       scheduled_start_time: r.scheduled_start_time ?? r.pickup_time,
     }));

@@ -133,7 +133,7 @@ export const DEMO_PROVIDERS = [
 export const PROVIDER_DEMO_FIXTURES: Record<string, unknown> = PROVIDER_DEMO_ENABLED ? {
   drivers: DEMO_DRIVERS, vehicles: DEMO_VEHICLES,
   // Schedule board: Dana is off shift, Vic on time off, Sam booked 14:30, Lee free — exercises eligibility.
-  "my-drivers": [...DEMO_DRIVERS, { id: "preview-driver-4", first_name: "Lee", last_name: "Ready (Demo)", status: "active", availability: { mode: "flexible" } }, { id: "preview-driver-5", first_name: "Vic", last_name: "Vacation (Demo)", status: "active", availability: { mode: "flexible" }, vacation_start: "2000-01-01", vacation_end: "2099-12-31" }],
+  "my-drivers": [...DEMO_DRIVERS, { id: "preview-driver-4", first_name: "Lee", last_name: "Ready (Demo)", status: "active", availability: { mode: "flexible" } }, { id: "preview-driver-5", first_name: "Vic", last_name: "Vacation (Demo)", status: "active", availability: { mode: "flexible" }, vacation_start: "2000-01-01", vacation_end: "2099-12-31" }].map((d: any, i: number) => ({ ...d, city: ['Orlando', 'Winter Park', 'Ocoee', 'Kissimmee', 'Apopka'][i] ?? 'Orlando' })),
   "work-hours": { weekly: {} },
   "driver-earnings": DRIVER_EARNINGS,
   "network-settlements": DEMO_SETTLEMENTS,
@@ -150,6 +150,9 @@ export function providerDemoKeyed(queryKey: readonly unknown[]): unknown | undef
   if (!PROVIDER_DEMO_ENABLED) return undefined;
   if (queryKey[0] === "day-reservations") return scheduleDemoTrips(String(queryKey[1]));
   if(queryKey[0] === "schedule-day-roster") return [];
+  if (queryKey[0] === 'schedule-legs') return [];
+  if (queryKey[0] === 'shared-partner-drivers') return [{ driver_id: 'preview-partner-1', display_name: 'Riley P.', city: 'Kissimmee', day_start: '07:00', day_end: '18:00' }, { driver_id: 'preview-partner-2', display_name: 'Jordan Q.', city: 'Sanford', day_start: null, day_end: null }];
+  if (queryKey[0] === 'patient-driver-prefs') return { 'preview-patient-pat': 'preview-driver-4' };
   if (queryKey[0] === 'month-reservations') { const m = String(queryKey[1]).slice(0, 8); return [['05','d'],['05',null],['12',null],['25','d'],['25',null],['25',null]].map(([d,dr],i)=>({id:`demo-month-${i}`,pickup_date:`${m}${d}`,driver_id:dr})); }
   if (queryKey[0] === 'offer-history') return demoOfferDetail(String(queryKey[1])).versions.map((v,i)=>({...v,id:`demo-history-${i}`,business_note:'Synthetic negotiation history'}));
   if (queryKey[0] === "offer-safe-detail") return demoOfferDetail(String(queryKey[1] ?? ""));

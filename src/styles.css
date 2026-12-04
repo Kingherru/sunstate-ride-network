@@ -1137,3 +1137,41 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 
 .schedule-date-label{flex:1;max-width:22rem}.schedule-date-label .ds-subheading{font-size:1.125rem}.schedule-date-controls .schedule-nav-btn{flex:0 0 2.75rem;width:2.75rem;min-width:2.75rem;padding:.25rem;color:var(--ds-primary)}
 @media(max-width:479px){.schedule-date-controls .schedule-nav-btn{flex-basis:2rem;min-width:2rem;width:2rem;min-height:2.75rem}.schedule-date-label .ds-subheading{font-size:.875rem}.schedule-nav{padding:.5rem}}
+
+/* Schedule leg board */
+.sched-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.sched-panel{border-radius:6px;background:var(--mfn-sky);padding:.75rem;min-width:0}
+.sched-pool{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem;max-height:8.5rem;overflow-y:auto}
+.sched-pool-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.5rem;width:10.5rem;padding:.375rem .625rem;border-radius:5px;background:var(--color-ds-surface);color:var(--ds-primary);cursor:grab;font-size:.8125rem}
+.sched-pool-card[aria-disabled=true]{cursor:not-allowed;opacity:.75}
+.sched-pool-card:focus-visible,.sched-leg:focus-visible,.sched-edge:focus-visible,.sched-info button:focus-visible{outline:2px solid var(--color-ds-focus);outline-offset:2px}
+.sched-dot{width:.5rem;height:.5rem;border-radius:999px}.sched-dot.is-on{background:#2e7d4f}.sched-dot.is-off{background:#b42318}
+.sched-board{--sched-time:3.75rem;--sched-col:9.5rem;--sched-list:15rem;display:grid;grid-template-columns:var(--sched-list) minmax(0,1fr);height:38rem;border:1px solid var(--color-ds-border);border-radius:6px;overflow:hidden;background:var(--color-ds-surface)}
+.sched-unscheduled{overflow-y:auto;border-right:1px solid var(--color-ds-border);background:var(--color-ds-surface)}
+.sched-unscheduled ul{display:grid;gap:.375rem;padding:.375rem}
+.sched-unscheduled-head{position:sticky;top:0;z-index:2;background:var(--color-ds-surface);padding:.5rem;font-weight:700;font-size:.8125rem;text-transform:uppercase;color:var(--ds-primary);border-bottom:1px solid var(--color-ds-border)}
+.sched-grid-wrap{position:relative;min-width:0}
+.sched-viewport{height:100%;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+.sched-viewport::-webkit-scrollbar{display:none}
+.sched-grid{display:grid;grid-template-rows:auto auto;width:max-content;min-width:100%}
+.sched-corner{position:sticky;top:0;left:0;z-index:4;background:var(--color-ds-surface);border-bottom:1px solid var(--color-ds-border);border-right:1px solid var(--color-ds-border)}
+.sched-head{position:sticky;top:0;z-index:3;min-width:0;padding:.375rem .5rem;font-size:.8125rem;color:var(--ds-primary);border-bottom:1px solid var(--color-ds-border);border-right:1px solid var(--color-ds-surface);cursor:grab}
+.sched-head[data-kind=provider]{background:#dcebfa}.sched-head[data-kind=contractor]{background:#fde5cf}.sched-head[data-kind=referral]{background:#d9f0df}.sched-head[data-kind=empty]{background:var(--color-ds-surface);cursor:default;display:flex;align-items:center}
+.sched-times{position:sticky;left:0;z-index:2;background:var(--color-ds-surface);border-right:1px solid var(--color-ds-border)}
+.sched-times span{display:block;padding:.125rem .375rem;font-size:.6875rem;font-weight:700;color:var(--ds-primary);border-top:1px solid var(--color-ds-border);font-variant-numeric:tabular-nums}
+.sched-col{position:relative;border-right:1px solid var(--color-ds-border)}
+.sched-hline{position:absolute;left:0;right:0;border-top:1px solid var(--color-ds-border);pointer-events:none}
+.sched-col.is-empty{background-color:#fafbfc}
+.sched-block-pos{position:absolute;left:3px;right:3px;min-height:1.25rem}
+.sched-leg{display:flex;flex-direction:column;gap:1px;height:100%;overflow:hidden;padding:.25rem .375rem;border-radius:4px;font-size:.6875rem;line-height:1.25;color:#1f2937;cursor:grab;border:1px solid rgba(0,0,0,.08)}
+.sched-leg.is-wide{height:auto;font-size:.75rem}
+.sched-leg[data-booking-type=one_way]{background:#ece6fb}.sched-leg[data-booking-type=round_trip]{background:#fbefc9}.sched-leg[data-booking-type=multi]{background:#fbe1e6}
+.sched-leg-type{font-weight:700;text-transform:uppercase;font-size:.625rem;letter-spacing:.03em}
+.sched-leg-addr{overflow-wrap:anywhere}
+.sched-overlap{display:inline-flex;align-items:center;gap:.25rem;font-weight:700;color:#8a4b00;font-size:.625rem}
+.sched-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:5;display:flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:5px;background:var(--ds-primary);color:var(--color-ds-surface)}
+.sched-edge.is-left{left:calc(var(--sched-time) + .25rem)}.sched-edge.is-right{right:.25rem}
+.sched-info{position:relative;display:inline-flex}
+.sched-info button{display:inline-flex;padding:2px;border-radius:3px;color:var(--ds-primary)}
+.sched-tip{position:absolute;top:100%;left:0;z-index:6;width:13rem;margin-top:4px;padding:.5rem;border-radius:5px;background:var(--color-ds-surface);color:var(--ds-primary);box-shadow:0 4px 14px rgba(19,51,90,.18);font-size:.75rem;font-weight:400;white-space:normal}
+@media (max-width:767px){.sched-top{grid-template-columns:minmax(0,1fr)}.sched-board{--sched-list:8.5rem;--sched-col:7.75rem;--sched-time:3.25rem;height:32rem}.sched-unscheduled .sched-leg-addr{display:none}}

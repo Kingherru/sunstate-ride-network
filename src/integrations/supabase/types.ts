@@ -1176,6 +1176,34 @@ export type Database = {
           },
         ]
       }
+      driver_availability_shares: {
+        Row: {
+          enabled: boolean
+          id: string
+          owner_workspace_id: string
+          partner_workspace_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: string
+          owner_workspace_id: string
+          partner_workspace_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: string
+          owner_workspace_id?: string
+          partner_workspace_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       driver_earning_adjustments: {
         Row: {
           amount_cents: number
@@ -7872,6 +7900,71 @@ export type Database = {
           },
         ]
       }
+      trip_schedule_legs: {
+        Row: {
+          driver_id: string | null
+          end_time: string | null
+          id: string
+          leg_date: string
+          leg_key: string
+          start_time: string | null
+          trip_id: string
+          updated_at: string
+          updated_by: string | null
+          vehicle_id: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          driver_id?: string | null
+          end_time?: string | null
+          id?: string
+          leg_date: string
+          leg_key: string
+          start_time?: string | null
+          trip_id: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          driver_id?: string | null
+          end_time?: string | null
+          id?: string
+          leg_date?: string
+          leg_key?: string
+          start_time?: string | null
+          trip_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_schedule_legs_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "admin_fin_ledger"
+            referencedColumns: ["trip_id"]
+          },
+          {
+            foreignKeyName: "trip_schedule_legs_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_schedule_legs_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips_admin_metadata"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_summary_logs: {
         Row: {
           created_at: string
@@ -8131,8 +8224,9 @@ export type Database = {
           vehicle_id: string | null
           wait_minutes: number | null
           wheelchair_positions: number | null
+          schedule_trip_workspace: string | null
         }
-        ComputedFields: never
+        ComputedFields: "schedule_trip_workspace"
         Insert: {
           actual_dropoff_at?: string | null
           actual_miles?: number | null
@@ -9846,6 +9940,18 @@ export type Database = {
         Args: { _id: string }
         Returns: undefined
       }
+      assign_schedule_leg: {
+        Args: {
+          _date: string
+          _driver: string
+          _end: string
+          _leg: string
+          _start: string
+          _trip: string
+          _vehicle: string
+        }
+        Returns: Json
+      }
       assign_trip_resources: {
         Args: {
           _driver: string
@@ -11322,6 +11428,15 @@ export type Database = {
           driver_id: string
         }[]
       }
+      schedule_trip_workspace: {
+        Args: {
+          _t: Omit<
+            Database["public"]["Tables"]["trips"]["Row"],
+            Database["public"]["Tables"]["trips"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
       scoped_matching_pilot: { Args: Record<PropertyKey, never>; Returns: Json }
       search_business_identities: {
         Args: { _audience: string; _search?: string }
@@ -11408,6 +11523,10 @@ export type Database = {
         Args: { _enabled: boolean; _workspace: string }
         Returns: undefined
       }
+      set_driver_availability_share: {
+        Args: { _enabled: boolean; _owner: string; _partner: string }
+        Returns: undefined
+      }
       set_fleet_resource_status: {
         Args: { _id: string; _kind: string; _reason: string; _status: string }
         Returns: Json
@@ -11445,6 +11564,17 @@ export type Database = {
           _trip_id: string
         }
         Returns: undefined
+      }
+      shared_partner_drivers: {
+        Args: { _date: string; _ws: string }
+        Returns: {
+          city: string
+          day_end: string
+          day_start: string
+          display_name: string
+          driver_id: string
+          partner_workspace_id: string
+        }[]
       }
       start_direct_thread: { Args: { _recipient: string }; Returns: string }
       start_staff_thread: { Args: Record<PropertyKey, never>; Returns: string }

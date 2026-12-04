@@ -1107,6 +1107,20 @@
       "when": 1795573126098,
       "tag": "0157_private_driver_schedule_bases",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796412302783,
+      "tag": "0158_schedule_legs_and_partner_availability",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796412644297,
+      "tag": "0159_fix_customer_sharing_guard_trip_updates",
+      "breakpoints": true
     }
   ]
 }
