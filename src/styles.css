@@ -1141,8 +1141,8 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 /* Schedule leg board */
 .sched-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .sched-panel{border-radius:6px;background:var(--mfn-sky);padding:.75rem;min-width:0}
-.sched-pool{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem;max-height:8.5rem;overflow-y:auto}
-.sched-pool-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.5rem;width:10.5rem;padding:.375rem .625rem;border-radius:5px;background:var(--color-ds-surface);color:var(--ds-primary);cursor:grab;font-size:.8125rem}
+.sched-pool{display:flex;flex-wrap:nowrap;gap:.5rem;margin-top:.5rem;overflow-x:auto;overflow-y:hidden;padding-bottom:.25rem;scrollbar-width:thin;cursor:grab;touch-action:pan-x}
+.sched-pool-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.5rem;flex:0 0 10.5rem;width:10.5rem;height:3rem;padding:.375rem .625rem;border-radius:5px;background:var(--color-ds-surface);color:var(--ds-primary);cursor:grab;font-size:.8125rem}
 .sched-pool-card[aria-disabled=true]{cursor:not-allowed;opacity:.75}
 .sched-pool-card:focus-visible,.sched-leg:focus-visible,.sched-edge:focus-visible,.sched-info button:focus-visible{outline:2px solid var(--color-ds-focus);outline-offset:2px}
 .sched-dot{width:.5rem;height:.5rem;border-radius:999px}.sched-dot.is-on{background:#2e7d4f}.sched-dot.is-off{background:#b42318}
@@ -1159,19 +1159,33 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .sched-head[data-kind=provider]{background:#dcebfa}.sched-head[data-kind=contractor]{background:#fde5cf}.sched-head[data-kind=referral]{background:#d9f0df}.sched-head[data-kind=empty]{background:var(--color-ds-surface);cursor:default;display:flex;align-items:center}
 .sched-times{position:sticky;left:0;z-index:2;background:var(--color-ds-surface);border-right:1px solid var(--color-ds-border)}
 .sched-times span{display:block;padding:.125rem .375rem;font-size:.6875rem;font-weight:700;color:var(--ds-primary);border-top:1px solid var(--color-ds-border);font-variant-numeric:tabular-nums}
-.sched-col{position:relative;border-right:1px solid var(--color-ds-border)}
-.sched-hline{position:absolute;left:0;right:0;border-top:1px solid var(--color-ds-border);pointer-events:none}
+.sched-col{position:relative;border-right:1px solid rgba(19,51,90,.1)}
+.sched-hline{position:absolute;left:0;right:0;border-top:1px solid rgba(19,51,90,.08);pointer-events:none}
 .sched-col.is-empty{background-color:#fafbfc}
 .sched-block-pos{position:absolute;left:3px;right:3px;min-height:1.25rem}
 .sched-leg{display:flex;flex-direction:column;gap:1px;height:100%;overflow:hidden;padding:.25rem .375rem;border-radius:4px;font-size:.6875rem;line-height:1.25;color:#1f2937;cursor:grab;border:1px solid rgba(0,0,0,.08)}
 .sched-leg.is-wide{height:auto;font-size:.75rem}
-.sched-leg[data-booking-type=one_way]{background:#ece6fb}.sched-leg[data-booking-type=round_trip]{background:#fbefc9}.sched-leg[data-booking-type=multi]{background:#fbe1e6}
+.sched-leg[data-booking-type=one_way]{background:#f3effd}.sched-leg[data-booking-type=round_trip]{background:#fdf5dc}.sched-leg[data-booking-type=multi]{background:#fdebee}
 .sched-leg-type{font-weight:700;text-transform:uppercase;font-size:.625rem;letter-spacing:.03em}
 .sched-leg-addr{overflow-wrap:anywhere}
 .sched-overlap{display:inline-flex;align-items:center;gap:.25rem;font-weight:700;color:#8a4b00;font-size:.625rem}
 .sched-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:5;display:flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:5px;background:var(--ds-primary);color:var(--color-ds-surface)}
+.sched-edge{opacity:.3;transition:opacity .15s}.sched-edge[data-needed=false]{opacity:0;pointer-events:none}.sched-grid-wrap:hover .sched-edge[data-needed=true],.sched-edge:focus-visible{opacity:1}@media (hover:none){.sched-edge[data-needed=true]{opacity:.85;width:2.75rem;height:2.75rem}}
 .sched-edge.is-left{left:calc(var(--sched-time) + .25rem)}.sched-edge.is-right{right:.25rem}
 .sched-info{position:relative;display:inline-flex}
 .sched-info button{display:inline-flex;padding:2px;border-radius:3px;color:var(--ds-primary)}
 .sched-tip{position:absolute;top:100%;left:0;z-index:6;width:13rem;margin-top:4px;padding:.5rem;border-radius:5px;background:var(--color-ds-surface);color:var(--ds-primary);box-shadow:0 4px 14px rgba(19,51,90,.18);font-size:.75rem;font-weight:400;white-space:normal}
 @media (max-width:767px){.sched-top{grid-template-columns:minmax(0,1fr)}.sched-board{--sched-list:8.5rem;--sched-col:7.75rem;--sched-time:3.25rem;height:32rem}.sched-unscheduled .sched-leg-addr{display:none}}
+
+.sched-date-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.75rem}
+.sched-date-nav{display:flex;align-items:center;justify-content:center;gap:.25rem;min-width:0}
+.sched-day-btn{display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;flex:0 0 2.75rem;border-radius:6px;color:var(--ds-primary)}
+.sched-day-btn:hover{background:var(--color-ds-surface)}.sched-day-btn:focus-visible,.sched-mini button:focus-visible,.sched-empty-pick:focus-visible{outline:2px solid var(--color-ds-focus);outline-offset:2px}
+.sched-mini{width:13rem;background:var(--color-ds-surface);border-radius:5px;padding:.375rem;color:var(--ds-primary)}
+.sched-mini-head{display:flex;align-items:center;justify-content:space-between}.sched-mini-head button{display:inline-flex;padding:.25rem;border-radius:4px}
+.sched-mini-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;font-size:.6875rem}
+.sched-mini-dow{font-weight:700;opacity:.7}
+.sched-mini-grid button{min-height:1.5rem;border-radius:4px;font-variant-numeric:tabular-nums}.sched-mini-grid button:hover{background:var(--mfn-sky)}
+.sched-mini-grid button.is-today{font-weight:800;text-decoration:underline}.sched-mini-grid button[aria-pressed=true]{background:var(--ds-primary);color:var(--color-ds-surface)}
+.sched-empty-pick{display:grid;gap:0;width:100%;height:100%;text-align:center;color:var(--ds-primary);border-radius:4px;cursor:pointer}.sched-empty-pick:hover{background:var(--mfn-sky)}
+@media (max-width:767px){.sched-date-panel{grid-template-columns:minmax(0,1fr)}.sched-mini{width:100%;max-width:18rem;justify-self:center}.sched-mini-grid button{min-height:2.25rem}}

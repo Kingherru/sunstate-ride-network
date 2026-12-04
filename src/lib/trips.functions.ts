@@ -1,3 +1,4 @@
+import { reservationServerFilter } from "./reservation-buckets";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -800,9 +801,13 @@ export const listReservationsByState = createServerFn({ method: "GET" })
       .order("pickup_time", { ascending: true })
       .limit(Math.min(data.limit ?? 300, 1000));
 
-    if(data.organized && data.canceled)q=q.in('status',['canceled','cancelled','declined','expired']);
-    else if(data.organized && data.state==='booked')q=q.or('reservation_state.eq.booked,and(reservation_state.eq.unconfirmed,network_distribution_id.not.is.null,network_provider_workspace_id.not.is.null)');
-    else q=q.eq('reservation_state',data.state);
+    const bucket=reservationServerFilter(data.canceled?"canceled":data.state,!!data.organized);
+    if(bucket.kind==='canceled')q=q.in('status',bucket.statuses);
+    else{
+      if(bucket.bookedIncludesAcceptedReferrals)q=q.or('reservation_state.eq.booked,and(reservation_state.eq.unconfirmed,network_distribution_id.not.is.null,network_provider_workspace_id.not.is.null)');
+      else q=q.eq('reservation_state',bucket.state);
+      if(bucket.excludeStatuses.length)q=q.not('status','in',`(${bucket.excludeStatuses.join(',')})`);
+    }
     if (data.scope === "requester") q = q.eq("created_by", userId);
     else if (data.scope === "provider") {
       // Provider sees trips they created, are assigned to, OR have a pending referral for.

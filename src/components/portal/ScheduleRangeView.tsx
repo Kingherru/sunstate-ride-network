@@ -9,7 +9,7 @@ import { conflictingSlots } from "@/lib/trip-network-rules";
 import { useRequestDetails } from "./request-detail-context";
 import { usePortalQuery } from "./preview-data";
 import { cn } from "@/lib/utils";
-import {scheduleTimeLabel,scheduleInterval,type RegionalRecord} from "@/lib/regional-projections";
+import {scheduleTimeLabel,scheduleInterval,needsTimezoneReview,type RegionalRecord} from "@/lib/regional-projections";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const parse = (s: string) => new Date(s + "T00:00:00Z");
@@ -43,7 +43,7 @@ export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
   const vehicleMap = new Map(((vehicles.data ?? []) as { id: string; name: string; status?: string | null }[]).map((v) => [v.id, v]));
   const issues = (t: Row): Attention[] => {
     const out: Attention[] = [];
-    if(!scheduleInterval(t))out.push("timezone");
+    if(needsTimezoneReview(t))out.push("timezone");
     if (!t.driver_id) out.push("no_driver");
     if (!t.vehicle_id) out.push("no_vehicle");
     if (conflicts.has(t.id)) out.push("conflict");

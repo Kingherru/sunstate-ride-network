@@ -2,16 +2,28 @@ import { z } from 'zod';
 import { resolveLocalPickup } from './communication-rules';
 import { supportedTimezone } from './us-timezone';
 import { stateCodeSchema } from './us-geography';
+import { resolveTripTimezone, localInterval } from './schedule-timezone';
 
 const eventSchema = z.object({kind:z.string(),date:z.string(),time:z.string(),timezone:z.string().optional(),utc:z.string().nullable().optional(),status:z.string()});
-export type RegionalRecord = {pickup_date?:string|null;pickup_time?:string|null;scheduled_start_time?:string|null;assignment_end_time?:string|null;pickup_timezone?:string|null;dropoff_timezone?:string|null;regional_time_events?:unknown;estimated_duration_seconds?:number|null};
+export type RegionalRecord = {pickup_state?:string|null;pickup_city?:string|null;pickup_county?:string|null;communication_timezone?:string|null;pickup_date?:string|null;pickup_time?:string|null;scheduled_start_time?:string|null;assignment_end_time?:string|null;pickup_timezone?:string|null;dropoff_timezone?:string|null;regional_time_events?:unknown;estimated_duration_seconds?:number|null};
 /** Stored instants are accepted only when they agree with the explicit local event. */
 export function verifiedEvents(raw:unknown) {
   const parsed=z.array(eventSchema).safeParse(raw);
   if(!parsed.success) return [];
   return parsed.data.map(e=>{const instant=supportedTimezone(e.timezone??'')?resolveLocalPickup(e.date,e.time,e.timezone??''):null;return {...e,verified:e.status==='resolved'&&instant!==null&&!!e.utc&&Date.parse(e.utc)===instant};});
 }
+/** Verified events first; legacy rows fall back to the reliably resolved pickup zone (recorded, communication or Florida locality). */
 export function scheduleInterval(t:RegionalRecord) {
+  return verifiedScheduleInterval(t) ?? fallbackScheduleInterval(t);
+}
+export function fallbackScheduleInterval(t:RegionalRecord) {
+  const z=resolveTripTimezone(t),start=(t.scheduled_start_time??t.pickup_time)??null;
+  if(!z.zone||!t.pickup_date||!start)return null;
+  return localInterval(t.pickup_date,start,t.assignment_end_time??null,z.zone,t.estimated_duration_seconds);
+}
+/** True only when the trip's local time cannot be placed on an absolute timeline. */
+export function needsTimezoneReview(t:RegionalRecord){return !verifiedScheduleInterval(t)&&resolveTripTimezone(t).ambiguous;}
+function verifiedScheduleInterval(t:RegionalRecord) {
   const events=verifiedEvents(t.regional_time_events),pickup=events.find(e=>e.kind==='pickup');
   if(!pickup?.verified||events.some(e=>!e.verified)||!supportedTimezone(t.pickup_timezone??'')||pickup.timezone!==t.pickup_timezone||pickup.date!==t.pickup_date||pickup.time.slice(0,5)!==t.pickup_time?.slice(0,5))return null;
   const start=resolveLocalPickup(pickup.date,t.scheduled_start_time??pickup.time,pickup.timezone??'');
@@ -29,7 +41,7 @@ export function scheduleInterval(t:RegionalRecord) {
 export function scheduleTimeLabel(t:RegionalRecord) {
   const time=(t.scheduled_start_time??t.pickup_time??'').slice(0,5)||'Time not provided';
   const pickup=verifiedEvents(t.regional_time_events).find(e=>e.kind==='pickup');
-  if(!pickup?.verified||pickup.timezone!==t.pickup_timezone||pickup.date!==t.pickup_date||pickup.time.slice(0,5)!==t.pickup_time?.slice(0,5))return `${time} · Timezone review required`;
+  if(!pickup?.verified||pickup.timezone!==t.pickup_timezone||pickup.date!==t.pickup_date||pickup.time.slice(0,5)!==t.pickup_time?.slice(0,5))return needsTimezoneReview(t)?`${time} · Timezone review required`:time;
   return t.pickup_timezone!==t.dropoff_timezone?`${time} · ${pickup.timezone}`:time;
 }
 const value=(r:Record<string,unknown>,...keys:string[])=>keys.map(k=>r[k]).find(v=>typeof v==='string') as string|undefined;

@@ -6625,6 +6625,42 @@ export type Database = {
           },
         ]
       }
+      schedule_day_layouts: {
+        Row: {
+          column_order: string[]
+          service_date: string
+          updated_at: string
+          updated_by: string | null
+          vehicle_overrides: NonNullable<Json>
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          column_order?: string[]
+          service_date: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_overrides?: NonNullable<Json>
+          workspace_id: string
+        }
+        Update: {
+          column_order?: string[]
+          service_date?: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_overrides?: NonNullable<Json>
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedule_day_layouts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_audit_log: {
         Row: {
           action: string
@@ -8225,8 +8261,9 @@ export type Database = {
           wait_minutes: number | null
           wheelchair_positions: number | null
           schedule_trip_workspace: string | null
+          schedule_trip_zone: string | null
         }
-        ComputedFields: "schedule_trip_workspace"
+        ComputedFields: "schedule_trip_workspace" | "schedule_trip_zone"
         Insert: {
           actual_dropoff_at?: string | null
           actual_miles?: number | null
@@ -11436,7 +11473,20 @@ export type Database = {
           driver_id: string
         }[]
       }
+      schedule_leg_range: {
+        Args: { _date: string; _end: string; _start: string; _zone: string }
+        Returns: unknown
+      }
       schedule_trip_workspace: {
+        Args: {
+          _t: Omit<
+            Database["public"]["Tables"]["trips"]["Row"],
+            Database["public"]["Tables"]["trips"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      schedule_trip_zone: {
         Args: {
           _t: Omit<
             Database["public"]["Tables"]["trips"]["Row"],
@@ -11557,6 +11607,15 @@ export type Database = {
           _workspace: string
         }
         Returns: string
+      }
+      set_schedule_day_layout: {
+        Args: {
+          _date: string
+          _order: string[]
+          _vehicles: Json
+          _workspace: string
+        }
+        Returns: undefined
       }
       set_trip_communication_override: {
         Args: { _timezone: string; _trip: string; _withhold: boolean }

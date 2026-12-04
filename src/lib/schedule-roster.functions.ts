@@ -52,3 +52,14 @@ export const retryScheduleNotice=createServerFn({method:'POST'}).middleware([req
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const {data:event}=await supabaseAdmin.from('account_security_audit').select('id').eq('id',data.eventId).eq('workspace_id',data.workspaceId).eq('range_start',data.date).eq('event_type','schedule_driver_changed').maybeSingle();if(!event)throw new Error('Schedule event unavailable');
  const {notifyScheduleEvent}=await import('./schedule-notices.server');await notifyScheduleEvent(event.id);return {ok:true};
 });
+const uuid=z.string().uuid();
+/** Daily column order and day-only vehicle overrides (never the driver's permanent vehicle). */
+export const getDayLayout=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>scope.parse(i)).handler(async({data,context})=>{
+ const {data:row,error}=await (context.supabase as any).from('schedule_day_layouts').select('column_order,vehicle_overrides').eq('workspace_id',data.workspaceId).eq('service_date',data.date).maybeSingle();
+ if(error)throw new Error('Board layout unavailable');
+ return {order:(row?.column_order??[]) as string[],vehicles:(row?.vehicle_overrides??{}) as Record<string,string|null>};
+});
+export const setDayLayout=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>scope.extend({order:z.array(uuid).max(400),vehicles:z.record(uuid,uuid.nullable())}).parse(i)).handler(async({data,context})=>{
+ const {error}=await (context.supabase as any).rpc('set_schedule_day_layout',{_workspace:data.workspaceId,_date:data.date,_order:data.order,_vehicles:data.vehicles});
+ if(error)throw new Error(error.message);return {ok:true};
+});

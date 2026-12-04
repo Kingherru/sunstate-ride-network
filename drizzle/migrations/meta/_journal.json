@@ -1128,6 +1128,13 @@
       "when": 1796413205817,
       "tag": "0160_leg_notices_and_connection_availability_share",
       "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1796414437002,
+      "tag": "0161_schedule_timezone_ranges_and_day_layouts",
+      "breakpoints": true
     }
   ]
 }

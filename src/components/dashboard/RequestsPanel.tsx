@@ -138,7 +138,8 @@ const STATE_META: Record<ResvState, { label: string; blurb: string }> = {
   },
 };
 
-const CANCELED_STATUSES = new Set(["canceled", "cancelled", "declined", "denied", "no_show"]);
+const CANCELED_STATUSES = new Set<string>(RESERVATION_CANCELED_STATUSES);
+import { RESERVATION_CANCELED_STATUSES, reservationQueryKey } from "@/lib/reservation-buckets";
 
 /** A referral this provider accepted in the Referrals tab, still awaiting their confirmation. */
 function isPendingReferralReservation(r: any, userId: string) {
@@ -323,23 +324,24 @@ export function ReservationsPanel({
   const counts = usePortalQuery({
     queryKey: ["reservations-by-state", "counts", scope, userId],
     queryFn: async () => {
-      const [u, b, p] = await Promise.all([
+      const [u, b, p, c] = await Promise.all([
         fn({ data: { state: "unconfirmed", scope } }),
         fn({ data: { state: "booked", scope } }),
         fn({ data: { state: "past", scope } }),
+        fn({ data: { state: "past", scope, canceled: true } }),
       ]);
-      const canceled = p.filter((r: any) => CANCELED_STATUSES.has(String(r.status ?? "").toLowerCase()));
+      const canceled = c;
       return {
         unconfirmed: u.length,
         booked: b.length,
-        past: p.length - canceled.length,
+        past: p.length,
         canceled: canceled.length,
       };
     },
   });
 
   const q = usePortalQuery({
-    queryKey: ["reservations-by-state", state === "canceled" ? "past" : state, scope, userId,category?"organized":"legacy"],
+    queryKey: reservationQueryKey(state, scope, userId, !!category),
     queryFn: () => fn({ data: { state: state === "canceled" ? "past" : state, scope,organized:!!category,canceled:state==="canceled" } }),
   });
   const provider = usePortalQuery({
