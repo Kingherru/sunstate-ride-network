@@ -7,4 +7,4 @@
 - CRM/Fleet Edit visibility reads the existing business_record_access manage RPC as the signed-in user; update functions/RLS still enforce every write. Why: read access and role labels never imply editing permission.
 - Trip arrival/mileage and delivery mileage share the keyed useTripRoute reader; Multi Trip totals require every segment duration, and previews never call Maps. Why: address edits cannot reuse stale route pricing or partial drive-time totals.
 - Provider Trips uses native minute-precision time inputs; manual arrival edits and clearing outrank route responses for the form lifetime. Why: late route results must not overwrite intentional times.
-- Fleet table: src/lib/fleet-table.ts groups by vehicle assigned_driver_id; driver saves send primary_vehicle_id only if changed. Why: keep multi-vehicle links.
+- Fleet table: src/lib/fleet-table.ts groups by vehicle assigned_driver_id; fleet-sync.server.ts never unassigns other vehicles on primary change. Why: keep multi-vehicle links.

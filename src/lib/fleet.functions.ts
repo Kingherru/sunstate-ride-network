@@ -81,20 +81,8 @@ export const upsertDriver = createServerFn({ method: "POST" })
     if (error) throw error;
 
     if (out?.workspace_id && data.primary_vehicle_id !== undefined) {
-      const driverId = (out as any).id as string;
-      const vehId = data.primary_vehicle_id;
-      if (vehId) {
-        await supabase.from("vehicles")
-          .update({ assigned_driver_id: null })
-          .eq("workspace_id", out.workspace_id).eq("assigned_driver_id", driverId).neq("id", vehId);
-        await supabase.from("vehicles")
-          .update({ assigned_driver_id: driverId })
-          .eq("id", vehId).eq("workspace_id", out.workspace_id);
-      } else {
-        await supabase.from("vehicles")
-          .update({ assigned_driver_id: null })
-          .eq("workspace_id", out.workspace_id).eq("assigned_driver_id", driverId);
-      }
+      const { syncDriverPrimary } = await import("./fleet-sync.server");
+      await syncDriverPrimary(supabase, out.workspace_id, (out as any).id as string, data.primary_vehicle_id);
     }
     return out;
   });
@@ -170,23 +158,8 @@ export const upsertVehicle = createServerFn({ method: "POST" })
 
     if(data.vin?.trim()&&out?.workspace_id){const {error:vinError}=await supabase.from('vehicle_private_identifiers').upsert({vehicle_id:out.id,workspace_id:out.workspace_id,vin:data.vin.toUpperCase()});if(vinError)throw new Error('Vehicle saved, but private VIN could not be saved. Reopen authorized editing to retry.');}
     if (out?.workspace_id && data.assigned_driver_id !== undefined) {
-      const vehId = (out as any).id as string;
-      const driverId = data.assigned_driver_id;
-      if (driverId) {
-        // Clear this vehicle from any other driver's primary_vehicle_id.
-        await supabase.from("drivers")
-          .update({ primary_vehicle_id: null })
-          .eq("workspace_id", out.workspace_id).eq("primary_vehicle_id", vehId).neq("id", driverId);
-        // Set primary_vehicle_id on the assigned driver.
-        await supabase.from("drivers")
-          .update({ primary_vehicle_id: vehId })
-          .eq("id", driverId).eq("workspace_id", out.workspace_id);
-      } else {
-        // Cleared: unlink any driver that had this vehicle as primary.
-        await supabase.from("drivers")
-          .update({ primary_vehicle_id: null })
-          .eq("workspace_id", out.workspace_id).eq("primary_vehicle_id", vehId);
-      }
+      const { syncVehicleDriver } = await import("./fleet-sync.server");
+      await syncVehicleDriver(supabase, out.workspace_id, (out as any).id as string, data.assigned_driver_id);
     }
     return out;
   });
