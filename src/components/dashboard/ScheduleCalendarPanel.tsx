@@ -155,7 +155,7 @@ export function ScheduleCalendarPanel() {
             {pool.map(d => <li key={d.id} draggable={!d.reason} tabIndex={0} data-pool-driver={d.id} data-kind={d.kind} aria-disabled={!!d.reason} aria-label={`${d.name}, ${DRIVER_KIND_LABEL[d.kind]}, ${d.reason ?? "available"}. Press Enter to add to the board.`}
               onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void addToBoard(d.id); } }} onDoubleClick={() => void addToBoard(d.id)}
               onDragStart={e => { e.dataTransfer.setData(DRIVER_MIME, d.id); e.dataTransfer.effectAllowed = "move"; }} className="sched-pool-card">
-              <span className={`sched-dot ${d.reason ? "is-off" : "is-on"}`} aria-hidden="true" /><span className="min-w-0"><span className="block truncate font-semibold">{d.name}</span><span className="block truncate ds-caption">{d.reason ?? d.city ?? "City not on file"}</span></span>
+              <span className={`sched-dot ${d.reason ? "is-off" : "is-on"}`} aria-hidden="true" /><span className="grid min-w-0"><span className="block truncate font-semibold">{d.name}</span><span className="block truncate ds-caption">{d.reason ?? d.city ?? "City not on file"}</span></span>
             </li>)}
             {!pool.length && <li className="ds-caption">Every available driver is on the board.</li>}
           </ul>
@@ -204,7 +204,7 @@ function DriverHeader({ d, legCount, onSwap, onRemove }: { d: BoardDriver; legCo
     onDragOver={e => { if (e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(COLUMN_MIME); if (id && id !== d.id) { e.preventDefault(); onSwap(id, d.id); } }}>
     <div className="flex min-w-0 items-center gap-1"><span className="truncate font-semibold">{d.name}</span>
       <span className="sched-info" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-        <button type="button" aria-label={`Vehicle and classification for ${d.name}`} aria-expanded={open} onClick={() => setOpen(o => !o)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}><List className="size-3.5" /></button>
+        <button type="button" aria-label={`Vehicle and classification for ${d.name}`} aria-expanded={open} onClick={() => setOpen(true)} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}><List className="size-3.5" /></button>
         {open && <span role="tooltip" className="sched-tip"><strong>{DRIVER_KIND_LABEL[d.kind]}</strong><br />{d.kind === "referral" ? "Vehicle details are not shared by the partner" : d.vehicle ? `Vehicle: ${d.vehicle}` : "No vehicle assigned"}{legCount === 0 && <><br /><button type="button" className="underline" onMouseDown={e => e.preventDefault()} onClick={onRemove}>Remove from board</button></>}</span>}
       </span></div>
     <span className="block truncate ds-caption">{d.city ?? "City not on file"}</span>

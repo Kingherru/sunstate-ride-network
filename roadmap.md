@@ -1,3 +1,9 @@
+# Schedule leg board + Fleet sharing (current)
+- [x] Independent leg storage, overlap-allowed save with warning, off-duty/vehicle blocks (rolled-back DB check).
+- [x] Fixed trip-update safety check that blocked every trip change.
+- [x] Browser checks (synthetic preview): layout, header colors, pastel blocks, list icon, details, overlap, independent legs, 10/100 columns at 1280/768/390.
+- [ ] Waiting on approval: partner sharing toggle location proposal (Fleet & Drivers); avoid-driver editor proposal only.
+
 # Homepage full-screen photo slider
 - [x] Make the opening photo edge-to-edge and screen-filling on phones.
 - [x] Add the confirmed passenger-assistance photo with gentle directional fades on mobile and desktop.
