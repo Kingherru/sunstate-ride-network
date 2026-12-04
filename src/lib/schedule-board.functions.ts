@@ -156,7 +156,7 @@ export const listDriverUpcomingTrips = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: driver } = await context.supabase
       .from("drivers")
-      .select("id, first_name, last_name, email, phone, owner_id")
+      .select("id, first_name, last_name, email, phone, owner_id, workspace_id")
       .eq("id", data.driver_id)
       .maybeSingle();
     if (!driver || driver.owner_id !== context.userId) throw new Error("Driver not on your fleet");

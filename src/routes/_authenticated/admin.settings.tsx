@@ -62,6 +62,9 @@ function AdminSettings() {
               <Link to="/admin/preview/$kind" params={{ kind: "customer" }} className={actionCls}>
                 <Users className="size-4" aria-hidden />View patient &amp; facility portal
               </Link>
+              <Link to="/admin/preview/driver" className={actionCls}>
+                <Users className="size-4" aria-hidden />View driver portal
+              </Link>
             </div>
           </div>
         </section>

@@ -43,6 +43,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AuthenticatedAccountSetupRouteImport } from './routes/_authenticated/account-setup'
 import { Route as AuthenticatedAccountStatusRouteImport } from './routes/_authenticated/account-status'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedDriverRouteImport } from './routes/_authenticated/driver'
 import { Route as AuthenticatedLearnRouteImport } from './routes/_authenticated/learn'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedPortalRouteImport } from './routes/_authenticated/portal'
@@ -99,6 +100,7 @@ import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/e
 import { Route as AuthenticatedAdminRequestsIndexRouteImport } from './routes/_authenticated/admin.requests.index'
 import { Route as AuthenticatedAdminRequestsIdRouteImport } from './routes/_authenticated/admin.requests.$id'
 import { Route as AuthenticatedAdminPreviewKindRouteImport } from './routes/_authenticated/admin_.preview.$kind'
+import { Route as AuthenticatedAdminPreviewDriverRouteImport } from './routes/_authenticated/admin_.preview.driver'
 import { Route as AuthenticatedPortalInvoicesIdRouteImport } from './routes/_authenticated/portal.invoices.$id'
 import { Route as AuthenticatedPortalRequestsIndexRouteImport } from './routes/_authenticated/portal.requests.index'
 import { Route as AuthenticatedPortalRequestsIdRouteImport } from './routes/_authenticated/portal.requests.$id'
@@ -291,6 +293,11 @@ const AuthenticatedAccountStatusRoute =
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDriverRoute = AuthenticatedDriverRouteImport.update({
+  id: '/driver',
+  path: '/driver',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedLearnRoute = AuthenticatedLearnRouteImport.update({
@@ -611,6 +618,12 @@ const AuthenticatedAdminPreviewKindRoute =
     path: '/admin/preview/$kind',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminPreviewDriverRoute =
+  AuthenticatedAdminPreviewDriverRouteImport.update({
+    id: '/admin_/preview/driver',
+    path: '/admin/preview/driver',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPortalInvoicesIdRoute =
   AuthenticatedPortalInvoicesIdRouteImport.update({
     id: '/invoices/$id',
@@ -764,6 +777,7 @@ export interface FileRoutesByFullPath {
   '/account-setup': typeof AuthenticatedAccountSetupRoute
   '/account-status': typeof AuthenticatedAccountStatusRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/driver': typeof AuthenticatedDriverRoute
   '/learn': typeof AuthenticatedLearnRouteWithChildren
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/portal': typeof AuthenticatedPortalRouteWithChildren
@@ -819,6 +833,7 @@ export interface FileRoutesByFullPath {
   '/florida-coverage/$region/': typeof FloridaCoverageRegionIndexRoute
   '/admin/requests/$id': typeof AuthenticatedAdminRequestsIdRoute
   '/admin/preview/$kind': typeof AuthenticatedAdminPreviewKindRoute
+  '/admin/preview/driver': typeof AuthenticatedAdminPreviewDriverRoute
   '/portal/invoices/$id': typeof AuthenticatedPortalInvoicesIdRoute
   '/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
@@ -873,6 +888,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/account-setup': typeof AuthenticatedAccountSetupRoute
   '/account-status': typeof AuthenticatedAccountStatusRoute
+  '/driver': typeof AuthenticatedDriverRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/checkout/return': typeof CheckoutReturnRoute
   '/resources/$slug': typeof ResourcesSlugRoute
@@ -926,6 +942,7 @@ export interface FileRoutesByTo {
   '/florida-coverage/$region': typeof FloridaCoverageRegionIndexRoute
   '/admin/requests/$id': typeof AuthenticatedAdminRequestsIdRoute
   '/admin/preview/$kind': typeof AuthenticatedAdminPreviewKindRoute
+  '/admin/preview/driver': typeof AuthenticatedAdminPreviewDriverRoute
   '/portal/invoices/$id': typeof AuthenticatedPortalInvoicesIdRoute
   '/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
@@ -984,6 +1001,7 @@ export interface FileRoutesById {
   '/_authenticated/account-setup': typeof AuthenticatedAccountSetupRoute
   '/_authenticated/account-status': typeof AuthenticatedAccountStatusRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/_authenticated/driver': typeof AuthenticatedDriverRoute
   '/_authenticated/learn': typeof AuthenticatedLearnRouteWithChildren
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/portal': typeof AuthenticatedPortalRouteWithChildren
@@ -1039,6 +1057,7 @@ export interface FileRoutesById {
   '/florida-coverage/$region/': typeof FloridaCoverageRegionIndexRoute
   '/_authenticated/admin/requests/$id': typeof AuthenticatedAdminRequestsIdRoute
   '/_authenticated/admin_/preview/$kind': typeof AuthenticatedAdminPreviewKindRoute
+  '/_authenticated/admin_/preview/driver': typeof AuthenticatedAdminPreviewDriverRoute
   '/_authenticated/portal/invoices/$id': typeof AuthenticatedPortalInvoicesIdRoute
   '/_authenticated/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/_authenticated/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
@@ -1097,6 +1116,7 @@ export interface FileRouteTypes {
     | '/account-setup'
     | '/account-status'
     | '/admin'
+    | '/driver'
     | '/learn'
     | '/onboarding'
     | '/portal'
@@ -1152,6 +1172,7 @@ export interface FileRouteTypes {
     | '/florida-coverage/$region/'
     | '/admin/requests/$id'
     | '/admin/preview/$kind'
+    | '/admin/preview/driver'
     | '/portal/invoices/$id'
     | '/portal/requests/$id'
     | '/portal/requests/new'
@@ -1206,6 +1227,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/account-setup'
     | '/account-status'
+    | '/driver'
     | '/onboarding'
     | '/checkout/return'
     | '/resources/$slug'
@@ -1259,6 +1281,7 @@ export interface FileRouteTypes {
     | '/florida-coverage/$region'
     | '/admin/requests/$id'
     | '/admin/preview/$kind'
+    | '/admin/preview/driver'
     | '/portal/invoices/$id'
     | '/portal/requests/$id'
     | '/portal/requests/new'
@@ -1316,6 +1339,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account-setup'
     | '/_authenticated/account-status'
     | '/_authenticated/admin'
+    | '/_authenticated/driver'
     | '/_authenticated/learn'
     | '/_authenticated/onboarding'
     | '/_authenticated/portal'
@@ -1371,6 +1395,7 @@ export interface FileRouteTypes {
     | '/florida-coverage/$region/'
     | '/_authenticated/admin/requests/$id'
     | '/_authenticated/admin_/preview/$kind'
+    | '/_authenticated/admin_/preview/driver'
     | '/_authenticated/portal/invoices/$id'
     | '/_authenticated/portal/requests/$id'
     | '/_authenticated/portal/requests/new'
@@ -1692,6 +1717,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/driver': {
+      id: '/_authenticated/driver'
+      path: '/driver'
+      fullPath: '/driver'
+      preLoaderRoute: typeof AuthenticatedDriverRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/learn': {
@@ -2086,6 +2118,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPreviewKindRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin_/preview/driver': {
+      id: '/_authenticated/admin_/preview/driver'
+      path: '/admin/preview/driver'
+      fullPath: '/admin/preview/driver'
+      preLoaderRoute: typeof AuthenticatedAdminPreviewDriverRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/portal/invoices/$id': {
       id: '/_authenticated/portal/invoices/$id'
       path: '/invoices/$id'
@@ -2347,20 +2386,24 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountSetupRoute: typeof AuthenticatedAccountSetupRoute
   AuthenticatedAccountStatusRoute: typeof AuthenticatedAccountStatusRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
+  AuthenticatedDriverRoute: typeof AuthenticatedDriverRoute
   AuthenticatedLearnRoute: typeof AuthenticatedLearnRouteWithChildren
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedPortalRoute: typeof AuthenticatedPortalRouteWithChildren
   AuthenticatedAdminPreviewKindRoute: typeof AuthenticatedAdminPreviewKindRoute
+  AuthenticatedAdminPreviewDriverRoute: typeof AuthenticatedAdminPreviewDriverRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountSetupRoute: AuthenticatedAccountSetupRoute,
   AuthenticatedAccountStatusRoute: AuthenticatedAccountStatusRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
+  AuthenticatedDriverRoute: AuthenticatedDriverRoute,
   AuthenticatedLearnRoute: AuthenticatedLearnRouteWithChildren,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedPortalRoute: AuthenticatedPortalRouteWithChildren,
   AuthenticatedAdminPreviewKindRoute: AuthenticatedAdminPreviewKindRoute,
+  AuthenticatedAdminPreviewDriverRoute: AuthenticatedAdminPreviewDriverRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

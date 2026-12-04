@@ -35,6 +35,8 @@ export interface EarningsReport {
   payments: any[];
   amount_paid_cents: number;
   outstanding_cents: number;
+  /** Per-leg payouts recorded on completed legs in range; shown beside, never added to, the legacy rate-based totals. */
+  leg_payouts: { completed_legs: number; with_payout: number; payout_cents: number };
 }
 
 /* ------------ Compute helpers ------------ */
@@ -171,6 +173,12 @@ export const getDriverEarnings = createServerFn({ method: "GET" })
     const amountPaidCents = ((payments ?? []) as any[]).reduce((a, r) => a + Number(r.amount_paid_cents || 0), 0);
 
     const outstandingCents = grossCents + adjustmentsCents - amountPaidCents;
+    const { data: legRows } = await (supabase as any).from("trip_schedule_legs").select("id,payout_cents,completed_at")
+      .eq("driver_id", data.driver_id).eq("status", "completed").is("retired_at", null)
+      .gte("completed_at", `${data.start}T00:00:00-06:00`).lte("completed_at", `${data.end}T23:59:59-04:00`);
+    const { localDay } = await import("./driver-portal");
+    const inRange = ((legRows ?? []) as any[]).filter(r => { const d = localDay(r.completed_at); return d >= data.start && d <= data.end; });
+    const legPayouts = { completed_legs: inRange.length, with_payout: inRange.filter(r => r.payout_cents != null).length, payout_cents: inRange.reduce((a, r) => a + Number(r.payout_cents ?? 0), 0) };
 
     return {
       driver,
@@ -193,6 +201,7 @@ export const getDriverEarnings = createServerFn({ method: "GET" })
       payments: payments ?? [],
       amount_paid_cents: amountPaidCents,
       outstanding_cents: outstandingCents,
+      leg_payouts: legPayouts,
     };
   });
 

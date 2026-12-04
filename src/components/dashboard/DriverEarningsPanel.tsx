@@ -196,6 +196,7 @@ export function DriverEarningsPanel() {
                 <Line label="Amount paid" v={`− ${usd(report.data.amount_paid_cents)}`} />
                 <Line label="Outstanding balance"
                       v={usd(report.data.outstanding_cents)} bold accent />
+                {report.data.leg_payouts && <Line label={`Per-leg payouts recorded (${report.data.leg_payouts.with_payout} of ${report.data.leg_payouts.completed_legs} completed legs; shown separately)`} v={usd(report.data.leg_payouts.payout_cents)} />}
               </div>
             </div>
 
