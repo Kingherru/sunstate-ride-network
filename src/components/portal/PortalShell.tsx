@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Menu, X, History, LogOut, Settings, Bell, IdCard,
@@ -83,6 +83,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
   nav: NavItem[]; area: string; identity?: ShellIdentity; changelogTo: "/portal/changelog" | "/admin/changelog";
   settingsTo?: string; notificationsTo?: string; title?: string; children: React.ReactNode;
 }) {
+  const driverPortal = !!(useRouteContext({ strict: false }) as { access?: { driverPortal?: boolean } }).access?.driverPortal;
   const [open, setOpen] = useState(false);
   const prefs = usePortalQuery({ queryKey: ['portal-preferences'], queryFn: () => getPortalPreferences() });
   const accountEvidence=usePortalQuery({queryKey:['account-profile-verification'],queryFn:()=>getAccountProfileVerification(),staleTime:0,gcTime:0});
@@ -175,6 +176,9 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
         <History className="size-4 shrink-0" aria-hidden />Change log
         <Dot kind={indicator} className="ml-auto" />
       </Link>
+      {driverPortal && <Link to="/driver" className={cn(footCls, "text-ds-accent hover:bg-ds-primary-hover")}>
+        <Car className="size-4 shrink-0" aria-hidden />Driver Portal
+      </Link>}
       <button onClick={signOut} className={cn(footCls, "text-ds-accent hover:bg-ds-primary-hover")}>
         <LogOut className="size-4 shrink-0" aria-hidden />Sign out
       </button>

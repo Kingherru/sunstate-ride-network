@@ -25,7 +25,9 @@ export type AccessState = {
   canUploadCsvRequests: boolean;
   setupIssue: string | null;
   onboardingPending?: boolean;
-  destination: "/admin" | "/portal" | "/learn" | "/account-setup" | "/account-status";
+  /** Signed-in user has an invited or connected driver-portal link (no extra permissions). */
+  driverPortal?: boolean;
+  destination: "/admin" | "/portal" | "/driver" | "/learn" | "/account-setup" | "/account-status";
 };
 
 /**
@@ -55,11 +57,15 @@ export const getAccessState = createServerFn({ method: "POST" })
     // Provider tools only for a provider account; never from the business classification label.
     const portalKind: PortalKind = usableList.some((w) => w.type === "provider") ? "provider" : "customer";
 
+    const { data: driverLinks } = await (context.supabase as any).from('driver_account_links').select('id').eq('user_id', context.userId).eq('status', 'connected').limit(1);
+    const { data: driverInvites } = (driverLinks ?? []).length ? { data: [] } : await (context.supabase as any).rpc('my_driver_invitations');
+    const driverPortal = (driverLinks ?? []).length > 0 || (driverInvites ?? []).length > 0;
     let destination: AccessState["destination"];
     if (profileSuspended) destination = "/account-status";
     else if (s.is_admin) destination = "/admin";
     else if (usableList.length) destination = "/portal";
     else if (workspaces.length > 0) destination = "/account-status";
+    else if (driverPortal) destination = "/driver";
     else if (s.pending_type) destination = "/account-setup";
     else destination = "/learn"; // training-only learner
     let canMessageForWorkspace = usableList.some((w) => w.role === "owner" || w.role === "admin");
@@ -74,7 +80,7 @@ export const getAccessState = createServerFn({ method: "POST" })
       isAdmin: !!s.is_admin, isMasterAdmin: !!s.is_master_admin, profileSuspended,
       mfnId: s.mfn_id ?? null, displayName: s.display_name || null,
       workspaces, primary: portalKind === "provider" ? usableList.find((w) => w.type === "provider") ?? primary : primary,
-      portalKind, setupIssue, destination, canMessageForWorkspace,
+      portalKind, setupIssue, destination, canMessageForWorkspace, driverPortal,
       onboardingPending: onboarding?.onboarding_step != null && !onboarding.onboarding_completed_at,
       canUploadCsvRequests: canUploadCsvRequests(workspaces.flatMap((w) => {
         const membership = businessMemberships?.find((m) => m.workspace_id === w.id);

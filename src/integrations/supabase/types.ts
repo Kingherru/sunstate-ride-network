@@ -11198,6 +11198,14 @@ export type Database = {
       }
       open_dispatch_thread: { Args: { _zone_id?: string }; Returns: string }
       open_zone_manager_thread: { Args: { _zone_id: string }; Returns: string }
+      operating_area_of: {
+        Args: { _ws: string }
+        Returns: {
+          city: string
+          state: string
+          zip: string
+        }[]
+      }
       partner_referral_legs: {
         Args: { _from: string; _to: string; _ws: string }
         Returns: {

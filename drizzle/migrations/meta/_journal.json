@@ -1170,6 +1170,20 @@
       "when": 1796420780831,
       "tag": "0166_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796421061943,
+      "tag": "0167_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796421136547,
+      "tag": "0168_migration",
+      "breakpoints": true
     }
   ]
 }
