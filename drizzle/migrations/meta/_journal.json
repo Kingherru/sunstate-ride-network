@@ -1135,6 +1135,13 @@
       "when": 1796414437002,
       "tag": "0161_schedule_timezone_ranges_and_day_layouts",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796416423074,
+      "tag": "0162_vehicle_service_features",
+      "breakpoints": true
     }
   ]
 }

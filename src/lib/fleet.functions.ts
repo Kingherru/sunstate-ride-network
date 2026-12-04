@@ -140,9 +140,11 @@ export const upsertVehicle = createServerFn({ method: "POST" })
     assigned_driver_id?: string | null;
     service_states?:string[];operating_timezone?:string;vin?:string; insurance_credential_id?:string|null; insurance_expiry?:string|null; service_regions?:string[];service_counties?:string[];service_cities?:string[];service_zips?:string[];travel_radius_miles?:number|null;
     service_capabilities?: Array<"ambulatory" | "wheelchair" | "stretcher">;
+    service_features?: Array<"oxygen_tank" | "dual_drivers">;
   }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    if(data.service_features&&data.service_features.some(f=>f!=='oxygen_tank'&&f!=='dual_drivers'))throw new Error('Unknown vehicle service capability.');
     if(data.regional_service_areas)serviceAreaSchema.parse(data.regional_service_areas);
     data.service_states?.forEach(s=>stateCodeSchema.parse(s));
     if(data.operating_timezone)timezoneSchema.parse(data.operating_timezone);

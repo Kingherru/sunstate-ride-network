@@ -413,3 +413,17 @@ export const listMyEligibilityChecks = createServerFn({ method: "GET" })
     if (error) throw error;
     return data ?? [];
   });
+
+/** Opens a saved Settings document through a 60-second signed link; RLS on the credential row and storage decides access. */
+export const openCredentialDocument = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => {
+    if (typeof input?.id !== "string" || !/^[0-9a-f-]{36}$/i.test(input.id)) throw new Error("Invalid document");
+    return input;
+  })
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase.from("provider_credentials").select("doc_path").eq("id", data.id).maybeSingle();
+    if (!row?.doc_path) return { error: "No document file is saved for this record." };
+    const { data: link } = await context.supabase.storage.from("provider-docs").createSignedUrl(row.doc_path, 60);
+    return link?.signedUrl ? { url: link.signedUrl } : { error: "This document isn't available to you." };
+  });

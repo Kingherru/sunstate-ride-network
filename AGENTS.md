@@ -45,3 +45,4 @@
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
+- Fleet & Drivers main view is one table (src/lib/fleet-table.ts groups vehicles by assigned_driver_id); inline forms reuse DriverDialog/VehicleDialog and upsert saves; driver saves send primary_vehicle_id only when changed. Why: multiple vehicles per driver must survive driver edits.

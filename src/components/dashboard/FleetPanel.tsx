@@ -25,7 +25,7 @@ import { vehicleCategories } from '@/lib/pass4p-rules';
 import {getVehicleForEditing} from '@/lib/fleet.functions';
 import {vehicleMissingFields} from '@/lib/provider-operations-rules';
 import {StatusPill} from '@/components/ds/status';
-import {listMyCredentials} from '@/lib/medicaid.functions';
+import {listMyCredentials,openCredentialDocument} from '@/lib/medicaid.functions';
 import { FleetStatusControl, FleetFilterBar, useFleetFilter, applyFleetFilter } from "@/components/portal/FleetStatusControl";
 
 export function FleetPanel({ only, primaryOnly=false }: { only?: "drivers" | "vehicles"; primaryOnly?:boolean } = {}) {
@@ -173,7 +173,7 @@ function employmentLabel(v?: string | null) {
   return found ? found.label : v;
 }
 
-function availabilitySummary(a: any): string {
+export function availabilitySummary(a: any): string {
 
   if (!a || typeof a !== "object") return "Flexible availability";
   if (a.mode === "flexible") return "Flexible / on-call";
@@ -196,7 +196,9 @@ function defaultAvailability() {
   return { mode: "weekly" as const, days };
 }
 
-function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any[]; onClose: () => void; onSaved: () => void }) {
+export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: { d: any; vehicles: any[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
+  const Frame = inline ? InlineFrame : DetailOverlayFrame;
+  const [zips, setZips] = useState(() => zipsFromAreas(d.regional_service_areas));
   const preview = usePortalPreview();
   const detailWindow = useDetailWindow();
   const [boundaries,setBoundaries]=useState<AreaSettings>(()=>{const p=serviceAreaSchema.safeParse(d.regional_service_areas);return p.success?p.data:emptyAreaSettings();});
@@ -239,7 +241,7 @@ function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any
   const isContractor = f.pay_type === "independent_contractor" || f.employment_type === "independent_contractor";
   const m = usePortalMutation({
     mutationFn: () => upsertDriver({ data: {
-      regional_service_areas:boundaries,
+      regional_service_areas:withZipAreas(boundaries, zips),
       id: d.id,
       first_name: f.first_name,
       last_name: f.last_name,
@@ -254,7 +256,7 @@ function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any
       pay_type: (f.pay_type || null) as any,
       availability: f.availability,
       service_capabilities: f.service_capabilities,
-      primary_vehicle_id: f.primary_vehicle_id || null,
+      ...(f.primary_vehicle_id !== (d.primary_vehicle_id ?? '') ? { primary_vehicle_id: f.primary_vehicle_id || null } : {}),
       vacation_start: f.vacation_start || null,
       vacation_end: f.vacation_end || null,
       contractor_pricing: (isHourly || isDaily || isContractor) ? {
@@ -273,8 +275,8 @@ function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any
   });
 
   return (
-    <DetailOverlayFrame title={d.id ? preview.active ? 'Driver details — preview only' : 'Edit driver' : 'New driver'} idLabel={d.mfn_id} onClose={onClose}>
-      {d.id && <DetailSection title="Driver summary"><dl className="grid gap-3 sm:grid-cols-2">{[
+    <Frame title={d.id ? preview.active ? 'Driver details — preview only' : 'Edit driver' : 'New driver'} idLabel={d.mfn_id} onClose={onClose}>
+      {d.id && !inline && <DetailSection title="Driver summary"><dl className="grid gap-3 sm:grid-cols-2">{[
         ['Name / MFN ID', `${d.first_name} ${d.last_name} · ${d.mfn_id ?? 'Not Available'}`], ['Classification', employmentLabel(d.employment_type)], ['Contact', [d.phone,d.email].filter(Boolean).join(' · ') || 'Not Provided'], ['Assignment emails', d.assignment_email_enabled ? (validEmail(d.email) ? 'Driver opted in' : 'No email') : 'Off'], ['SMS notices',d.assignment_sms_enabled?'Driver opted in':'Off'], ['Availability', availabilitySummary(d.availability)], ['Assigned vehicle', vehicles.find(v=>v.id===d.primary_vehicle_id)?.name ?? 'Not assigned'], ['Supported services', (d.service_capabilities??[]).map(capLabel).join(', ') || 'Not Provided'], ['Credentials', d.credential_status ?? 'Not Available — review required'], ['Status', d.status ?? 'Not Provided'], ['Earnings', 'Available in authorized Earnings & Payments only'],
       ].map(([label,value])=><div key={label} className="min-w-0 rounded-ds-sm bg-ds-bg p-3"><dt className="ds-label font-bold text-ds-primary">{label}</dt><dd className="ds-body break-words">{value}</dd></div>)}</dl></DetailSection>}
       <form onSubmit={(e) => { e.preventDefault(); if (!preview.active) m.mutate(); }} className="portal-business-form grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
@@ -304,25 +306,6 @@ function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any
         </label>
 
         </section>
-        <div className="portal-dialog-section sm:col-span-2 border border-border rounded-sm p-3 bg-background/60">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="font-bold text-sm">Vacation mode</span>
-            <span className="text-[11px] text-muted-foreground">
-              While active, this driver is hidden from the schedule board and cannot be assigned new trips.
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
-            <I l="Vacation start" v={f.vacation_start} on={(v) => set({ ...f, vacation_start: v })} type="date" />
-            <I l="Vacation end" v={f.vacation_end} on={(v) => set({ ...f, vacation_end: v })} type="date" />
-          </div>
-          {(f.vacation_start || f.vacation_end) && (
-            <button type="button" className="mt-2 text-xs font-bold text-primary hover:underline"
-                    onClick={() => set({ ...f, vacation_start: "", vacation_end: "" })}>
-              Clear vacation dates
-            </button>
-          )}
-        </div>
-
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
           <span className="font-bold text-ds-primary">Primary vehicle</span>
           <select value={f.primary_vehicle_id} onChange={(e) => set({ ...f, primary_vehicle_id: e.target.value })}
@@ -354,7 +337,12 @@ function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any
           </p>
         </div>
 
-        <div className="sm:col-span-2"><RegionalAreaEditor value={boundaries} onChange={setBoundaries}/></div>
+        <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+          <span className="font-bold text-ds-primary">Service area ZIP codes</span>
+          <input value={zips} onChange={e => setZips(e.target.value)} placeholder="32801, 32803" inputMode="numeric" className="portal-input min-w-0" />
+          <span className="text-[11px] text-muted-foreground">Five-digit ZIP codes, separated by commas. Leave blank for no ZIP boundary.</span>
+        </label>
+        <InsuranceDocuments workspaceId={d.workspace_id} />
         <label className="flex flex-col gap-1 text-sm sm:col-span-2">
           <span className="font-bold text-ds-primary">Driver pay type</span>
           <select value={f.pay_type} onChange={(e) => set({ ...f, pay_type: e.target.value })}
@@ -470,12 +458,13 @@ function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any
           )}
         </div>
 
+        <VacationToggle start={f.vacation_start} end={f.vacation_end} onChange={(vacation_start, vacation_end) => set({ ...f, vacation_start, vacation_end })} />
         <div className="portal-dialog-actions sm:col-span-2 flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-muted-foreground">Cancel</button>
           <DsButton disabled={preview.active || m.isPending} type="submit">{preview.active ? "Save unavailable in preview" : m.isPending ? "Saving…" : "Save"}</DsButton>
         </div>
       </form>
-    </DetailOverlayFrame>
+    </Frame>
   );
 }
 
@@ -571,7 +560,8 @@ function VehiclesCard({primaryOnly=false}:{primaryOnly?:boolean}) {
   );
 }
 
-function VehicleDialog({ v, drivers, onClose, onSaved }: { v: any; drivers: any[]; onClose: () => void; onSaved: () => void }) {
+export function VehicleDialog({ v, drivers, onClose, onSaved, inline = false }: { v: any; drivers: any[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
+  const Frame = inline ? InlineFrame : DetailOverlayFrame;
   const preview = usePortalPreview();
   const [boundaries,setBoundaries]=useState<AreaSettings>(()=>{const p=serviceAreaSchema.safeParse(v.regional_service_areas);return p.success?p.data:emptyAreaSettings();});
   const docs=usePortalQuery({queryKey:['my-credentials'],queryFn:()=>listMyCredentials()});
@@ -581,6 +571,7 @@ function VehicleDialog({ v, drivers, onClose, onSaved }: { v: any; drivers: any[
     capacity: v.capacity ?? '', wheelchair_capacity: v.wheelchair_capacity ?? '', status: v.status ?? "active", notes: v.notes ?? "",
     service_capabilities: (v.service_capabilities ?? []) as Array<"ambulatory" | "wheelchair" | "stretcher">,
     assigned_driver_id: (v.assigned_driver_id ?? "") as string,
+    service_features: (v.service_features ?? []) as Array<"oxygen_tank" | "dual_drivers">,
     service_states:(v.service_states??[]).join(', '),operating_timezone:v.operating_timezone??'',vin:v.vin??'',insurance_credential_id:v.insurance_credential_id??null,insurance_expiry:v.insurance_expiry??'',service_regions:(v.service_regions??[]).join(', '),service_counties:(v.service_counties??[]).join(', '),service_cities:(v.service_cities??[]).join(', '),service_zips:(v.service_zips??[]).join(', '),travel_radius_miles:v.travel_radius_miles??'',
   });
   const toggleCap = (val: "ambulatory" | "wheelchair" | "stretcher") =>
@@ -593,71 +584,64 @@ function VehicleDialog({ v, drivers, onClose, onSaved }: { v: any; drivers: any[
     onError: (e: any) => toast.error(e.message ?? "Failed"),
   });
   return (
-    <DetailOverlayFrame title={v.id ? preview.active ? 'Vehicle details — preview only' : 'Edit vehicle' : 'New vehicle'} onClose={onClose}>
-      {v.id && <DetailSection title="Vehicle summary"><dl className="grid gap-3 sm:grid-cols-2">{[
+    <Frame title={v.id ? preview.active ? 'Vehicle details — preview only' : 'Edit vehicle' : 'New vehicle'} idLabel={v.mfn_id} onClose={onClose}>
+      {v.id && !inline && <DetailSection title="Vehicle summary"><dl className="grid gap-3 sm:grid-cols-2">{[
         ['Custom name', v.name], ['Make / model / year', [v.make,v.model,v.model_year].filter(Boolean).join(' ')], ['VIN', v.masked_vin ?? 'Not Provided'], ['License plate', v.plate], ['Category', v.vehicle_category], ['Capacity', `${v.capacity ?? 'Not Provided'} passengers · ${v.wheelchair_capacity ?? 'Not Provided'} wheelchair positions`], ['Accessibility equipment', v.accessibility_equipment ?? 'Not Provided'], ['Services', (v.service_capabilities??[]).map(capLabel).join(', ')], ['Insurance / documents', `${v.evidence_status ?? 'Review required'} · expiry ${v.insurance_expiry ?? 'Not Provided'}`], ['Assigned driver', drivers.find(d=>d.id===v.assigned_driver_id)?.first_name ?? 'Not assigned'], ['Service boundary', v.regional_service_areas?.areas?.map((a:any)=>[a.state,a.countyEquivalent,a.locality,a.postalCode,a.region].filter(Boolean).join(' / ')).join('; ') || 'No optional boundary'], ['Status', v.status], ['History', v.notes || 'No history supplied'],
       ].map(([label,value])=><div key={label} className="min-w-0 rounded-ds-sm bg-ds-bg p-3"><dt className="ds-label font-bold text-ds-primary">{label}</dt><dd className="ds-body break-words">{value || 'Not Provided'}</dd></div>)}</dl></DetailSection>}
       <form onSubmit={(e) => { e.preventDefault(); if (!preview.active) m.mutate(); }} className="portal-business-form grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-        <I l="Custom vehicle name" v={f.name} on={(x) => set({ ...f, name: x })} req cs={2} />
-        <I l="Full VIN — authorized editing only" v={f.vin} on={x=>set({...f,vin:x.toUpperCase()})}/><I l="Vehicle insurance expiration" type="date" v={f.insurance_expiry} on={x=>set({...f,insurance_expiry:x})}/>
-        <label className="flex flex-col gap-1 ds-body sm:col-span-2"><span className="ds-label">Private vehicle insurance record</span><select value={f.insurance_credential_id??''} onChange={e=>{const doc=docs.data?.find(d=>d.id===e.target.value);set({...f,insurance_credential_id:e.target.value||null,insurance_expiry:doc?.expires_at??f.insurance_expiry});}}><option value="">No insurance evidence linked</option>{(docs.data??[]).filter(d=>d.workspace_id===v.workspace_id&&d.kind==='auto_insurance').map(d=><option key={d.id} value={d.id}>{d.label} · {d.expires_at??'Expiry not recorded'}</option>)}</select><span className="ds-caption">Add private insurance evidence in Settings → Credentials & Documents, then link it here. Upload presence does not establish legal sufficiency.</span></label>
-        <I l="States served (two-letter codes, comma separated)" v={f.service_states} on={x=>set({...f,service_states:x})}/><DsField label="Vehicle operating timezone">{p=><DsSelect {...p} value={f.operating_timezone} onChange={e=>set({...f,operating_timezone:e.target.value})}><option value="">Unknown — review required</option>{US_TIMEZONES.map(z=><option key={z} value={z}>{z}</option>)}</DsSelect>}</DsField><I l="Service regions (comma separated)" v={f.service_regions} on={x=>set({...f,service_regions:x})}/><I l="Counties (comma separated)" v={f.service_counties} on={x=>set({...f,service_counties:x})}/><I l="Cities (comma separated)" v={f.service_cities} on={x=>set({...f,service_cities:x})}/><I l="ZIP codes (comma separated)" v={f.service_zips} on={x=>set({...f,service_zips:x})}/><I l="Travel radius (miles)" type="number" v={String(f.travel_radius_miles)} on={x=>set({...f,travel_radius_miles:x})}/>
-        <div className="sm:col-span-2"><RegionalAreaEditor value={boundaries} onChange={setBoundaries}/></div>
-        <I l="Make" v={f.make} on={x=>set({...f,make:x})} req/><I l="Model" v={f.model} on={x=>set({...f,model:x})} req/><I l="Year" v={String(f.model_year)} on={x=>set({...f,model_year:x})} type="number" req/><I l="License plate" v={f.plate} on={(x) => set({ ...f, plate: x })} req />
-        <label className="flex flex-col gap-1 ds-body"><span className="ds-label">Vehicle category</span><select required value={f.vehicle_category} onChange={e=>set({...f,vehicle_category:e.target.value})}><option value="">Choose category</option>{vehicleCategories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label><I l="Accessibility equipment" v={f.accessibility_equipment} on={x=>set({...f,accessibility_equipment:x})}/><p className="ds-support sm:col-span-2">Evidence: {v.evidence_status==='satisfied'?'Requirement Satisfied':v.evidence_status==='expired'?'Expired':'Under Review / Unable to Validate'}. Vehicle details do not verify documents.</p>
-        <I l="Capacity" v={String(f.capacity)} on={(x) => set({ ...f, capacity: Number(x) || 0 })} type="number" />
+        <I l="Vehicle name" v={f.name} on={(x) => set({ ...f, name: x })} req cs={2} />
+        <I l="Make" v={f.make} on={x=>set({...f,make:x})} req/><I l="Model" v={f.model} on={x=>set({...f,model:x})} req/>
+        <I l="Year" v={String(f.model_year)} on={x=>set({...f,model_year:x})} type="number" req/><I l="License plate" v={f.plate} on={(x) => set({ ...f, plate: x })} req />
+        <label className="flex flex-col gap-1 ds-body"><span className="ds-label">Vehicle insurance document</span><select className="portal-input min-w-0" value={f.insurance_credential_id??''} onChange={e=>{const doc=docs.data?.find(d=>d.id===e.target.value);set({...f,insurance_credential_id:e.target.value||null,insurance_expiry:doc?.expires_at??f.insurance_expiry});}}><option value="">No insurance document linked</option>{(docs.data??[]).filter(d=>(!v.workspace_id||d.workspace_id===v.workspace_id)&&d.kind==='auto_insurance').map(d=><option key={d.id} value={d.id}>{d.label} · {d.expires_at??'Expiry not recorded'}</option>)}</select>{f.insurance_credential_id&&<OpenDocButton id={f.insurance_credential_id} label="Open insurance document"/>}<span className="ds-caption">Saved in Settings → Credentials & Documents.</span></label>
+        <I l="Insurance expiration" type="date" v={f.insurance_expiry} on={x=>set({...f,insurance_expiry:x})}/>
+        <I l="Capacity (passengers)" v={String(f.capacity)} on={(x) => set({ ...f, capacity: Number(x) || 0 })} type="number" req />
         <I l="Wheelchair positions" v={String(f.wheelchair_capacity)} on={(x) => set({ ...f, wheelchair_capacity: Math.max(0, Number(x) || 0) })} type="number" />
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-bold text-ds-primary">Type</span>
-          <select value={f.vehicle_type} onChange={(e) => set({ ...f, vehicle_type: e.target.value as any })}
-                  className="portal-input min-w-0">
+          <span className="font-bold text-ds-primary">Vehicle type</span>
+          <select value={f.vehicle_type} onChange={(e) => set({ ...f, vehicle_type: e.target.value as any })} className="portal-input min-w-0">
             <option value="sedan">Sedan</option><option value="suv">SUV</option>
             <option value="van">Van</option><option value="wheelchair_van">Wheelchair van</option>
             <option value="stretcher_van">Stretcher van</option><option value="ambulance">Ambulance</option>
           </select>
         </label>
+        <label className="flex flex-col gap-1 ds-body"><span className="ds-label">Vehicle category *</span><select className="portal-input min-w-0" required value={f.vehicle_category} onChange={e=>set({...f,vehicle_category:e.target.value})}><option value="">Choose category</option>{vehicleCategories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-bold text-ds-primary">Status</span>
-          <select value={f.status} onChange={(e) => set({ ...f, status: e.target.value as any })}
-                  className="portal-input min-w-0">
+          <select value={f.status} onChange={(e) => set({ ...f, status: e.target.value as any })} className="portal-input min-w-0">
             <option value="active">Active</option><option value="inactive">Inactive</option><option value="maintenance">Maintenance</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+        <label className="flex flex-col gap-1 text-sm">
           <span className="font-bold text-ds-primary">Primary driver</span>
-          <select value={f.assigned_driver_id} onChange={(e) => set({ ...f, assigned_driver_id: e.target.value })}
-                  className="portal-input min-w-0">
+          <select value={f.assigned_driver_id} onChange={(e) => set({ ...f, assigned_driver_id: e.target.value })} className="portal-input min-w-0">
             <option value="">— None —</option>
             {drivers.filter((d: any) => (!v.workspace_id||d.workspace_id===v.workspace_id)&&(d.status === "active" || d.id === f.assigned_driver_id)).map((d: any) => (
               <option key={d.id} value={d.id}>{d.first_name} {d.last_name}</option>
             ))}
           </select>
-          <span className="text-[11px] text-muted-foreground">
-            Driver primarily assigned to this vehicle. Used across scheduling and dispatch. Saving will also update the driver's primary vehicle.
-          </span>
         </label>
-        <div className="portal-dialog-section sm:col-span-2 border border-border rounded-sm p-3">
-          <div className="font-bold text-sm mb-2">Service capabilities</div>
+        <I l="Accessibility equipment" v={f.accessibility_equipment} on={x=>set({...f,accessibility_equipment:x})} cs={2}/>
+        <fieldset className="portal-dialog-section sm:col-span-2 border border-border rounded-sm p-3">
+          <legend className="font-bold text-sm px-1">Service capabilities</legend>
           <div className="flex flex-wrap gap-3 text-xs">
             {SERVICE_CAPABILITIES.map(c => (
-              <label key={c.value} className="flex items-center gap-1.5">
-                <input type="checkbox" checked={f.service_capabilities.includes(c.value)}
-                       onChange={() => toggleCap(c.value)} />
-                <span>{c.label}</span>
-              </label>
+              <label key={c.value} className="flex items-center gap-1.5"><input type="checkbox" checked={f.service_capabilities.includes(c.value)} onChange={() => toggleCap(c.value)} /><span>{c.label === 'Gurney / Stretcher' ? 'Gurney' : c.label}</span></label>
+            ))}
+            {VEHICLE_FEATURES.map(c => (
+              <label key={c.value} className="flex items-center gap-1.5"><input type="checkbox" checked={f.service_features.includes(c.value)} onChange={() => set({ ...f, service_features: f.service_features.includes(c.value) ? f.service_features.filter(x => x !== c.value) : [...f.service_features, c.value] })} /><span>{c.label}</span></label>
             ))}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-2">
-            What this vehicle can transport. Combine as needed (e.g. wheelchair-accessible van that also handles ambulatory riders).
-          </p>
-        </div>
+        </fieldset>
+        <I l="Service areas (cities or regions, comma separated)" v={f.service_cities} on={x=>set({...f,service_cities:x})}/><I l="Service ZIP codes (comma separated)" v={f.service_zips} on={x=>set({...f,service_zips:x})}/>
+        <I l="Full VIN — authorized editing only" v={f.vin} on={x=>set({...f,vin:x.toUpperCase()})}/>
+        <DsField label="Vehicle operating timezone">{p=><DsSelect {...p} value={f.operating_timezone} onChange={e=>set({...f,operating_timezone:e.target.value})}><option value="">Unknown — review required</option>{US_TIMEZONES.map(z=><option key={z} value={z}>{z}</option>)}</DsSelect>}</DsField>
         <div className="portal-dialog-actions sm:col-span-2 flex justify-end gap-2 pt-2">
 
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-muted-foreground">Cancel</button>
           <DsButton disabled={preview.active || m.isPending} type="submit">{preview.active ? "Save unavailable in preview" : m.isPending ? "Saving…" : "Save"}</DsButton>
         </div>
       </form>
-    </DetailOverlayFrame>
+    </Frame>
   );
 }
 
@@ -709,4 +693,70 @@ function DriverAvailabilitySharing() {
         <label key={r.partnerId} className="flex items-center gap-2 ds-body"><input type="checkbox" checked={on} onChange={e => toggle(r.partnerId, e.target.checked)} /><span className="min-w-0 truncate">{r.name}</span></label>); })}
     </fieldset>
   );
+}
+
+const VEHICLE_FEATURES: { value: "oxygen_tank" | "dual_drivers"; label: string }[] = [
+  { value: "oxygen_tank", label: "Oxygen Tank" },
+  { value: "dual_drivers", label: "Dual Drivers" },
+];
+
+/** Inline editor surface shown only while a form is open; same content as the overlay. */
+function InlineFrame({ title, idLabel, onClose, children }: { title: string; idLabel?: string | null; onClose: () => void; children: React.ReactNode }) {
+  return <section aria-label={title} className="portal-business-section portal-fleet-inline-form min-w-0">
+    <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <h3 className="ds-label truncate uppercase text-ds-primary">{title}{idLabel ? <span className="ds-caption ml-2 normal-case">MFN ID {idLabel}</span> : null}</h3>
+      <button type="button" onClick={onClose} aria-label="Close form" className="rounded-ds-sm p-1 text-ds-primary hover:bg-ds-sky focus-visible:outline-2"><X className="h-4 w-4" /></button>
+    </div>
+    {children}
+  </section>;
+}
+
+function zipsFromAreas(raw: unknown): string {
+  const p = serviceAreaSchema.safeParse(raw);
+  return p.success ? p.data.areas.map(a => a.postalCode).filter(Boolean).join(', ') : '';
+}
+
+/** Keeps non-ZIP areas as saved and rebuilds the ZIP entries from the simplified field. */
+export function withZipAreas(base: AreaSettings, zipText: string): AreaSettings {
+  const zips = Array.from(new Set(zipText.split(/[\s,]+/).map(z => z.trim()).filter(z => /^\d{5}$/.test(z))));
+  const kept = base.areas.filter(a => !a.postalCode);
+  const prior = base.areas.find(a => a.postalCode);
+  return { ...base, areas: [...kept, ...zips.map(postalCode => ({ ...(prior ?? {}), country: 'US' as const, state: prior?.state ?? 'FL', countyEquivalent: '', countyType: 'county' as const, locality: '', region: '', evidence: 'unverified' as const, postalCode }))].slice(0, 100) };
+}
+
+function VacationToggle({ start, end, onChange }: { start: string; end: string; onChange: (start: string, end: string) => void }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const on = Boolean(start && end && end >= today);
+  return <div className="portal-dialog-section sm:col-span-2 grid gap-2 rounded-sm border border-border p-3">
+    <label className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <span className="min-w-0"><span className="block font-bold text-sm text-ds-primary">Vacation Mode</span><span className="block text-[11px] text-muted-foreground">While on, this driver can't be placed on the schedule.</span></span>
+      <button type="button" role="switch" aria-checked={on} aria-label="Vacation Mode" onClick={() => on ? onChange('', '') : onChange(today, '2099-12-31')}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? 'bg-ds-primary' : 'bg-ds-sky-border'}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? 'left-[1.375rem]' : 'left-0.5'}`} />
+      </button>
+    </label>
+    {on && <label className="flex flex-col gap-1 text-xs"><span className="font-bold text-ds-primary">Back on (optional)</span><input type="date" min={start} value={end === '2099-12-31' ? '' : end} onChange={e => onChange(start, e.target.value || '2099-12-31')} className="portal-input min-w-0 max-w-xs" /></label>}
+  </div>;
+}
+
+export function OpenDocButton({ id, label }: { id: string; label: string }) {
+  const preview = usePortalPreview();
+  const open = useServerFn(openCredentialDocument);
+  return <button type="button" className="justify-self-start text-left text-xs font-bold text-ds-primary underline" onClick={async () => {
+    if (preview.active) { toast.info('Preview only — documents open in the live portal.'); return; }
+    const w = window.open('', '_blank'); if (w) w.opener = null;
+    try { const r = await open({ data: { id } }); if ('url' in r && r.url) { if (w) w.location.href = r.url; else window.location.assign(r.url); } else { w?.close(); toast.error(('error' in r && r.error) || 'Document unavailable.'); } }
+    catch { w?.close(); toast.error('Document unavailable.'); }
+  }}>{label}</button>;
+}
+
+/** Insurance documents saved in Settings → Credentials & Documents for this business; each opens through an authorized short-lived link. */
+function InsuranceDocuments({ workspaceId }: { workspaceId?: string | null }) {
+  const docs = usePortalQuery({ queryKey: ['my-credentials'], queryFn: () => listMyCredentials() });
+  const rows = ((docs.data ?? []) as any[]).filter(d => /insurance/i.test(`${d.kind} ${d.label}`) && (!workspaceId || d.workspace_id === workspaceId));
+  return <div className="sm:col-span-2 grid gap-1">
+    <span className="font-bold text-sm text-ds-primary">Insurance documents</span>
+    {rows.length === 0 ? <span className="text-[11px] text-muted-foreground">None saved. Add them in Settings → Credentials & Documents.</span>
+      : <ul className="grid gap-1">{rows.map(d => <li key={d.id} className="text-xs">{d.doc_path ? <OpenDocButton id={d.id} label={`${d.label}${d.expires_at ? ` · expires ${d.expires_at}` : ''}`} /> : <span>{d.label} · no file attached</span>}</li>)}</ul>}
+  </div>;
 }

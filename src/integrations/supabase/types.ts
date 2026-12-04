@@ -8993,6 +8993,7 @@ export type Database = {
           service_capabilities: string[]
           service_cities: string[]
           service_counties: string[]
+          service_features: string[]
           service_regions: string[]
           service_states: string[] | null
           service_zips: string[]
@@ -9033,6 +9034,7 @@ export type Database = {
           service_capabilities?: string[]
           service_cities?: string[]
           service_counties?: string[]
+          service_features?: string[]
           service_regions?: string[]
           service_states?: string[] | null
           service_zips?: string[]
@@ -9072,6 +9074,7 @@ export type Database = {
           service_capabilities?: string[]
           service_cities?: string[]
           service_counties?: string[]
+          service_features?: string[]
           service_regions?: string[]
           service_states?: string[] | null
           service_zips?: string[]
