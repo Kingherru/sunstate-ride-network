@@ -1,3 +1,16 @@
+# Step 1: canonical legs foundation (current)
+- [x] Stable leg rows reconciled from booking create/edit; per-leg status, completion, payout cents, performing provider; leg-scoped referrals and idempotent accept (DB).
+- [x] Schedule leg details: payout W-2/W-9 + Complete leg; partner legs on board.
+- [x] Share dialog: choose one/several/all legs.
+- [x] Isolated DB test: two drivers/two payouts, referred return, independent completions, retries, partner scope; unit tests; commit.
+
+# Step 2: Driver Portal (queued)
+- [ ] Link existing driver by saved phone/email + verified login (safe invite, no duplicates); Fleet shows pending/connected/remove; revoke one provider relationship keeping history, flag future assignments.
+- [ ] Driver Portal tabs: Schedule (own legs, working days, provider name) and Earnings (payout per completed leg; daily/weekly/monthly/yearly).
+- [ ] Provider reporting reconciles the same legs, legacy totals preserved.
+- [ ] Admin read-only Driver Portal Preview using same screens.
+- [ ] Verify split round trip, access segregation, reload, retries; no live notices or publishing.
+
 # Schedule leg board + Fleet sharing (current)
 - [x] Independent leg storage, overlap-allowed save with warning, off-duty/vehicle blocks (rolled-back DB check).
 - [x] Fixed trip-update safety check that blocked every trip change.

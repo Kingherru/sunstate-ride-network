@@ -11,8 +11,8 @@ import { getDayLayout, getDayRoster, setDayLayout, setDayRoster } from "@/lib/sc
 import { getPortalPreferences } from "@/lib/portal-preferences.functions";
 import { clockTime, driverDayReason } from "@/lib/schedule-planning";
 import { listMyDrivers, listReservationsForDay } from "@/lib/schedule-board.functions";
-import { assignScheduleLeg, listPatientDriverPreferences, listScheduleLegs, listSharedPartnerDrivers } from "@/lib/schedule-legs.functions";
-import { BOOKING_LABEL, DRIVER_KIND_LABEL, dayLegs, driverKind, legOverlaps, movedLeg, vehicleClashes, toMin, type LegRow, type ScheduleLeg } from "@/lib/schedule-legs";
+import { assignScheduleLeg, completeScheduleLeg, listPartnerReferralLegs, listPatientDriverPreferences, listScheduleLegs, listSharedPartnerDrivers, setScheduleLegPayout } from "@/lib/schedule-legs.functions";
+import { BOOKING_LABEL, DRIVER_KIND_LABEL, dayLegs, defaultPayoutKind, driverKind, withPartnerLegs, type PartnerLegRow, legOverlaps, movedLeg, vehicleClashes, toMin, type LegRow, type ScheduleLeg } from "@/lib/schedule-legs";
 import { useRequestDetails } from "@/components/portal/request-detail-context";
 import { usePortalPreview, usePortalQuery } from "@/components/portal/preview-data";
 import { DsButton } from "@/components/ds/controls";
@@ -61,7 +61,9 @@ export function ScheduleCalendarPanel() {
   const prefQ = usePortalQuery({ queryKey: ["patient-driver-prefs", patientIds.join(",")], queryFn: () => prefFn({ data: { patientIds: patientIds.filter(id => /^[0-9a-f-]{36}$/.test(id)) } }) });
 
   const rows = useMemo(() => [...((legsQ.data ?? []) as LegRow[]).filter(r => !demoLegs[`${r.trip_id}:${r.leg_key}`]), ...Object.values(demoLegs)], [legsQ.data, demoLegs]);
-  const legs = useMemo(() => dayLegs(trips, rows, date), [trips, rows, date]);
+  const partnerLegsFn = useServerFn(listPartnerReferralLegs);
+  const partnerLegsQ = usePortalQuery({ queryKey: ["schedule-legs", "partner", date, workspaceId], queryFn: () => partnerLegsFn({ data: { workspaceId: workspaceId!, from: date, to: date } }), enabled: !!workspaceId && !preview.active });
+  const legs = useMemo(() => withPartnerLegs(dayLegs(trips, rows, date), (partnerLegsQ.data ?? []) as PartnerLegRow[], date), [trips, rows, date, partnerLegsQ.data]);
   const overlaps = useMemo(() => legOverlaps(legs), [legs]);
   const vehicles = (vehiclesQ.data ?? []) as any[];
   const vehicleLabel = (id: string | null | undefined) => { const v = vehicles.find(x => x.id === id); return v ? `${v.name ?? "Vehicle"} · ${String(v.vehicle_type ?? v.type ?? "type not recorded").replace(/_/g, " ")}` : null; };
@@ -278,6 +280,7 @@ function LegDetails({ leg, trips, legs, board, pool, overlap, preferred, time, b
           {leg.driverId && <DsButton size="sm" variant="ghost" disabled={busy} onClick={() => onPlace(null)}>Return to Unscheduled</DsButton>}
           <DsButton size="sm" variant="ghost" onClick={() => { onClose(); openDetails({ kind: "trip", id: leg.tripId }); }}>Open booking</DsButton>
         </div>
+        <LegPayoutAndCompletion leg={leg} driver={[...board, ...pool].find(d => d.id === leg.driverId) ?? null} preview={preview} />
         <div className="border-t border-ds-border pt-3">
           {!confirm ? <DsButton size="sm" variant="ghost" className="text-ds-error" disabled={!trip} onClick={() => setConfirm(true)}>Cancel booking…</DsButton>
             : <div role="alert" className="space-y-2"><p>Cancel the whole booking for {leg.patient}, all {leg.count} leg{leg.count > 1 ? "s" : ""}? Permission is checked when you confirm.{preview ? " Preview: nothing is changed." : ""}</p><div className="flex gap-2"><DsButton size="sm" className="bg-ds-error" onClick={onCancelBooking}>Yes, cancel booking</DsButton><DsButton size="sm" variant="ghost" onClick={() => setConfirm(false)}>Keep booking</DsButton></div></div>}
@@ -285,6 +288,35 @@ function LegDetails({ leg, trips, legs, board, pool, overlap, preferred, time, b
       </div>
     </DialogContent>
   </Dialog>;
+}
+
+/** Per-leg driver payout (W-2/W-9, cents separate from the fare) and completion by the performing provider. */
+function LegPayoutAndCompletion({ leg, driver, preview }: { leg: ScheduleLeg; driver: BoardDriver | null; preview: boolean }) {
+  const qc = useQueryClient();
+  const payFn = useServerFn(setScheduleLegPayout), doneFn = useServerFn(completeScheduleLeg);
+  const [amount, setAmount] = useState(leg.payoutCents != null ? (leg.payoutCents / 100).toFixed(2) : "");
+  const [kind, setKind] = useState<"w2" | "w9">(leg.payoutKind === "w9" || leg.payoutKind === "w2" ? leg.payoutKind : defaultPayoutKind(driver?.raw) === "w9" ? "w9" : "w2");
+  const [busy, setBusy] = useState(false);
+  const done = leg.status === "completed";
+  if (leg.referredOut) return <p className="ds-caption">Referred to a partner provider{leg.referralAmountCents != null ? ` · referral share $${(leg.referralAmountCents / 100).toFixed(2)}` : ""}. The partner schedules and completes this leg.</p>;
+  const run = async (f: () => Promise<unknown>, ok: string) => {
+    if (preview) { toast.info("Preview: nothing is saved."); return; }
+    if (!leg.legId) { toast.error("Save a placement for this leg first."); return; }
+    setBusy(true);
+    try { await f(); toast.success(ok); qc.invalidateQueries({ queryKey: ["schedule-legs"] }); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Not saved."); } finally { setBusy(false); }
+  };
+  return <div className="space-y-2 border-t border-ds-border pt-3">
+    <fieldset className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 items-end" disabled={done || !leg.driverId || busy}>
+      <legend className="ds-label mb-1">Driver payout for this leg</legend>
+      <input inputMode="decimal" className="portal-control" aria-label="Payout amount in dollars" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+      <select className="portal-control" aria-label="Payout type" value={kind} onChange={e => setKind(e.target.value as "w2" | "w9")}><option value="w2">W-2</option><option value="w9">W-9</option></select>
+      <DsButton size="sm" variant="secondary" disabled={!/^\d+(\.\d{1,2})?$/.test(amount)} onClick={() => run(() => payFn({ data: { legId: leg.legId!, cents: Math.round(Number(amount) * 100), kind } }), "Payout saved for this leg.")}>Save payout</DsButton>
+    </fieldset>
+    {!leg.driverId && <p className="ds-caption">Assign a driver to set a payout or complete this leg.</p>}
+    {done ? <p className="ds-caption">This leg is completed. Other legs keep their own status.</p>
+      : <DsButton size="sm" disabled={busy || !leg.driverId} onClick={() => run(() => doneFn({ data: { legId: leg.legId! } }), "Leg marked completed.")}>Mark this leg completed</DsButton>}
+  </div>;
 }
 
 function MiniMonth({ value, onPick }: { value: string; onPick: (iso: string) => void }) {
