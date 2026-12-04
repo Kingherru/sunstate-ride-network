@@ -1176,6 +1176,63 @@ export type Database = {
           },
         ]
       }
+      driver_account_links: {
+        Row: {
+          connected_at: string | null
+          driver_id: string
+          id: string
+          invited_at: string
+          invited_by: string | null
+          invited_email: string | null
+          invited_phone: string | null
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          status: string
+          user_id: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connected_at?: string | null
+          driver_id: string
+          id?: string
+          invited_at?: string
+          invited_by?: string | null
+          invited_email?: string | null
+          invited_phone?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          user_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          connected_at?: string | null
+          driver_id?: string
+          id?: string
+          invited_at?: string
+          invited_by?: string | null
+          invited_email?: string | null
+          invited_phone?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          user_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_account_links_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       driver_availability_shares: {
         Row: {
           enabled: boolean
@@ -1538,8 +1595,9 @@ export type Database = {
           vacation_end: string | null
           vacation_start: string | null
           workspace_id: string | null
+          driver_verified_identity_matches: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "driver_verified_identity_matches"
         Insert: {
           assignment_email_enabled?: boolean
           assignment_sms_enabled?: boolean
@@ -7961,6 +8019,7 @@ export type Database = {
           referral_amount_cents: number | null
           referral_distribution_id: string | null
           retired_at: string | null
+          review_reason: string | null
           route_signature: string | null
           sequence: number | null
           start_time: string | null
@@ -7996,6 +8055,7 @@ export type Database = {
           referral_amount_cents?: number | null
           referral_distribution_id?: string | null
           retired_at?: string | null
+          review_reason?: string | null
           route_signature?: string | null
           sequence?: number | null
           start_time?: string | null
@@ -8030,6 +8090,7 @@ export type Database = {
           referral_amount_cents?: number | null
           referral_distribution_id?: string | null
           retired_at?: string | null
+          review_reason?: string | null
           route_signature?: string | null
           sequence?: number | null
           start_time?: string | null
@@ -9967,6 +10028,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      accept_driver_invitation: { Args: { _link: string }; Returns: Json }
       accept_facility_quote: { Args: { _proposal: string }; Returns: string }
       accept_trip: { Args: { _trip_id: string }; Returns: undefined }
       account_profile_evidence: { Args: { _ws: string }; Returns: Json }
@@ -10324,6 +10386,15 @@ export type Database = {
         Args: { _driver_id: string; _on?: string }
         Returns: boolean
       }
+      driver_verified_identity_matches: {
+        Args: {
+          _driver: Omit<
+            Database["public"]["Tables"]["drivers"]["Row"],
+            Database["public"]["Tables"]["drivers"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       email_queue_dispatch: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -10553,6 +10624,7 @@ export type Database = {
         }
         Returns: Json
       }
+      invite_driver_account: { Args: { _driver: string }; Returns: Json }
       invoice_safe_events: { Args: { _invoice: string }; Returns: Json }
       invoice_viewed: { Args: { _invoice: string }; Returns: undefined }
       is_active_workspace_member: {
@@ -10811,6 +10883,49 @@ export type Database = {
       my_confirmed_usual_provider: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      my_driver_invitations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          driver_name: string
+          id: string
+          invited_at: string
+          provider_name: string
+        }[]
+      }
+      my_driver_legs: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          completed_at: string
+          driver_id: string
+          end_time: string
+          from_address: string
+          from_city: string
+          id: string
+          leg_date: string
+          leg_key: string
+          patient: string
+          payout_cents: number
+          payout_kind: string
+          provider_name: string
+          start_time: string
+          status: string
+          to_address: string
+          to_city: string
+          trip_id: string
+        }[]
+      }
+      my_driver_profiles: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          availability: Json
+          driver_id: string
+          employment_type: string
+          link_id: string
+          provider_name: string
+          vacation_end: string
+          vacation_start: string
+        }[]
       }
       network_accept_offer: {
         Args: { _approve?: boolean; _offer: string }
@@ -11485,6 +11600,10 @@ export type Database = {
       respond_targeted_patient_request: {
         Args: { _accept: boolean; _request: string }
         Returns: undefined
+      }
+      revoke_driver_account: {
+        Args: { _link: string; _reason?: string }
+        Returns: Json
       }
       save_account_relationship_preferences: {
         Args: {
