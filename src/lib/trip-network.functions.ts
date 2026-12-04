@@ -38,7 +38,7 @@ export const createNetworkDistribution = createServerFn({ method: 'POST' }).midd
     await requireNetworkAddon(context.supabase, context.userId);
     if(data.trip_id){
       assertCheckoutConsent(data.policyConsent);
-      const {data:id,error}=await context.supabase.rpc('prepare_owned_trip_referral',{_trip:data.trip_id,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION});
+      const {data:id,error}=data.leg_ids?await (context.supabase as any).rpc('prepare_leg_referral',{_trip:data.trip_id,_legs:data.leg_ids,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION}):await context.supabase.rpc('prepare_owned_trip_referral',{_trip:data.trip_id,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION});
       if(error)throw new Error('Referral preparation is off or approved processing recovery / owned invoice linkage is unavailable. No offer was sent or funded.');
       return {id:id as string};
     }
@@ -61,7 +61,10 @@ export const acceptNetworkOffer = createServerFn({ method: 'POST' }).middleware(
     await requireNetworkAddon(context.supabase, context.userId);
     const { data: result, error } = await context.supabase.rpc('pilot_accept_offer', { _offer: data.offer_id, _approve: data.approve_counter, _amount:data.amount_cents,_version:data.offer_version });
     if (error) throw new Error(error.message);
-    return result as { ok: boolean; error?: string; trip_id?: string };
+    const r = result as { ok: boolean; error?: string; trip_id?: string; already?: boolean };
+    // Retried acceptance: an offer already accepted at the same amount is reported as accepted, never re-applied.
+    if (!r.ok) { const { data: prior } = await (context.supabase as any).from('provider_trip_offers').select('status,amount_cents').eq('id', data.offer_id).maybeSingle(); if (prior?.status === 'accepted' && prior.amount_cents === data.amount_cents) return { ok: true, already: true }; }
+    return r;
   });
 export const respondNetworkOffer = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ offer_id: z.string().uuid(), action: z.enum(['counter','decline','revise','reject_counter']), amount_cents: z.number().int().positive().optional(), business_note: z.string().trim().max(300).optional(), expires_at: z.string().datetime().optional(), reason: z.enum(['no_driver','no_vehicle','schedule','distance','rate','other']).optional() }).parse(i))

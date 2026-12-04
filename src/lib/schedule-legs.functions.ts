@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import type { LegRow } from './schedule-legs';
+import type { LegRow, PartnerLegRow } from './schedule-legs';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 /** Persisted legs visible to the caller (RLS: workspace trip viewers). */
@@ -9,7 +9,7 @@ export const listScheduleLegs = createServerFn({ method: 'GET' }).middleware([re
   .inputValidator((i: unknown) => z.object({ tripIds: z.array(z.string().uuid()).max(500) }).parse(i))
   .handler(async ({ data, context }) => {
     if (!data.tripIds.length) return [] as LegRow[];
-    const { data: rows, error } = await (context.supabase as any).from('trip_schedule_legs').select('trip_id,leg_key,leg_date,driver_id,vehicle_id,start_time,end_time').in('trip_id', data.tripIds);
+    const { data: rows, error } = await (context.supabase as any).from('trip_schedule_legs').select('id,trip_id,leg_key,leg_date,driver_id,vehicle_id,start_time,end_time,status,completed_at,payout_cents,payout_kind,performing_workspace_id,referral_distribution_id,referral_amount_cents,retired_at').in('trip_id', data.tripIds).is('retired_at', null);
     if (error) throw new Error('Leg schedule unavailable');
     return (rows ?? []) as LegRow[];
   });
@@ -61,4 +61,40 @@ export const setDriverSharePartner = createServerFn({ method: 'POST' }).middlewa
     const { error } = await (context.supabase as any).rpc('set_driver_availability_share', { _owner: data.workspaceId, _partner: data.partnerId, _enabled: data.enabled });
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/** Driver payout for one leg (cents, separate from the fare). */
+export const setScheduleLegPayout = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ legId: z.string().uuid(), cents: z.number().int().min(0).max(10_000_000), kind: z.enum(['w2', 'w9']) }).strict().parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: res, error } = await (context.supabase as any).rpc('set_schedule_leg_payout', { _leg: data.legId, _cents: data.cents, _kind: data.kind });
+    if (error) throw new Error(error.message);
+    return res as { ok: boolean; unchanged: boolean };
+  });
+
+/** Complete one leg as its performing provider; retries return `already: true`. */
+export const completeScheduleLeg = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ legId: z.string().uuid() }).strict().parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: res, error } = await (context.supabase as any).rpc('complete_schedule_leg', { _leg: data.legId });
+    if (error) throw new Error(error.message);
+    return res as { ok: boolean; already: boolean; remaining?: number };
+  });
+
+/** Legs a source manager can choose when referring a booking (general route only). */
+export const listTripReferralLegs = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ tripId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await (context.supabase as any).rpc('trip_referral_legs', { _trip: data.tripId });
+    if (error) return [] as { id: string; key: string; from: string; to: string; date: string; start: string | null; status: string; held: boolean }[];
+    return (rows ?? []).map((r: any) => ({ id: String(r.id), key: String(r.leg_key), from: r.from_city ?? '', to: r.to_city ?? '', date: String(r.leg_date), start: r.start_time ? String(r.start_time).slice(0, 5) : null, status: String(r.status), held: !!r.held }));
+  });
+
+/** Legs referred to this provider on their own (only those legs). */
+export const listPartnerReferralLegs = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid(), from: day, to: day }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await (context.supabase as any).rpc('partner_referral_legs', { _ws: data.workspaceId, _from: data.from, _to: data.to });
+    if (error) return [] as PartnerLegRow[];
+    return (rows ?? []) as PartnerLegRow[];
   });

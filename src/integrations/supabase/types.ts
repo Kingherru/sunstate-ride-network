@@ -7076,6 +7076,7 @@ export type Database = {
           funding_required: boolean
           funding_versions: NonNullable<Json>
           id: string
+          leg_ids: string[] | null
           mfn_id: string
           network_completed_at: string | null
           network_payment_environment: string | null
@@ -7136,6 +7137,7 @@ export type Database = {
           funding_required?: boolean
           funding_versions?: NonNullable<Json>
           id?: string
+          leg_ids?: string[] | null
           mfn_id?: string
           network_completed_at?: string | null
           network_payment_environment?: string | null
@@ -7195,6 +7197,7 @@ export type Database = {
           funding_required?: boolean
           funding_versions?: NonNullable<Json>
           id?: string
+          leg_ids?: string[] | null
           mfn_id?: string
           network_completed_at?: string | null
           network_payment_environment?: string | null
@@ -7938,12 +7941,33 @@ export type Database = {
       }
       trip_schedule_legs: {
         Row: {
+          booking_date: string | null
+          booking_end: string | null
+          booking_start: string | null
+          completed_at: string | null
+          completed_by: string | null
           driver_id: string | null
           end_time: string | null
+          from_address: string | null
+          from_city: string | null
           id: string
           leg_date: string
           leg_key: string
+          payout_cents: number | null
+          payout_kind: string | null
+          payout_set_at: string | null
+          payout_set_by: string | null
+          performing_workspace_id: string | null
+          referral_amount_cents: number | null
+          referral_distribution_id: string | null
+          retired_at: string | null
+          route_signature: string | null
+          sequence: number | null
           start_time: string | null
+          status: string
+          time_source: string
+          to_address: string | null
+          to_city: string | null
           trip_id: string
           updated_at: string
           updated_by: string | null
@@ -7952,12 +7976,33 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          booking_date?: string | null
+          booking_end?: string | null
+          booking_start?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
           driver_id?: string | null
           end_time?: string | null
+          from_address?: string | null
+          from_city?: string | null
           id?: string
           leg_date: string
           leg_key: string
+          payout_cents?: number | null
+          payout_kind?: string | null
+          payout_set_at?: string | null
+          payout_set_by?: string | null
+          performing_workspace_id?: string | null
+          referral_amount_cents?: number | null
+          referral_distribution_id?: string | null
+          retired_at?: string | null
+          route_signature?: string | null
+          sequence?: number | null
           start_time?: string | null
+          status?: string
+          time_source?: string
+          to_address?: string | null
+          to_city?: string | null
           trip_id: string
           updated_at?: string
           updated_by?: string | null
@@ -7965,12 +8010,33 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          booking_date?: string | null
+          booking_end?: string | null
+          booking_start?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
           driver_id?: string | null
           end_time?: string | null
+          from_address?: string | null
+          from_city?: string | null
           id?: string
           leg_date?: string
           leg_key?: string
+          payout_cents?: number | null
+          payout_kind?: string | null
+          payout_set_at?: string | null
+          payout_set_by?: string | null
+          performing_workspace_id?: string | null
+          referral_amount_cents?: number | null
+          referral_distribution_id?: string | null
+          retired_at?: string | null
+          route_signature?: string | null
+          sequence?: number | null
           start_time?: string | null
+          status?: string
+          time_source?: string
+          to_address?: string | null
+          to_city?: string | null
           trip_id?: string
           updated_at?: string
           updated_by?: string | null
@@ -7978,6 +8044,13 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "trip_schedule_legs_referral_distribution_id_fkey"
+            columns: ["referral_distribution_id"]
+            isOneToOne: false
+            referencedRelation: "trip_distributions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "trip_schedule_legs_trip_id_fkey"
             columns: ["trip_id"]
@@ -8260,10 +8333,14 @@ export type Database = {
           vehicle_id: string | null
           wait_minutes: number | null
           wheelchair_positions: number | null
+          canonical_trip_legs: Json | null
           schedule_trip_workspace: string | null
           schedule_trip_zone: string | null
         }
-        ComputedFields: "schedule_trip_workspace" | "schedule_trip_zone"
+        ComputedFields:
+          | "canonical_trip_legs"
+          | "schedule_trip_workspace"
+          | "schedule_trip_zone"
         Insert: {
           actual_dropoff_at?: string | null
           actual_miles?: number | null
@@ -9963,6 +10040,10 @@ export type Database = {
       }
       admin_user_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       admin_user_removal_plan: { Args: { _user: string }; Returns: Json }
+      apply_referral_legs: {
+        Args: { _amount: number; _d: string; _trip: string; _ws: string }
+        Returns: undefined
+      }
       apply_verified_invoice_payment: {
         Args: {
           _account: string
@@ -10056,6 +10137,15 @@ export type Database = {
         Args: { _id: string }
         Returns: undefined
       }
+      canonical_trip_legs: {
+        Args: {
+          t: Omit<
+            Database["public"]["Tables"]["trips"]["Row"],
+            Database["public"]["Tables"]["trips"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
       change_provider_subtype: {
         Args: { _confirmed: boolean; _subtype: string; _ws: string }
         Returns: undefined
@@ -10079,6 +10169,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      complete_schedule_leg: { Args: { _leg: string }; Returns: Json }
       compute_ride_reservation_state: {
         Args: {
           _assigned_provider_id: string
@@ -10485,6 +10576,9 @@ export type Database = {
         Returns: boolean
       }
       launch_flag_enabled: { Args: { _key: string }; Returns: boolean }
+      leg_hm: { Args: { _v: string }; Returns: string }
+      leg_norm: { Args: { _a: string }; Returns: string }
+      leg_plus: { Args: { _m: number; _t: string }; Returns: string }
       linked_patient_trip_defaults: {
         Args: { _patient: string; _source: string }
         Returns: Json
@@ -10981,6 +11075,32 @@ export type Database = {
       }
       open_dispatch_thread: { Args: { _zone_id?: string }; Returns: string }
       open_zone_manager_thread: { Args: { _zone_id: string }; Returns: string }
+      partner_referral_legs: {
+        Args: { _from: string; _to: string; _ws: string }
+        Returns: {
+          booking_ref: string
+          driver_id: string
+          end_time: string
+          from_address: string
+          from_city: string
+          id: string
+          leg_count: number
+          leg_date: string
+          leg_key: string
+          patient: string
+          payout_cents: number
+          payout_kind: string
+          referral_amount_cents: number
+          seq: number
+          start_time: string
+          status: string
+          to_address: string
+          to_city: string
+          transport_type: string
+          trip_id: string
+          vehicle_id: string
+        }[]
+      }
       pass4m_claim_sandbox_event: {
         Args: { _evidence: Json; _id: string; _source: string; _type: string }
         Returns: boolean
@@ -11098,6 +11218,17 @@ export type Database = {
           _payer: string
         }
         Returns: Json
+      }
+      prepare_leg_referral: {
+        Args: {
+          _amount: number
+          _expires: string
+          _legs: string[]
+          _refund: string
+          _terms: string
+          _trip: string
+        }
+        Returns: string
       }
       prepare_membership_grandfathering: {
         Args: Record<PropertyKey, never>
@@ -11240,6 +11371,7 @@ export type Database = {
         Args: { _workspace: string }
         Returns: undefined
       }
+      reconcile_trip_legs: { Args: { _trip: string }; Returns: undefined }
       record_network_stripe_evidence: {
         Args: {
           _distribution: string
@@ -11267,6 +11399,7 @@ export type Database = {
         Args: { _trip_id: string }
         Returns: string
       }
+      referral_legs_available: { Args: { _d: string }; Returns: boolean }
       regional_boundary_contains: {
         Args: {
           _areas: Json
@@ -11620,6 +11753,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_schedule_leg_payout: {
+        Args: { _cents: number; _kind: string; _leg: string }
+        Returns: Json
+      }
       set_trip_communication_override: {
         Args: { _timezone: string; _trip: string; _withhold: boolean }
         Returns: undefined
@@ -11696,6 +11833,20 @@ export type Database = {
       trip_invoice_access: {
         Args: { _invoice: string; _manage?: boolean }
         Returns: boolean
+      }
+      trip_referral_legs: {
+        Args: { _trip: string }
+        Returns: {
+          from_city: string
+          held: boolean
+          id: string
+          leg_date: string
+          leg_key: string
+          seq: number
+          start_time: string
+          status: string
+          to_city: string
+        }[]
       }
       us_regional_readiness: { Args: Record<PropertyKey, never>; Returns: Json }
       us_state_catalog: { Args: Record<PropertyKey, never>; Returns: Json }
