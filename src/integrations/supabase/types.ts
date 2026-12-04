@@ -1423,6 +1423,34 @@ export type Database = {
           },
         ]
       }
+      driver_personal_settings: {
+        Row: {
+          home_address: string
+          home_city: string
+          home_state: string
+          home_zip: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          home_address?: string
+          home_city?: string
+          home_state?: string
+          home_zip?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          home_address?: string
+          home_city?: string
+          home_state?: string
+          home_zip?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       driver_schedule_bases: {
         Row: {
           address: string
@@ -10884,6 +10912,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      my_driver_earnings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          completed_at: string
+          driver_id: string
+          id: string
+          leg_date: string
+          payout_cents: number
+          provider_name: string
+          status: string
+        }[]
+      }
       my_driver_invitations: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -10927,6 +10967,31 @@ export type Database = {
           vacation_start: string
         }[]
       }
+      my_driver_schedule: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          completed_at: string
+          driver_id: string
+          end_time: string
+          from_address: string
+          from_city: string
+          id: string
+          leg_date: string
+          leg_key: string
+          patient: string
+          patient_first_name: string
+          patient_last_name: string
+          payout_cents: number
+          payout_kind: string
+          provider_name: string
+          start_time: string
+          status: string
+          to_address: string
+          to_city: string
+          trip_id: string
+        }[]
+      }
+      my_driver_settings: { Args: Record<PropertyKey, never>; Returns: Json }
       my_operating_location: {
         Args: { _ws: string }
         Returns: {
@@ -11648,6 +11713,17 @@ export type Database = {
       save_home_state: { Args: { _state: string }; Returns: undefined }
       save_matching_pilot: {
         Args: { _config: Json; _reason: string }
+        Returns: undefined
+      }
+      save_my_driver_settings: {
+        Args: {
+          _availability: Json
+          _clock: string
+          _first: string
+          _home: Json
+          _last: string
+          _phone: string
+        }
         Returns: undefined
       }
       save_nearby_settings: {

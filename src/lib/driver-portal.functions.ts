@@ -1,17 +1,35 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import type { DriverLeg, DriverProfile } from './driver-portal';
+import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning } from './driver-portal';
+import { readDriverPages } from './driver-read';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), id = z.object({ id: z.string().uuid() }).strict();
 const rpc = async (c: any, fn: string, args?: Record<string, unknown>) => { const { data, error } = await c.supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
+const paged = <T,>(c: any, fn: string, order: string, args?: Record<string, unknown>) => readDriverPages<T>(async (from, to) => {
+  const { data, error } = await c.supabase.rpc(fn, args).order(order).order('id').range(from, to);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as T[];
+});
 
 /* Signed-in driver */
 export const getMyDriverPortal = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ from: day, to: day }).parse(i))
   .handler(async ({ data, context }) => {
-    const [invites, profiles, legs] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), rpc(context, 'my_driver_legs', { _from: data.from, _to: data.to })]);
-    return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: (legs ?? []) as DriverLeg[] };
+    const [invites, profiles, legs, settings] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings')]);
+    return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: (legs ?? []) as DriverLeg[], settings: settings as DriverSettings };
   });
+export const getMyDriverEarnings = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => paged<DriverEarning>(context, 'my_driver_earnings', 'completed_at'));
+const shift = z.object({ off: z.boolean(), start: z.string(), end: z.string() }).strict();
+export const driverSettingsInput = z.object({
+  first: z.string().trim().min(1).max(80), last: z.string().trim().min(1).max(80), phone: z.string().trim().max(32), clock: z.enum(['12', '24']),
+  home: z.object({ address: z.string().trim().max(300), city: z.string().trim().max(100), state: z.string().regex(/^([A-Z]{2})?$/), zip: z.string().regex(/^([0-9]{5}(-[0-9]{4})?)?$/) }).strict(),
+  availability: z.array(z.object({ driver_id: z.string().uuid(), availability: z.object({ mode: z.enum(['weekly', 'flexible']), days: z.record(z.string().regex(/^[0-6]$/), shift) }).strict() }).strict()),
+}).strict();
+export type DriverSettingsInput = z.infer<typeof driverSettingsInput>;
+export const saveMyDriverSettings = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => driverSettingsInput.parse(i))
+  .handler(async ({ data, context }) => { await rpc(context, 'save_my_driver_settings', { _first: data.first, _last: data.last, _phone: data.phone, _clock: data.clock, _home: data.home, _availability: data.availability }); return { ok: true }; });
 export const acceptDriverInvitation = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => id.parse(i)).handler(async ({ data, context }) => rpc(context, 'accept_driver_invitation', { _link: data.id }) as Promise<{ ok: boolean; already: boolean }>);
 

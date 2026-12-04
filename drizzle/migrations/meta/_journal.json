@@ -1191,6 +1191,20 @@
       "when": 1796423299337,
       "tag": "0169_fix_contact_payer_scope_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796424424355,
+      "tag": "0170_driver_selected_ranges_and_private_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796424667096,
+      "tag": "0171_fix_driver_settings_record_alias",
+      "breakpoints": true
     }
   ]
 }

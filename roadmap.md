@@ -1,3 +1,9 @@
+# Current focused Driver Portal pass
+- [x] Selected local Day/Week/Month Schedule ranges and separate all-history Earnings reads.
+- [x] Own Settings: linked Fleet identity/availability, private base and clock preference; verified contact safeguards.
+- [x] Shared read-only preview; 33 focused tests (6 actual SQL isolated tests, 2 long-history pagination tests); 1280/390 preview and real signed-in empty /driver read checks.
+- [x] App checks passed; commit at final handoff; no live messages or publication.
+
 # Step 1: canonical legs foundation (current)
 - [x] Stable leg rows reconciled from booking create/edit; per-leg status, completion, payout cents, performing provider; leg-scoped referrals and idempotent accept (DB).
 - [x] Schedule leg details: payout W-2/W-9 + Complete leg; partner legs on board.

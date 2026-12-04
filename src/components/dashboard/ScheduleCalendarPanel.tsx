@@ -47,7 +47,7 @@ export function ScheduleCalendarPanel() {
   const time = (v: string | null | undefined) => (v ? clockTime(v, clock) : "Time review");
   const driversFn = useServerFn(listMyDrivers), resvFn = useServerFn(listReservationsForDay), legsFn = useServerFn(listScheduleLegs), partnerFn = useServerFn(listSharedPartnerDrivers), prefFn = useServerFn(listPatientDriverPreferences);
   const assignFn = useServerFn(assignScheduleLeg), rosterGet = useServerFn(getDayRoster), rosterSave = useServerFn(setDayRoster), cancelFn = useServerFn(updateTripStatus);
-  const driversQ = usePortalQuery({ queryKey: ["my-drivers"], queryFn: () => driversFn() });
+  const driversQ = usePortalQuery({ queryKey: ["my-drivers"], queryFn: () => driversFn(), refetchOnWindowFocus: true, refetchInterval: 60_000 });
   const vehiclesQ = usePortalQuery({ queryKey: ["vehicles"], queryFn: () => listVehicles() });
   const tripsQ = usePortalQuery({ queryKey: ["day-reservations", date], queryFn: () => resvFn({ data: { date } }) });
   const trips = ((tripsQ.data ?? []) as any[]).filter(t => t.trip_kind !== "delivery");

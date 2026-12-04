@@ -52,7 +52,7 @@ function FleetTable() {
   const qc = useQueryClient();
   const canDriver = useRecordEditAccess("drivers"), canVehicle = useRecordEditAccess("vehicles");
   const { today, referrals, loc } = useFleetContext();
-  const dq = usePortalQuery({ queryKey: ["drivers"], queryFn: () => listDrivers() });
+  const dq = usePortalQuery({ queryKey: ["drivers"], queryFn: () => listDrivers(), refetchOnWindowFocus: true, refetchInterval: 60_000 });
   const vq = usePortalQuery({ queryKey: ["vehicles"], queryFn: () => listVehicles() });
   const [editing, setEditing] = useState<{ kind: "driver" | "vehicle"; row: any } | null>(null);
   const drivers = (dq.data ?? []) as FleetDriver[], vehicles = (vq.data ?? []) as FleetVehicle[];
@@ -106,7 +106,7 @@ function FleetTable() {
 
 /** Read-only availability table over the same authorized driver records; assignment happens on the Schedule board. */
 function Availability() {
-  const q = usePortalQuery({ queryKey: ["my-drivers"], queryFn: () => listMyDrivers() });
+  const q = usePortalQuery({ queryKey: ["my-drivers"], queryFn: () => listMyDrivers(), refetchOnWindowFocus: true, refetchInterval: 60_000 });
   const vq = usePortalQuery({ queryKey: ["vehicles"], queryFn: () => listVehicles() });
   const rows = (q.data ?? []) as FleetDriver[];
   if (q.isError) return <p role="alert" className="ds-support text-ds-error">Availability could not be loaded.</p>;
