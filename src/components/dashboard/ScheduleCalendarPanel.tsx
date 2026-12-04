@@ -108,6 +108,8 @@ export function ScheduleCalendarPanel() {
     }
     const vehicleId = driverId ? (leg.vehicleId ?? d?.raw?.primary_vehicle_id ?? null) : null;
     const row: LegRow = { trip_id: leg.tripId, leg_key: leg.key, leg_date: leg.date, driver_id: driverId, vehicle_id: vehicleId, start_time: next.start, end_time: next.end };
+    const pref = driverId ? preferred(leg) : null;
+    if (pref && pref.id !== driverId) toast.info(`Patient preference (advisory): ${pref.name}. Placement still saved.`);
     const warn = (n: number) => n && toast.warning(`Saved with ${n} overlapping leg${n > 1 ? "s" : ""} for ${d?.name} around ${time(next.start)}.`);
     if (preview.active) {
       const sim = { ...demoLegs, [leg.id]: row };

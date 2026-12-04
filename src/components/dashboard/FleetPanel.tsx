@@ -4,6 +4,9 @@ import { validEmail } from '@/lib/driver-assignment-notice';
 import { DetailSection } from '@/components/portal/DetailSection';
 import { DetailOverlayFrame } from '@/components/portal/DetailOverlayFrame';
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useRouteContext } from "@tanstack/react-router";
+import { listDriverSharePartners, setDriverSharePartner } from "@/lib/schedule-legs.functions";
 import { X } from 'lucide-react';
 import { DsButton,DsSelect,DsField } from '@/components/ds/controls';
 import {RegionalAddressFields} from '@/components/forms/RegionalAddressFields';
@@ -58,6 +61,7 @@ function DriversCard() {
        : (q.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No drivers yet.</p>
        : (<>
         <FleetFilterBar value={filter} onChange={setFilter} noun="drivers" />
+        <DriverAvailabilitySharing />
         {rows.length === 0 && <p className="ds-support">No drivers match these filters.</p>}
         <ul className="divide-y divide-border text-sm">
           {rows.map((d: any) => {
@@ -110,7 +114,7 @@ function DriversCard() {
 
 const EMPLOYMENT_TYPES: { value: string; label: string }[] = [
   { value: "", label: "— Not set —" },
-  { value: "independent_contractor", label: "Independent Contractor (1099)" },
+  { value: "independent_contractor", label: "Independent Contractor (W-9 / 1099)" },
   { value: "employee_w2", label: "Employee (W-2)" },
   { value: "full_time", label: "Full-Time" },
   { value: "part_time", label: "Part-Time" },
@@ -147,7 +151,7 @@ const PAY_TYPES: { value: string; label: string }[] = [
   { value: "", label: "— Not set —" },
   { value: "hourly", label: "Hourly" },
   { value: "daily_salary", label: "Daily Salary" },
-  { value: "independent_contractor", label: "Independent Contractor (1099)" },
+  { value: "independent_contractor", label: "Independent Contractor (W-9 / 1099)" },
 ];
 
 function pricingSummary(p: any): string {
@@ -292,7 +296,7 @@ function DriverDialog({ d, vehicles, onClose, onSaved }: { d: any; vehicles: any
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-bold text-ds-primary">Employment type</span>
+          <span className="font-bold text-ds-primary">Driver type (W-2 / W-9)</span>
           <select value={f.employment_type} onChange={(e) => set({ ...f, employment_type: e.target.value })}
                   className="portal-input min-w-0">
             {EMPLOYMENT_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -681,3 +685,28 @@ function MoneyI({ l, v, on }: { l: string; v: string; on: (v: string) => void })
   );
 }
 
+
+/** Per-connection opt-in: partners see only names, city and day availability, never trips or patients. */
+function DriverAvailabilitySharing() {
+  const preview = usePortalPreview();
+  const { access } = useRouteContext({ strict: false }) as any;
+  const workspaceId: string = access?.primary?.id ?? "";
+  const listFn = useServerFn(listDriverSharePartners), setFn = useServerFn(setDriverSharePartner);
+  const q = usePortalQuery({ queryKey: ["driver-share-partners", workspaceId], queryFn: () => listFn({ data: { workspaceId } }), enabled: !!workspaceId && !preview.active });
+  const qc = useQueryClient();
+  const [local, setLocal] = useState<Record<string, boolean>>({});
+  const rows = (q.data ?? []) as { partnerId: string; name: string; enabled: boolean }[];
+  if (!rows.length) return null;
+  async function toggle(partnerId: string, enabled: boolean) {
+    if (preview.active) { setLocal(l => ({ ...l, [partnerId]: enabled })); toast.info("Preview only — sharing not saved."); return; }
+    try { await setFn({ data: { workspaceId, partnerId, enabled } }); qc.invalidateQueries({ queryKey: ["driver-share-partners"] }); toast.success(enabled ? "Driver availability shared" : "Sharing turned off"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Sharing not changed."); }
+  }
+  return (
+    <fieldset className="my-3 min-w-0">
+      <legend className="ds-label">Share driver availability with connected providers</legend>
+      {rows.map(r => { const on = local[r.partnerId] ?? r.enabled; return (
+        <label key={r.partnerId} className="flex items-center gap-2 ds-body"><input type="checkbox" checked={on} onChange={e => toggle(r.partnerId, e.target.checked)} /><span className="min-w-0 truncate">{r.name}</span></label>); })}
+    </fieldset>
+  );
+}

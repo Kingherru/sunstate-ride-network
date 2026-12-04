@@ -1121,6 +1121,13 @@
       "when": 1796412644297,
       "tag": "0159_fix_customer_sharing_guard_trip_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1796413205817,
+      "tag": "0160_leg_notices_and_connection_availability_share",
+      "breakpoints": true
     }
   ]
 }

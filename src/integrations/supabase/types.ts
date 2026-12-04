@@ -10472,6 +10472,14 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      list_driver_share_partners: {
+        Args: { _owner: string }
+        Returns: {
+          enabled: boolean
+          partner_name: string
+          partner_workspace_id: string
+        }[]
+      }
       list_eligible_providers: {
         Args: Record<PropertyKey, never>
         Returns: {
