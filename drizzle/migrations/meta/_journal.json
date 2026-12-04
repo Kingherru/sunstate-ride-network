@@ -1205,6 +1205,13 @@
       "when": 1796424667096,
       "tag": "0171_fix_driver_settings_record_alias",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796425701377,
+      "tag": "0172_driver_leg_accept_decline",
+      "breakpoints": true
     }
   ]
 }

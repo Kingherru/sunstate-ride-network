@@ -1,7 +1,8 @@
 /** Driver Portal pure rules: earnings count each completed leg's payout once, on its completion date. */
 export type DriverLeg = { id: string; trip_id: string; leg_key: string; leg_date: string; start_time: string | null; end_time: string | null; status: 'scheduled' | 'completed' | 'canceled';
   completed_at: string | null; payout_cents: number | null; payout_kind: string | null; from_address: string | null; from_city: string | null; to_address: string | null; to_city: string | null;
-  patient: string | null; patient_first_name?: string | null; patient_last_name?: string | null; provider_name: string | null; driver_id: string };
+  patient: string | null; patient_first_name?: string | null; patient_last_name?: string | null; provider_name: string | null; driver_id: string;
+  offer_id?: string | null; response_required?: boolean; response_status?: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'fulfilled' | null };
 export type DriverProfile = { driver_id: string; provider_name: string | null; availability: any; vacation_start: string | null; vacation_end: string | null; employment_type: string | null; link_id: string };
 export type Period = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type CalendarView = 'day' | 'week' | 'month';

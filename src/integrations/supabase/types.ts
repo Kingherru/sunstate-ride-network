@@ -1360,6 +1360,77 @@ export type Database = {
           },
         ]
       }
+      driver_leg_offers: {
+        Row: {
+          created_at: string
+          driver_id: string
+          end_time: string | null
+          id: string
+          leg_date: string
+          leg_id: string
+          payout_cents: number | null
+          payout_kind: string | null
+          responded_at: string | null
+          start_time: string | null
+          status: string
+          vehicle_id: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          driver_id: string
+          end_time?: string | null
+          id?: string
+          leg_date: string
+          leg_id: string
+          payout_cents?: number | null
+          payout_kind?: string | null
+          responded_at?: string | null
+          start_time?: string | null
+          status?: string
+          vehicle_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          driver_id?: string
+          end_time?: string | null
+          id?: string
+          leg_date?: string
+          leg_id?: string
+          payout_cents?: number | null
+          payout_kind?: string | null
+          responded_at?: string | null
+          start_time?: string | null
+          status?: string
+          vehicle_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_leg_offers_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "driver_leg_offers_leg_id_fkey"
+            columns: ["leg_id"]
+            isOneToOne: false
+            referencedRelation: "trip_schedule_legs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "driver_leg_offers_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       driver_payments: {
         Row: {
           amount_paid_cents: number
@@ -10991,6 +11062,33 @@ export type Database = {
           trip_id: string
         }[]
       }
+      my_driver_schedule_responses: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          completed_at: string
+          driver_id: string
+          end_time: string
+          from_address: string
+          from_city: string
+          id: string
+          leg_date: string
+          leg_key: string
+          offer_id: string
+          patient: string
+          patient_first_name: string
+          patient_last_name: string
+          payout_cents: number
+          payout_kind: string
+          provider_name: string
+          response_required: boolean
+          response_status: string
+          start_time: string
+          status: string
+          to_address: string
+          to_city: string
+          trip_id: string
+        }[]
+      }
       my_driver_settings: { Args: Record<PropertyKey, never>; Returns: Json }
       my_operating_location: {
         Args: { _ws: string }
@@ -11681,6 +11779,10 @@ export type Database = {
       respond_targeted_patient_request: {
         Args: { _accept: boolean; _request: string }
         Returns: undefined
+      }
+      respond_to_driver_leg: {
+        Args: { _accept: boolean; _offer: string }
+        Returns: Json
       }
       revoke_driver_account: {
         Args: { _link: string; _reason?: string }

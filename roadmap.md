@@ -1,3 +1,8 @@
+# W-9 and referral driver trip responses
+- [ ] Persist leg-scoped Accept/Decline after authorized placement; show offered payout and safe Fulfilled state after reassignment.
+- [ ] Reuse live Driver Portal and read-only preview; leave regular driver assignment and Network permissions unchanged.
+- [ ] Verify isolated response/retry/reassignment/privacy rules, desktop/phone presentation, and commit without sends or publishing.
+
 # Current focused Driver Portal pass
 - [x] Selected local Day/Week/Month Schedule ranges and separate all-history Earnings reads.
 - [x] Own Settings: linked Fleet identity/availability, private base and clock preference; verified contact safeguards.

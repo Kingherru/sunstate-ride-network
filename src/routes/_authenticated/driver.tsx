@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { DriverShell, useDriverTab } from '@/components/driver/DriverShell';
 import { DriverPortalView } from '@/components/driver/DriverPortalView';
-import { acceptDriverInvitation, getMyDriverPortal, getMyDriverEarnings, saveMyDriverSettings, revokeDriverAccount } from '@/lib/driver-portal.functions';
+import { acceptDriverInvitation, getMyDriverPortal, getMyDriverEarnings, saveMyDriverSettings, revokeDriverAccount, respondToDriverLeg } from '@/lib/driver-portal.functions';
 import { calendarRange, todayLocal } from '@/lib/driver-portal';
 
 export const Route = createFileRoute('/_authenticated/driver')({
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_authenticated/driver')({
 function DriverPortalPage() {
   const [range, setRange] = useState(() => calendarRange(todayLocal(), 'day'));
   const changeRange = useCallback((r: { from: string; to: string }) => setRange(old => old.from === r.from && old.to === r.to ? old : r), []);
-  const get = useServerFn(getMyDriverPortal), earnings = useServerFn(getMyDriverEarnings), save = useServerFn(saveMyDriverSettings), accept = useServerFn(acceptDriverInvitation), leave = useServerFn(revokeDriverAccount);
+  const get = useServerFn(getMyDriverPortal), earnings = useServerFn(getMyDriverEarnings), save = useServerFn(saveMyDriverSettings), accept = useServerFn(acceptDriverInvitation), leave = useServerFn(revokeDriverAccount), respond = useServerFn(respondToDriverLeg);
   const tab = useDriverTab(), qc = useQueryClient(), [busy, setBusy] = useState(false);
   const q = useQuery({ queryKey: ['driver-portal', range.from, range.to], queryFn: () => get({ data: range }), placeholderData: keepPreviousData, refetchOnWindowFocus: true, refetchInterval: 60000 });
   const pay = useQuery({ queryKey: ['driver-earnings'], queryFn: () => earnings(), enabled: tab === 'earnings', refetchOnWindowFocus: true, refetchInterval: 60000 });
@@ -25,6 +25,7 @@ function DriverPortalPage() {
     {q.isLoading && <p role="status">Loading…</p>}
     {(q.isError || (tab === 'earnings' && pay.isError)) && <p role="alert">Your driver information is unavailable right now.</p>}
     {q.data && !q.isError && <DriverPortalView data={{ ...q.data, earnings: pay.data ?? [] }} busy={busy} loading={q.isFetching} earningsLoading={pay.isLoading} onRangeChange={changeRange}
+      onRespond={(offerId, accept) => { void act(() => respond({ data: { offerId, accept } }), accept ? 'Leg accepted.' : 'Leg declined and returned to the provider.').catch(() => {}); }}
       onSave={data => act(() => save({ data }), 'Driver settings saved.')}
       onAccept={id => { void act(() => accept({ data: { id } }), 'Connected to the provider.').catch(() => {}); }}
       onLeave={id => { if (window.confirm('Disconnect from this provider? Your history stays; upcoming legs go back to the provider for review.')) void act(() => leave({ data: { id } }), 'Disconnected.').catch(() => {}); }} />}

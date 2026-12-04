@@ -15,8 +15,9 @@ export function driverDemo(today: string): DriverPortalData {
   if (!sample) return DRIVER_DEMO;
   return { ...DRIVER_DEMO, earnings: DRIVER_DEMO.legs,
     legs: [
-      { ...sample, id: 'demo-today-out', leg_key: 'outbound', leg_date: today, start_time: '08:00:00', from_address: '100 Sample St', to_address: '200 Clinic Way', patient_first_name: 'Alex', patient_last_name: 'Demo' },
-      { ...sample, id: 'demo-today-return', leg_date: today, patient_first_name: 'Alex', patient_last_name: 'Demo' },
+      { ...sample, id: 'demo-today-out', leg_key: 'outbound', leg_date: today, start_time: '08:00:00', from_address: '100 Sample St', to_address: '200 Clinic Way', patient_first_name: 'Alex', patient_last_name: 'Demo', offer_id: 'demo-offer-out', response_required: true, response_status: 'pending', payout_cents: 4500 },
+      { ...sample, id: 'demo-today-return', leg_date: today, patient_first_name: 'Alex', patient_last_name: 'Demo', offer_id: 'demo-offer-return', response_required: true, response_status: 'accepted' },
+      { ...sample, id: 'demo-fulfilled', leg_date: today, patient: null, patient_first_name: null, patient_last_name: null, from_address: null, from_city: null, to_address: null, to_city: null, response_required: true, response_status: 'fulfilled', offer_id: 'demo-old-offer' },
       { ...sample, id: 'demo-future-return', leg_date: '2028-06-15', patient_first_name: 'Alex', patient_last_name: 'Demo' },
     ],
   };

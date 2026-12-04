@@ -15,11 +15,14 @@ const paged = <T,>(c: any, fn: string, order: string, args?: Record<string, unkn
 export const getMyDriverPortal = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ from: day, to: day }).parse(i))
   .handler(async ({ data, context }) => {
-    const [invites, profiles, legs, settings] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings')]);
+    const [invites, profiles, legs, settings] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule_responses', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings')]);
     return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: (legs ?? []) as DriverLeg[], settings: settings as DriverSettings };
   });
 export const getMyDriverEarnings = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .handler(async ({ context }) => paged<DriverEarning>(context, 'my_driver_earnings', 'completed_at'));
+export const respondToDriverLeg = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ offerId: z.string().uuid(), accept: z.boolean() }).strict().parse(i))
+  .handler(async ({ data, context }) => rpc(context, 'respond_to_driver_leg', { _offer: data.offerId, _accept: data.accept }) as Promise<{ ok: boolean; already: boolean; status: 'accepted' | 'declined' }>);
 const shift = z.object({ off: z.boolean(), start: z.string(), end: z.string() }).strict();
 export const driverSettingsInput = z.object({
   first: z.string().trim().min(1).max(80), last: z.string().trim().min(1).max(80), phone: z.string().trim().max(32), clock: z.enum(['12', '24']),
