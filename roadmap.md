@@ -4,12 +4,12 @@
 - [x] Share dialog: choose one/several/all legs.
 - [x] Isolated DB test: two drivers/two payouts, referred return, independent completions, retries, partner scope; unit tests; commit.
 
-# Step 2: Driver Portal (queued)
-- [ ] Link existing driver by saved phone/email + verified login (safe invite, no duplicates); Fleet shows pending/connected/remove; revoke one provider relationship keeping history, flag future assignments.
-- [ ] Driver Portal tabs: Schedule (own legs, working days, provider name) and Earnings (payout per completed leg; daily/weekly/monthly/yearly).
-- [ ] Provider reporting reconciles the same legs, legacy totals preserved.
-- [ ] Admin read-only Driver Portal Preview using same screens.
-- [ ] Verify split round trip, access segregation, reload, retries; no live notices or publishing.
+# Step 2: Driver Portal (wired; visual stage next)
+- [x] Link existing driver by saved phone/email + verified login (safe invite, no duplicates); Fleet shows pending/connected/remove; revoke one provider relationship keeping history, flag future assignments.
+- [x] Driver Portal tabs: Schedule (own legs, working days, provider name) and Earnings (payout per completed leg; daily/weekly/monthly/yearly).
+- [x] Provider reporting reconciles the same legs, legacy totals preserved.
+- [x] Admin read-only Driver Portal Preview using same screens.
+- [x] Verify split round trip, access segregation, reload, retries; no live notices or publishing.
 
 # Schedule leg board + Fleet sharing (current)
 - [x] Independent leg storage, overlap-allowed save with warning, off-duty/vehicle blocks (rolled-back DB check).
