@@ -34,7 +34,7 @@ function ActionBlocks({ className, full, onNavigate }: { className?: string; ful
   return (
     <div className={cn("public-header-actions items-center gap-1 2xl:gap-3", full ? "flex flex-col items-start" : "flex", className)}>
       <Link to="/login" onClick={onNavigate} className={cn(item, "text-ds-on-primary hover:text-ds-accent focus-visible:text-ds-accent", focus)}><LogIn aria-hidden />Sign In</Link>
-      {!full&&<span aria-hidden className="text-ds-accent 2xl:hidden">–</span>}
+      {!full&&<span aria-hidden className="text-ds-accent 2xl:hidden">|</span>}
       {PUBLIC_PHONE_VALID ? (
         <a href={PUBLIC_PHONE_TEL} onClick={onNavigate} className={cn(item, "text-ds-on-primary hover:text-ds-accent focus-visible:text-ds-accent", focus)} aria-label={`Call MY FLORIDA NEMT at ${PUBLIC_PHONE}`}>
           <Phone aria-hidden />Call Us
@@ -42,7 +42,7 @@ function ActionBlocks({ className, full, onNavigate }: { className?: string; ful
       ) : (
         <span className={cn(item, "text-ds-on-primary")}><Phone aria-hidden />Call Us</span>
       )}
-      {!full&&<span aria-hidden className="text-ds-accent 2xl:hidden">–</span>}
+      {!full&&<span aria-hidden className="text-ds-accent 2xl:hidden">|</span>}
       <a href={BOOKING_ROUTE} onClick={onNavigate} className={cn(item, "text-ds-accent hover:text-ds-on-primary focus-visible:text-ds-on-primary", focus)}>
         <CalendarPlus aria-hidden />Book a Trip
       </a>
