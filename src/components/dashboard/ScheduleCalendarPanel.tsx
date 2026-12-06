@@ -220,7 +220,7 @@ export function ScheduleCalendarPanel() {
 
       <ColumnPicker open={picker} onClose={() => setPicker(false)} drivers={pool} vehicles={vehicles.filter(v => !v.status || v.status === "active")}
         onPick={async (id, vehicleId) => { setPicker(false); await addToBoard(id, undefined, vehicleId); }} />
-      <LegDetails leg={current} trips={trips} legs={legs} board={board} pool={pool} overlap={current ? overlaps.get(current.id) : undefined} preferred={current ? preferred(current) : null} time={time} busy={busy} preview={preview.active}
+      <LegDetails key={current?.id ?? "none"} leg={current} trips={trips} legs={legs} board={board} pool={pool} overlap={current ? overlaps.get(current.id) : undefined} preferred={current ? preferred(current) : null} time={time} busy={busy} preview={preview.active}
         onClose={() => setOpenLeg(null)} onPlace={(d, s) => { if (current) void placeLeg(current.id, d, s).then(() => setOpenLeg(null)); }}
         onCancelBooking={async () => { if (!current) return; if (preview.active) { toast.info("Preview only — no booking was canceled."); setOpenLeg(null); return; } try { await cancelFn({ data: { trip_id: current.tripId, status: "canceled", reason: "Canceled from Schedule" } }); toast.success("Booking canceled"); refresh(); setOpenLeg(null); } catch (e) { toast.error(e instanceof Error ? e.message : "You do not have permission to cancel this booking."); } }} />
     </div>
