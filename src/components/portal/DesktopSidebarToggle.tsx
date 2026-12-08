@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { DsButton } from '@/components/ds/controls';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const preferenceKey = 'mfn-desktop-sidebar-collapsed';
 const preferenceEvent = 'mfn-sidebar-preference';
@@ -31,11 +30,13 @@ export function useDesktopSidebar() {
   return { collapsed, toggle };
 }
 
+/** Small chevron anchored on the sidebar/content seam at the vertical midpoint (desktop only). */
 export function DesktopSidebarToggle({ collapsed, onToggle, controls }: { collapsed: boolean; onToggle: () => void; controls: string }) {
   const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-  const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
-  return <DsButton variant="ghost" size="sm" onClick={onToggle} aria-label={label} title={label} aria-expanded={!collapsed} aria-controls={controls}
-    className="size-10 shrink-0 p-0 text-ds-on-primary hover:bg-ds-primary-hover hover:text-ds-accent">
-    <Icon className="size-5" aria-hidden />
-  </DsButton>;
+  const Icon = collapsed ? ChevronRight : ChevronLeft;
+  return <button type="button" onClick={onToggle} aria-label={label} title={label} aria-expanded={!collapsed} aria-controls={controls}
+    data-testid="sidebar-edge-toggle"
+    className={`fixed top-1/2 z-40 hidden size-7 -translate-y-1/2 items-center justify-center rounded-full border border-ds-border bg-ds-surface text-ds-primary shadow-sm hover:text-ds-accent focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ds-focus lg:inline-flex ${collapsed ? 'left-1' : 'left-64 -translate-x-1/2'}`}>
+    <Icon className="size-4" aria-hidden />
+  </button>;
 }

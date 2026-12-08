@@ -188,8 +188,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
   );
 
   const topHeader = (
-    <header className="sticky top-0 z-20 hidden h-14 items-center justify-between gap-3 bg-ds-primary ds-glass-blue px-4 sm:px-6 lg:flex lg:px-10">
-      <DesktopSidebarToggle collapsed={collapsed} onToggle={toggle} controls="portal-desktop-sidebar" />
+    <header className="sticky top-0 z-20 hidden h-14 items-center justify-end gap-3 bg-ds-primary ds-glass-blue px-4 sm:px-6 lg:flex lg:px-10">
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <TrainingCartIcon />
         {notificationsTo && (
@@ -218,6 +217,8 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
         <div className="min-h-0 flex-1 overflow-y-auto">{links}</div>
         <div className="mt-3">{footer}</div>
       </aside>
+
+      <DesktopSidebarToggle collapsed={collapsed} onToggle={toggle} controls="portal-desktop-sidebar" />
 
       {/* Phone/tablet top bar + drawer */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-ds-primary ds-glass-blue px-3 py-2.5 lg:hidden">

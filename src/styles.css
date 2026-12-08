@@ -1206,3 +1206,5 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .fleet-btn:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
 .theme-portal .portal-fleet-inline-form { padding: .75rem 1rem; }
 @media (min-width: 1024px) { .theme-portal .provider-overview > * + * { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--ds-border) 55%, transparent); padding-left: 1.25rem; } }
+/* People: fit all columns at desktop widths; phones keep internal horizontal scroll. */
+@media (min-width:1024px){.fleet-table.people-table{table-layout:fixed}.fleet-table.people-table th{white-space:normal}.fleet-table.people-table td{max-width:none}}

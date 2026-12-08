@@ -88,7 +88,7 @@ export function PeopleTable() {
         {canPayer(p.id) && <><Gear label={`Edit payer ${p.name}`} onClick={() => setEditing({ kind: 'payer', row: p })} /><button type="button" className="fleet-btn ml-2" onClick={() => openAssign(p, null, `u:${p.id}`)}>Assign</button></>}</span>{assignForm(`u:${p.id}`)}</li>)}</ul>
     </div>}
     {loading ? <p role="status" className="ds-support">Loading…</p> : pq.isError || cq.isError || yq.isError ? <p role="alert" className="ds-support">People are unavailable right now.</p>
-      : <div className="min-w-0 overflow-x-auto"><table className="fleet-table" aria-label="People">
+      : <div className="min-w-0 overflow-x-auto"><table className="fleet-table people-table" aria-label="People">
         <thead><tr><th>Patient</th><th>Patient phone</th><th>Patient payer</th><th>Contact</th><th>Contact phone</th><th>Contact email</th><th>Contact payer</th></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7} className="text-muted-foreground">No people yet.</td></tr>}
           {rows.map(r => <tr key={r.key}>
