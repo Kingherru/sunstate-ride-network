@@ -1,5 +1,5 @@
 import {
-  Accessibility, ArrowLeftRight, BadgePercent, BedSingle, CalendarPlus, ClipboardCheck, CreditCard, Footprints, LayoutDashboard, LayoutGrid, Network, Package, Truck, UserPlus, Users,
+  Accessibility, BadgePercent, BedSingle, CalendarPlus, ClipboardCheck, CreditCard, Footprints, GraduationCap, LayoutGrid, Network, Package, Smartphone, Truck, UserPlus, Users,
 } from "lucide-react";
 import { LINKS } from "@/lib/site-config";
 import { btnAction, btnBlue, btnOnBlue } from "./buttons";
@@ -7,6 +7,7 @@ import { HomeReveal } from "./HomeReveal";
 import { HeroSlider } from "./HeroSlider";
 import { publicFeatures } from '@/lib/feature-catalog';
 import { Link } from '@tanstack/react-router';
+import { DsLink } from '@/components/ds/controls';
 
 export { btnAction as btnPrimary };
 
@@ -38,15 +39,12 @@ const PATHS = [
   { id: "path-public", icon: Users, label: "Customers & Facilities → Providers", t: "Request planned transportation",
     d: "Customers and authorized facility teams submit planned trip needs and connect with participating providers based on the trip, location and availability.",
     cta: { href: LINKS.book, label: "Book a Trip", icon: CalendarPlus, cls: btnAction } },
-  { id: "path-p2p", icon: ArrowLeftRight, label: "Provider ↔ Provider", t: "Connect with other providers",
-    d: "Participating NEMT businesses share opportunities, review trips and help one another cover transportation needs across Florida, provider to provider.",
-    cta: { href: LINKS.join, label: "Join the Provider Network", icon: Network, cls: btnBlue } },
 ];
-const STEPS = [
-  { icon: UserPlus, t: "Create your provider account", d: "Set up your business sign-in and give the right team members access." },
-  { icon: ClipboardCheck, t: "Complete your service profile", d: "Add services, counties, hours and vehicles to show your coverage." },
-  { icon: Network, t: "Connect through the network", d: "Review opportunities, share uncovered trips and reach other providers." },
-  { icon: LayoutDashboard, t: "Manage trips in one place", d: "Keep trip details, status updates and messages organized on any device." },
+const PROVIDER_ACTIONS = [
+  { icon: Users, t: "Organize your drivers", d: "See who’s available, which vehicle they’re driving, and what’s on their schedule." },
+  { icon: ClipboardCheck, t: "Dispatch each leg", d: "Assign the pickup to one driver and the return to another. Both stay connected to the same booking." },
+  { icon: GraduationCap, t: "Build your team’s skills", d: "Find NEMT training resources your drivers and dispatchers can use." },
+  { icon: Smartphone, t: "Book trips on the go", d: "Create a trip from your phone while you’re away from the dispatch desk." },
 ];
 export function NetworkConnect() {
   return (
@@ -69,19 +67,29 @@ export function NetworkConnect() {
             </article>
             </HomeReveal>
           ))}
+          <HomeReveal direction="right" className="min-w-0 px-2 py-5 sm:px-4 md:py-2">
+            <div aria-labelledby="path-p2p">
+              <p className="ds-label flex items-center gap-2 text-ds-accent-active"><Network className="size-5" aria-hidden />Provider ↔ Provider</p>
+              <h3 id="path-p2p" className="ds-section-title mt-3 text-ds-primary">Give referrals. Receive referrals. Keep your drivers moving.</h3>
+              <p className="ds-body-lg mt-4 text-ds-text-2">When your schedule is full, share a trip with another provider. When a driver has an opening, review referrals that fit their route.</p>
+              <div className="mt-6 flex flex-col items-stretch gap-3 sm:items-start">
+                <DsLink href={LINKS.join} className={`${btnBlue} no-underline whitespace-normal text-center`}><Network aria-hidden />Join the Provider Network</DsLink>
+                <DsLink href="#providers" className="ds-label inline-flex min-h-11 items-center justify-center gap-2 sm:justify-start">See How It Works</DsLink>
+              </div>
+            </div>
+          </HomeReveal>
         </div>
-        <h3 className="ds-subheading mt-14 text-center text-ds-primary">Getting started as a provider</h3>
-        <ol className="public-provider-steps mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <li key={s.t} className="h-full"><HomeReveal delay={i * 85} className="h-full">
-              <article className="public-step-card grid h-full grid-rows-[3rem_4.4rem_1fr] rounded-ds bg-ds-primary p-6 text-center text-ds-on-primary">
-                <s.icon className="mx-auto size-10 text-ds-accent" strokeWidth={1.8} aria-hidden />
-                <h3 className="ds-subheading mt-4 flex items-start justify-center uppercase tracking-[0.02em]">{s.t}</h3>
-                <p className="ds-body-lg mt-5 opacity-90">{s.d}</p>
-              </article>
+        <ul className="mt-10 grid gap-x-10 gap-y-6 border-t border-ds-border pt-7 md:grid-cols-2">
+          {PROVIDER_ACTIONS.map((s, i) => (
+            <li key={s.t}><HomeReveal delay={i * 85} className="flex items-start gap-3">
+              <s.icon className="mt-1 size-6 shrink-0 text-ds-accent-active" strokeWidth={1.8} aria-hidden />
+              <div>
+                <h3 className="ds-subheading text-ds-primary">{s.t}</h3>
+                <p className="ds-body mt-1 text-ds-text-2">{s.d}</p>
+              </div>
             </HomeReveal></li>
           ))}
-        </ol>
+        </ul>
       </div>
     </section>
   );
