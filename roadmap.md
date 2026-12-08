@@ -641,3 +641,7 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 ## Focused native Trips time repair
 - [x] Native Provider time fields; always-editable applicable dropoff; manual edits protected from delayed routes.
 - [ ] Focused state/payload, synthetic draft restoration and desktop/mobile checks; commit and usage report.
+
+## Dec 8 corrections pass
+- Done: assignment-only placement, compact ticks, slimmer leg details, per-leg booking payouts (edit window), W-2 pay settings/approved hours, Referrals Completed + Connections tabs.
+- Open: per-leg payouts in the new-booking form (set after first save); browser smoke not run this pass.

@@ -114,7 +114,7 @@ export const getTripForEdit = createServerFn({ method: 'GET' }).middleware([requ
   .handler(async ({ data, context }) => {
     const { data: row, error } = await (context.supabase as any).from('trips').select('*').eq('id', data.tripId).maybeSingle();
     if (error || !row) throw new Error('Booking not available');
-    return { ...row, assigned_driver_id: row.driver_id } as Record<string, unknown> & { id: string; status: string };
+    return { ...row, assigned_driver_id: row.driver_id } as any as { id: string; status: string; [k: string]: any };
   });
 
 /** W-9/referral payout for one leg, set from the booking (before or after placement); null clears it. Separate from the customer fare. */
