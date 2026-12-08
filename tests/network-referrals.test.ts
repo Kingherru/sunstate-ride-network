@@ -66,3 +66,12 @@ describe('completed referrals', () => {
     expect(completedReferrals([row('a', 'd2', 'completed', '2026-12-07T10:00:00Z', 'me')], 'me')[0]?.direction).toBe('received');
   });
 });
+
+import { todaysReferredLegs } from '../src/lib/network-referrals';
+describe('todaysReferredLegs', () => {
+  it('keeps only today, drops retired and repeated legs, earliest first', () => {
+    const base = { trip_id: 't', leg_key: 'outbound', referral_distribution_id: 'd', status: 'scheduled', completed_at: null, referral_amount_cents: null, workspace_id: 'a', performing_workspace_id: 'b' };
+    const rows = [{ ...base, id: '1', leg_date: '2026-12-08', start_time: '14:00' }, { ...base, id: '2', leg_date: '2026-12-08', start_time: '08:00' }, { ...base, id: '1', leg_date: '2026-12-08', start_time: '14:00' }, { ...base, id: '3', leg_date: '2026-12-09' }, { ...base, id: '4', leg_date: '2026-12-08', retired_at: 'x' }];
+    expect(todaysReferredLegs(rows, '2026-12-08').map(r => r.id)).toEqual(['2', '1']);
+  });
+});

@@ -8,7 +8,9 @@ import { SegTabs } from './SegTabs';
 import { usePortalPreview, usePortalQuery } from './preview-data';
 import { useRequestDetails } from './request-detail-context';
 import { listReferredLegs } from '@/lib/schedule-legs.functions';
-import { completedReferrals } from '@/lib/network-referrals';
+import { completedReferrals, networkReferralRows, tripTypeLabel, todaysReferredLegs, localDateKey, type NetworkReferralRow } from '@/lib/network-referrals';
+import { listNetworkOffers, listNetworkActivity, type NetworkOffer, type NetworkActivity } from '@/lib/trip-network.functions';
+import { OfferResponse } from './TripNetwork';
 import { getAccountConnections, manageConnectionInvitation } from '@/lib/account-connections.functions';
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -51,4 +53,50 @@ export function NetworkConnections() {
       {view === 'recent' && (recent.length ? recent.map((c: any) => <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"><span className="ds-label min-w-0 truncate">{name(c.workspace_a === ws ? c.workspace_b : c.workspace_a)}</span><span className="ds-caption">Connected {when(c.accepted_at ?? c.created_at)}</span></li>) : <li className="ds-support py-3">No connections yet.</li>)}
     </ul>}
   </div>;
+}
+
+/** Compact Received / Sent / Completed table: one row per referral, whole row opens detail; Provider is a separate Directory link. Passenger names stay protected by the existing readers. */
+export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 'sent' | 'completed'; onProvider?: (workspaceId: string) => void; limit?: number }) {
+  const ws = useWorkspaceId(), openDetails = useRequestDetails();
+  const lo = useServerFn(listNetworkOffers), la = useServerFn(listNetworkActivity), ll = useServerFn(listReferredLegs);
+  const offers = usePortalQuery({ queryKey: ['network-offers'], queryFn: () => lo() });
+  const acts = usePortalQuery({ queryKey: ['network-activity'], queryFn: () => la() });
+  const legs = usePortalQuery({ queryKey: ['referred-legs', ws], queryFn: () => ll({ data: { workspaceId: ws! } }), enabled: !!ws && mode === 'completed' });
+  const [review, setReview] = useState<NetworkOffer | null>(null);
+  const all = networkReferralRows((offers.data ?? []) as NetworkOffer[], (acts.data ?? []) as NetworkActivity[]);
+  const done = mode === 'completed' && ws ? completedReferrals(legs.data ?? [], ws) : [];
+  const rows = mode === 'completed'
+    ? done.flatMap(c => { const r = all.find(x => (x.direction === 'sent' ? x.activity?.id : x.offer.distribution_id) === c.distributionId); return r ? [{ ...r, status: 'completed', key: `done:${c.distributionId}` }] : []; })
+    : all.filter(r => r.direction === mode);
+  const shown = limit ? rows.slice(0, limit) : rows;
+  const open = (r: NetworkReferralRow) => { const id = r.activity?.trip_id || r.activity?.request_id; if (r.direction === 'sent' && id) openDetails({ kind: r.activity?.request_id ? 'request' : 'trip', id } as any); else setReview(r.offer); };
+  if (offers.isLoading || acts.isLoading || legs.isLoading) return <p role="status" className="ds-support">Loading referrals…</p>;
+  if (offers.error && acts.error) return <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p>;
+  if (!shown.length) return <p className="ds-support">{mode === 'completed' ? 'No completed referrals yet.' : `No referrals ${mode} yet.`}</p>;
+  return <div className="max-h-[70vh] min-w-0 overflow-auto">
+    <table className="fleet-table referral-table w-full" aria-label={`Referrals ${mode}`}>
+      <thead><tr><th>Trips</th><th>Pickup</th><th>Provider</th><th>Trip type</th><th>Quote</th><th>Status</th></tr></thead>
+      <tbody>{shown.map(r => { const o = r.offer, pw = r.providerWorkspaceId;
+        return <tr key={r.key} tabIndex={0} role="button" aria-label={`Open referral ${o.source_mfn_id || o.mfn_id}`} className="cursor-pointer hover:bg-ds-sky focus-visible:bg-ds-sky focus-visible:outline-2 focus-visible:outline-ds-focus"
+          onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) open(r); }} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r); } }}>
+          <td><span className="block font-semibold">{r.direction === 'sent' ? (o.source_mfn_id || 'Trip') : 'Passenger protected until accepted'}</span><span className="ds-caption font-mono">{o.mfn_id}</span></td>
+          <td><span className="block">{o.pickup_date} {o.pickup_time?.slice(0, 5)}</span><span className="ds-caption">{o.pickup_area}</span></td>
+          <td>{r.direction === 'sent' && pw && onProvider ? <button type="button" className="text-ds-link underline" onClick={() => onProvider(pw)}>View provider</button> : r.direction === 'sent' ? <span className="ds-caption">Not yet accepted</span> : <span className="ds-caption">{r.activity?.source_business ?? o.source_mfn_id ?? 'Referring provider'}</span>}</td>
+          <td>{tripTypeLabel(o.trip_type)}</td><td className="portal-money">{money(o.amount_cents)}</td><td><StatusPill status={r.status} /></td>
+        </tr>; })}</tbody></table>
+    {review && <OfferResponse offer={review} onClose={() => setReview(null)} />}
+  </div>;
+}
+
+/** Today's referred legs, sent or received, from the authorized leg reader. */
+export function TodaysReferredLegs() {
+  const preview = usePortalPreview(), ws = useWorkspaceId(), fn = useServerFn(listReferredLegs), openDetails = useRequestDetails();
+  const q = usePortalQuery({ queryKey: ['referred-legs', ws], queryFn: () => fn({ data: { workspaceId: ws! } }), enabled: !!ws });
+  if (preview.active) return <p className="ds-support">Preview: today's referred legs appear here.</p>;
+  const rows = todaysReferredLegs(q.data ?? [], localDateKey());
+  if (q.isLoading) return <p role="status" className="ds-support">Loading…</p>;
+  if (!rows.length) return <p className="ds-support">No referred legs today.</p>;
+  return <ul className="divide-y divide-ds-border">{rows.map(l => <li key={l.id}><button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 py-2 text-left hover:bg-ds-sky focus-visible:bg-ds-sky" onClick={() => openDetails({ kind: 'trip', id: l.trip_id } as any)}>
+    <span className="min-w-0 truncate">{l.start_time?.slice(0, 5) ?? '—'} · {l.leg_key === 'outbound' ? 'Outbound' : l.leg_key === 'return' ? 'Return' : 'Leg'} · {l.performing_workspace_id === ws && l.workspace_id !== ws ? 'Received' : 'Sent'}</span>
+    <StatusPill status={l.status} /></button></li>)}</ul>;
 }

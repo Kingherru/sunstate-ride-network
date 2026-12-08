@@ -130,7 +130,7 @@ export const setBookingLegPayout = createServerFn({ method: 'POST' }).middleware
 export const listReferredLegs = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: rows, error } = await (context.supabase as any).from('trip_schedule_legs').select('id,trip_id,leg_key,referral_distribution_id,status,completed_at,referral_amount_cents,workspace_id,performing_workspace_id,retired_at')
+    const { data: rows, error } = await (context.supabase as any).from('trip_schedule_legs').select('id,trip_id,leg_key,leg_date,start_time,referral_distribution_id,status,completed_at,referral_amount_cents,workspace_id,performing_workspace_id,retired_at')
       .not('referral_distribution_id', 'is', null).is('retired_at', null).or(`workspace_id.eq.${data.workspaceId},performing_workspace_id.eq.${data.workspaceId}`).order('completed_at', { ascending: false }).limit(1000);
     if (error) return [];
     return (rows ?? []) as import('./network-referrals').ReferredLegRow[];

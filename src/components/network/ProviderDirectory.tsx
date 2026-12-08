@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 function capabilityLabels(types: string[]) {
   return Array.from(new Set(types.map((s) => /ambulatory|^amb$/i.test(s) ? "Ambulatory" : /wheelchair|^wc$/i.test(s) ? "Wheelchair" : /gurney|stretcher|^str$/i.test(s) ? "Gurney/Stretcher" : /delivery/i.test(s) ? "Medical Delivery" : /pickup|drop.?off/i.test(s) ? "Pickup and Drop-off" : s)));
 }
-export function ProviderDirectory({ savedOnly = false, onSelect, providerOperations=false }: { savedOnly?: boolean; onSelect?: (v: NetworkProviderRow) => void;providerOperations?:boolean }) {
+export function ProviderDirectory({ savedOnly = false, onSelect, providerOperations=false, initialSelectedId=null }: { initialSelectedId?: string | null; savedOnly?: boolean; onSelect?: (v: NetworkProviderRow) => void;providerOperations?:boolean }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listNetworkProviders);
   const saveFn = useServerFn(saveNetworkProvider);
@@ -46,7 +46,7 @@ export function ProviderDirectory({ savedOnly = false, onSelect, providerOperati
   const [medicalDelivery, setMedicalDelivery] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [opportunities,setOpportunities]=useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [messageTarget, setMessageTarget] = useState<NetworkProviderRow | null>(null);
   const [originText, setOriginText] = useState('');
   const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null);

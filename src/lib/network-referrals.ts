@@ -78,7 +78,7 @@ export function legName(key: string, index = 0): string {
   return `Leg ${index + 1}`;
 }
 
-export type ReferredLegRow = { id: string; trip_id: string; leg_key: string; referral_distribution_id: string | null; status: string; completed_at: string | null; referral_amount_cents: number | null; workspace_id: string | null; performing_workspace_id: string | null; retired_at?: string | null };
+export type ReferredLegRow = { id: string; trip_id: string; leg_key: string; leg_date?: string | null; start_time?: string | null; referral_distribution_id: string | null; status: string; completed_at: string | null; referral_amount_cents: number | null; workspace_id: string | null; performing_workspace_id: string | null; retired_at?: string | null };
 export type CompletedReferral = { distributionId: string; tripId: string; direction: 'sent' | 'received'; legs: number; completedAt: string; amountCents: number | null };
 /** A referral is Completed once every active leg it covers is completed; each referral appears once however many legs or repeats arrive. */
 export function completedReferrals(rows: ReferredLegRow[], workspaceId: string): CompletedReferral[] {
@@ -94,4 +94,11 @@ export function completedReferrals(rows: ReferredLegRow[], workspaceId: string):
       completedAt: active.map(l => l.completed_at!).sort().at(-1)!, amountCents: amounts.length ? amounts.reduce((a, b) => a + b, 0) : null });
   }
   return out.sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+}
+
+/** Today's referred legs (sent or received), deduped by leg, earliest first. */
+export function todaysReferredLegs(rows: ReferredLegRow[], today: string): ReferredLegRow[] {
+  const seen = new Set<string>();
+  return rows.filter(r => r.leg_date === today && !r.retired_at && !seen.has(r.id) && seen.add(r.id))
+    .sort((a, b) => String(a.start_time ?? '').localeCompare(String(b.start_time ?? '')));
 }

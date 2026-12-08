@@ -41,7 +41,7 @@ function useRefreshNetwork() {
   const qc = useQueryClient();
   return () => ['network-offers', 'network-activity', 'reservations-by-state', 'day-reservations', 'schedule-board', 'request-overlay'].forEach(key => qc.invalidateQueries({ queryKey: [key] }));
 }
-function OfferResponse({ offer, source = false, onClose, actionsDisabled = false }: { offer: NetworkOffer; source?: boolean; onClose: () => void; actionsDisabled?: boolean }) {
+export function OfferResponse({ offer, source = false, onClose, actionsDisabled = false }: { offer: NetworkOffer; source?: boolean; onClose: () => void; actionsDisabled?: boolean }) {
   const accept = useServerFn(acceptNetworkOffer), respond = useServerFn(respondNetworkOffer);
   const refresh = useRefreshNetwork();
   const historyFn=useServerFn(getOfferHistory);
