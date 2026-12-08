@@ -84,21 +84,21 @@ function FleetTable() {
     {dq.isError || vq.isError ? <p role="alert" className="ds-support text-ds-error">Fleet couldn't load. <button className="underline" onClick={() => { void dq.refetch(); void vq.refetch(); }}>Try again</button></p>
       : dq.isLoading ? <p className="ds-support">Loading…</p>
       : <div className="min-w-0 overflow-x-auto"><table className="fleet-table" aria-label="Fleet and drivers">
-        <thead><tr><th>Driver Name</th><th>Phone</th><th>Email</th><th>Vehicle</th><th>Vehicle Type</th><th>City</th><th>State</th><th>ZIP</th><th>Status</th><th>Availability</th></tr></thead>
+        <thead><tr><th>Driver Name</th><th>Employment Type</th><th>Phone</th><th>Email</th><th>Vehicle</th><th>Vehicle Type</th><th>City</th><th>State</th><th>ZIP</th><th>Status</th><th>Availability</th></tr></thead>
         <tbody>
-          {rows.length === 0 && referrals.length === 0 && <tr><td colSpan={10} className="text-muted-foreground">No drivers yet.</td></tr>}
+          {rows.length === 0 && referrals.length === 0 && <tr><td colSpan={11} className="text-muted-foreground">No drivers yet.</td></tr>}
           {rows.map(({ driver: d, vehicles: vs }) => {
             const kind = driverKind(d.employment_type), lines = vs.length ? vs : [undefined], away = isOnVacation(d, today);
             return lines.map((v, i) => <tr key={`${d.id}-${v?.id ?? "none"}`}>
               {i === 0 && <><td rowSpan={lines.length}><span className="inline-flex max-w-full items-center"><span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span><span className="truncate font-semibold">{d.first_name} {d.last_name}</span>{canDriver(d.id) && <Gear label={`Edit driver ${d.first_name} ${d.last_name}`} onClick={() => setEditing({ kind: "driver", row: d })} />}</span></td>
-                <td rowSpan={lines.length}>{d.phone || "—"}</td><td rowSpan={lines.length}>{d.email || "—"}</td></>}
+                <td rowSpan={lines.length}>{KIND_LABEL[kind]}</td><td rowSpan={lines.length}>{d.phone || "—"}</td><td rowSpan={lines.length}>{d.email || "—"}</td></>}
               <td>{vehicleCell(v)}</td><td>{v ? VEHICLE_TYPE[v.vehicle_type ?? ""] ?? cap(v.vehicle_type) : "—"}</td>
               {i === 0 && <>{(() => { const a = driverAreaLocation(d.regional_service_areas); return [a.city ?? loc.city, a.state ?? (a.zip ? null : loc.state), a.zip ?? loc.zip]; })().map((x, k) => <td key={k} rowSpan={lines.length}>{x || ""}</td>)}<td rowSpan={lines.length}>{cap(d.status)}</td><td rowSpan={lines.length}>{away ? <StatusPill tone="yellow" status="Vacation" /> : availabilitySummary(d.availability)}</td></>}
             </tr>);
           })}
           {referrals.map(r => <tr key={`ref-${r.driver_id}`}>
             <td><span className="inline-flex max-w-full items-center"><span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind="referral">Referral</span><span className="truncate font-semibold">{r.display_name}</span></span></td>
-            <td className="text-muted-foreground">Not shared</td><td className="text-muted-foreground">Not shared</td><td className="text-muted-foreground">Partner vehicle</td><td>—</td>{locCells(r)}<td>Shared</td><td>{r.day_start && r.day_end ? `Today ${r.day_start.slice(0, 5)}–${r.day_end.slice(0, 5)}` : "Not shared today"}</td>
+            <td>Referral</td><td className="text-muted-foreground">Not shared</td><td className="text-muted-foreground">Not shared</td><td className="text-muted-foreground">Partner vehicle</td><td>—</td>{locCells(r)}<td>Shared</td><td>{r.day_start && r.day_end ? `Today ${r.day_start.slice(0, 5)}–${r.day_end.slice(0, 5)}` : "Not shared today"}</td>
           </tr>)}
         </tbody></table></div>}
   </section>;
@@ -113,7 +113,7 @@ function Availability() {
   const { today, referrals, loc } = useFleetContext();
   const vehicles = (vq.data ?? []) as FleetVehicle[];
   return <section className="portal-business-section min-w-0"><h2 className="ds-label mb-2 uppercase text-ds-primary">Assignments &amp; Availability</h2>
-    <div className="min-w-0 overflow-x-auto"><table className="fleet-table" aria-label="Assignments and availability"><thead><tr><th>Driver</th><th>Type</th><th>Status</th><th>Assigned vehicles</th><th>City</th><th>State</th><th>ZIP</th><th>Availability</th></tr></thead>
+    <div className="min-w-0 overflow-x-auto"><table className="fleet-table" aria-label="Assignments and availability"><thead><tr><th>Driver</th><th>Employment Type</th><th>Status</th><th>Assigned vehicles</th><th>City</th><th>State</th><th>ZIP</th><th>Availability</th></tr></thead>
     <tbody>{rows.length === 0 && referrals.length === 0 ? <tr><td colSpan={8} className="text-muted-foreground">No authorized drivers yet.</td></tr> : rows.map(d => {
       const kind = driverKind(d.employment_type);
       const vs = fleetRows([d], vehicles)[0]?.vehicles ?? [];

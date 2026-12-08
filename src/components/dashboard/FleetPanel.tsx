@@ -1,4 +1,5 @@
 import { DriverScheduleBase } from '@/components/portal/DriverScheduleBase';
+import { DriverEmployeeDocuments } from '@/components/portal/DriverEmployeeDocuments';
 import {useRecordEditAccess} from '@/components/portal/use-record-edit-access';
 import { validEmail } from '@/lib/driver-assignment-notice';
 import { DetailSection } from '@/components/portal/DetailSection';
@@ -287,6 +288,7 @@ export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: 
         <I l="Phone" v={f.phone} on={(v) => set({ ...f, phone: v })} />
         <I l="Email" v={f.email} on={(v) => set({ ...f, email: v })} type="email" />
         {d.id&&<DriverScheduleBase driverId={d.id}/>}
+        {d.id&&<DriverEmployeeDocuments driverId={d.id}/>}
         <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.assignment_sms_enabled} onChange={e=>set({...f,assignment_sms_enabled:e.target.checked})}/><span><span className="font-bold text-ds-primary">SMS schedule notices — driver consent</span><span className="block ds-caption">Requires the driver's explicit consent and a saved international-format phone number. Business consent and configured service are also required; live delivery remains off.</span></span></label>
         <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.assignment_email_enabled} onChange={(e) => set({ ...f, assignment_email_enabled: e.target.checked })} /><span><span className="font-bold text-ds-primary">Email assignment notices</span><span className="block ds-caption">Sends only when the business switch in Settings is also on and this driver has a valid email. {f.email && !validEmail(f.email) ? 'Email looks invalid.' : ''}</span></span></label>
         <I l="License #" v={f.license_number} on={(v) => set({ ...f, license_number: v })} />
@@ -299,7 +301,7 @@ export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: 
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-bold text-ds-primary">Driver type (W-2 / W-9)</span>
+          <span className="font-bold text-ds-primary">Employment type (W-2 / W-9)</span>
           <select value={f.employment_type} onChange={(e) => set({ ...f, employment_type: e.target.value })}
                   className="portal-input min-w-0">
             {EMPLOYMENT_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}

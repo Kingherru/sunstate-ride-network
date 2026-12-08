@@ -1409,6 +1409,48 @@ export type Database = {
           },
         ]
       }
+      driver_employee_documents: {
+        Row: {
+          content_type: string | null
+          created_at: string
+          driver_id: string
+          file_name: string
+          id: string
+          storage_path: string
+          uploaded_by: string
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          content_type?: string | null
+          created_at?: string
+          driver_id: string
+          file_name: string
+          id?: string
+          storage_path: string
+          uploaded_by?: string
+          workspace_id?: string | null
+        }
+        Update: {
+          content_type?: string | null
+          created_at?: string
+          driver_id?: string
+          file_name?: string
+          id?: string
+          storage_path?: string
+          uploaded_by?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_employee_documents_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       driver_leg_offers: {
         Row: {
           created_at: string
@@ -10410,6 +10452,7 @@ export type Database = {
         Args: { _ws: string }
         Returns: boolean
       }
+      can_manage_driver_folder: { Args: { _folder: string }; Returns: boolean }
       can_manage_provider_customer_pricing: {
         Args: { _workspace: string }
         Returns: boolean
