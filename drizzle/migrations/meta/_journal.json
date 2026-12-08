@@ -1212,6 +1212,20 @@
       "when": 1796425701377,
       "tag": "0172_driver_leg_accept_decline",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796767529069,
+      "tag": "0173_assignment_only_legs_and_driver_pay",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796767731925,
+      "tag": "0174_driver_w2_terms",
+      "breakpoints": true
     }
   ]
 }

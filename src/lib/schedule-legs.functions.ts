@@ -107,3 +107,31 @@ export const listPartnerReferralLegs = createServerFn({ method: 'GET' }).middlew
     if (error) return [] as PartnerLegRow[];
     return (rows ?? []) as PartnerLegRow[];
   });
+
+/** Full booking row for the edit window opened from Schedule (row-level rules decide visibility). */
+export const getTripForEdit = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ tripId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await (context.supabase as any).from('trips').select('*').eq('id', data.tripId).maybeSingle();
+    if (error || !row) throw new Error('Booking not available');
+    return { ...row, assigned_driver_id: row.driver_id } as Record<string, unknown> & { id: string; status: string };
+  });
+
+/** W-9/referral payout for one leg, set from the booking (before or after placement); null clears it. Separate from the customer fare. */
+export const setBookingLegPayout = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ legId: z.string().uuid(), cents: z.number().int().min(0).max(10_000_000).nullable(), kind: z.enum(['w9', 'referral']) }).strict().parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: res, error } = await (context.supabase as any).rpc('set_booking_leg_payout', { _leg: data.legId, _cents: data.cents, _kind: data.kind });
+    if (error) throw new Error(error.message);
+    return res as { ok: boolean; unchanged: boolean };
+  });
+
+/** Referred legs this workspace sent or performs (row rules decide), for the Completed referrals list. */
+export const listReferredLegs = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await (context.supabase as any).from('trip_schedule_legs').select('id,trip_id,leg_key,referral_distribution_id,status,completed_at,referral_amount_cents,workspace_id,performing_workspace_id,retired_at')
+      .not('referral_distribution_id', 'is', null).is('retired_at', null).or(`workspace_id.eq.${data.workspaceId},performing_workspace_id.eq.${data.workspaceId}`).order('completed_at', { ascending: false }).limit(1000);
+    if (error) return [];
+    return (rows ?? []) as import('./network-referrals').ReferredLegRow[];
+  });

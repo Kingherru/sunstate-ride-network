@@ -1233,6 +1233,55 @@ export type Database = {
           },
         ]
       }
+      driver_approved_shifts: {
+        Row: {
+          approved_at: string
+          approved_by: string | null
+          driver_id: string
+          end_time: string
+          id: string
+          start_time: string
+          work_date: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approved_by?: string | null
+          driver_id: string
+          end_time: string
+          id?: string
+          start_time: string
+          work_date: string
+          workspace_id: string
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string | null
+          driver_id?: string
+          end_time?: string
+          id?: string
+          start_time?: string
+          work_date?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_approved_shifts_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "driver_approved_shifts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       driver_availability_shares: {
         Row: {
           enabled: boolean
@@ -1424,6 +1473,49 @@ export type Database = {
           },
           {
             foreignKeyName: "driver_leg_offers_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      driver_pay_overrides: {
+        Row: {
+          driver_id: string
+          pay_basis: string | null
+          rate_cents: number | null
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          driver_id: string
+          pay_basis?: string | null
+          rate_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          driver_id?: string
+          pay_basis?: string | null
+          rate_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_pay_overrides_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: true
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "driver_pay_overrides_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -5564,6 +5656,45 @@ export type Database = {
           },
         ]
       }
+      provider_w2_pay_settings: {
+        Row: {
+          overtime_multiplier: number
+          overtime_weekly_hours: number
+          pay_basis: string
+          rate_cents: number
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          overtime_multiplier?: number
+          overtime_weekly_hours?: number
+          pay_basis?: string
+          rate_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          overtime_multiplier?: number
+          overtime_weekly_hours?: number
+          pay_basis?: string
+          rate_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_w2_pay_settings_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       provider_webhook_endpoints: {
         Row: {
           created_at: string
@@ -8114,6 +8245,7 @@ export type Database = {
           payout_kind: string | null
           payout_set_at: string | null
           payout_set_by: string | null
+          payout_source: string | null
           performing_workspace_id: string | null
           referral_amount_cents: number | null
           referral_distribution_id: string | null
@@ -8150,6 +8282,7 @@ export type Database = {
           payout_kind?: string | null
           payout_set_at?: string | null
           payout_set_by?: string | null
+          payout_source?: string | null
           performing_workspace_id?: string | null
           referral_amount_cents?: number | null
           referral_distribution_id?: string | null
@@ -8185,6 +8318,7 @@ export type Database = {
           payout_kind?: string | null
           payout_set_at?: string | null
           payout_set_by?: string | null
+          payout_source?: string | null
           performing_workspace_id?: string | null
           referral_amount_cents?: number | null
           referral_distribution_id?: string | null
@@ -11090,6 +11224,30 @@ export type Database = {
         }[]
       }
       my_driver_settings: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_driver_w2_hours: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          driver_id: string
+          end_time: string
+          overtime_multiplier: number
+          overtime_weekly_hours: number
+          pay_basis: string
+          provider_name: string
+          rate_cents: number
+          start_time: string
+          work_date: string
+        }[]
+      }
+      my_driver_w2_terms: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          driver_id: string
+          overtime_multiplier: number
+          overtime_weekly_hours: number
+          pay_basis: string
+          rate_cents: number
+        }[]
+      }
       my_operating_location: {
         Args: { _ws: string }
         Returns: {
@@ -12002,6 +12160,10 @@ export type Database = {
       }
       selected_trip_export: {
         Args: { _columns: string[]; _format: string; _ids: string[] }
+        Returns: Json
+      }
+      set_booking_leg_payout: {
+        Args: { _cents: number; _kind: string; _leg: string }
         Returns: Json
       }
       set_business_member_permissions: {

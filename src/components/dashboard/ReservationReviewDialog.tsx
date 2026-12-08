@@ -20,6 +20,7 @@ import {ScheduleAssignment} from '@/components/portal/ScheduleAssignment';
 import {listVehicles} from '@/lib/fleet.functions';
 import {listMyDrivers} from '@/lib/schedule-board.functions';
 import {TripDriverSuggestion} from '@/components/portal/TripDriverSuggestion';
+import { BookingLegPayouts } from '@/components/dashboard/BookingLegPayouts';
 
 type Row = {
   id: string;
@@ -155,11 +156,14 @@ export function ReservationReviewDialog({
   open,
   onOpenChange,
   canApprove,
+  startEditing = false,
 }: {
   row: Row;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   canApprove: boolean;
+  /** Opens straight into the booking edit form (Schedule "Open booking to edit"). */
+  startEditing?: boolean;
 }) {
   const preview = usePortalPreview();
   const fleetDrivers=usePortalQuery({queryKey:["my-drivers"],queryFn:()=>listMyDrivers(),enabled:open&&canApprove});
@@ -173,7 +177,7 @@ export function ReservationReviewDialog({
   const loadConnected = useServerFn(listConnectedProviders);
   const loadHistory = useServerFn(listTripReferralHistory);
   const [busy, setBusy] = useState<"accept" | "decline" | "save" | "refer" | "respond" | "complete" | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
@@ -612,6 +616,8 @@ export function ReservationReviewDialog({
               <Input label="Emergency Contact Phone" value={draft.emergency_contact_phone} onChange={(v) => setDraft({ ...draft, emergency_contact_phone: v })} />
               <Input label="Payer" value={draft.payer} onChange={(v) => setDraft({ ...draft, payer: v })} />
             </Section>
+
+            {canApprove && <Section title="Driver payouts by leg"><BookingLegPayouts tripId={row.id} /></Section>}
 
             <Section title="Notes">
               <Textarea label="Special Instructions" value={draft.special_instructions} onChange={(v) => setDraft({ ...draft, special_instructions: v })} />

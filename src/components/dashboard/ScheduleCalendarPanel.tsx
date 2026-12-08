@@ -11,16 +11,16 @@ import { getDayLayout, getDayRoster, setDayLayout, setDayRoster } from "@/lib/sc
 import { getPortalPreferences } from "@/lib/portal-preferences.functions";
 import { clockTime, driverDayReason } from "@/lib/schedule-planning";
 import { listMyDrivers, listReservationsForDay } from "@/lib/schedule-board.functions";
-import { assignScheduleLeg, completeScheduleLeg, listPartnerReferralLegs, listPatientDriverPreferences, listScheduleLegs, listSharedPartnerDrivers, setScheduleLegPayout } from "@/lib/schedule-legs.functions";
-import { BOOKING_LABEL, DRIVER_KIND_LABEL, dayLegs, defaultPayoutKind, driverKind, withPartnerLegs, type PartnerLegRow, legOverlaps, movedLeg, vehicleClashes, toMin, type LegRow, type ScheduleLeg } from "@/lib/schedule-legs";
-import { useRequestDetails } from "@/components/portal/request-detail-context";
+import { assignScheduleLeg, completeScheduleLeg, getTripForEdit, listPartnerReferralLegs, listPatientDriverPreferences, listScheduleLegs, listSharedPartnerDrivers } from "@/lib/schedule-legs.functions";
+import { BOOKING_LABEL, DRIVER_KIND_LABEL, dayLegs, driverKind, withPartnerLegs, type PartnerLegRow, legOverlaps, vehicleClashes, toMin, type LegRow, type ScheduleLeg } from "@/lib/schedule-legs";
+import { ReservationReviewDialog } from "@/components/dashboard/ReservationReviewDialog";
 import { usePortalPreview, usePortalQuery } from "@/components/portal/preview-data";
 import { DsButton } from "@/components/ds/controls";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const RESV_DND_MIME = "application/x-reservation-id";
 const LEG_MIME = "application/x-mfn-leg", DRIVER_MIME = "application/x-mfn-day-driver", COLUMN_MIME = "application/x-mfn-column";
-const HOUR_PX = 56, PX = HOUR_PX / 60;
+const HOUR_PX = 60, PX = HOUR_PX / 60; // 1px per minute: a 7:34 leg sits 4px below the 7:30 tick.
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
@@ -39,9 +39,12 @@ export function ScheduleCalendarPanel() {
   const [demoLegs, setDemoLegs] = useState<Record<string, LegRow>>({});
   const [openLeg, setOpenLeg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [carry, setCarry] = useState<string | null>(null);
+  const [editRow, setEditRow] = useState<any>(null);
+  const editFn = useServerFn(getTripForEdit);
+  async function openEdit(tripId: string) { setOpenLeg(null); if (preview.active) { toast.info("Preview only — booking editing is not available."); return; } try { setEditRow(await editFn({ data: { tripId } })); } catch { toast.error("You do not have permission to edit this booking."); } }
   const viewport = useRef<HTMLDivElement>(null);
-  const grab = useRef(0);
-
+  
   const prefs = usePortalQuery({ queryKey: ["portal-preferences"], queryFn: () => getPortalPreferences() });
   const clock = (prefs.data as any)?.schedule_clock ?? "12";
   const time = (v: string | null | undefined) => (v ? clockTime(v, clock) : "Time review");
@@ -115,14 +118,16 @@ export function ScheduleCalendarPanel() {
   function moveColumn(from: string, to: string) { const cur = boardIds.filter(x => x !== from); const b = boardIds.indexOf(to), a = boardIds.indexOf(from); if (a < 0 || b < 0) return; cur.splice(cur.indexOf(to) + (a < b ? 1 : 0), 0, from); void saveLayout(cur); }
 
   /** Shared by mouse/touch drops and the details controls. Overlaps save with a warning; off duty, time off and vehicle rules block. */
-  async function placeLeg(legId: string, driverId: string | null, start?: string) {
+  async function placeLeg(legId: string, driverId: string | null) {
+    setCarry(null);
     const leg = legs.find(l => l.id === legId); if (!leg || busy) return;
-    const next = start ? movedLeg(leg, start) : { start: leg.start, end: leg.end };
+    // Assignment only: the booked date and times never change here (the server enforces the same rule).
+    const next = { start: leg.start, end: leg.end };
     const d = driverId ? all.find(x => x.id === driverId) : null;
     if (driverId) {
       if (!d) return;
       if (d.reason) { toast.error(`${d.name}: ${d.reason}. Previous placement unchanged.`); return; }
-      if (!next.start || !next.end) { toast.error("Review this leg’s times before scheduling."); return; }
+      if (!next.start || !next.end) { toast.error("Review this leg’s times in the booking before scheduling."); return; }
       if (d.kind !== "referral" && !onShift(d.raw, new Date(date + "T12:00:00").getDay(), [toMin(next.start)!, toMin(next.end)!])) { toast.error(`${d.name} is off duty at ${time(next.start)}. Previous placement unchanged.`); return; }
       if (d.kind === "referral" && !preview.active) { toast.error("Shared partner drivers are visible for availability only. Send this booking through Network referrals to use them."); return; }
     }
@@ -150,10 +155,7 @@ export function ScheduleCalendarPanel() {
     const t = e.dataTransfer;
     if (t.types.includes(DRIVER_MIME)) { const id = t.getData(DRIVER_MIME); if (id) void addToBoard(id, boardIds.indexOf(driverId) + 1); return; }
     const legId = t.getData(LEG_MIME) || (t.getData(RESV_DND_MIME) ? `${t.getData(RESV_DND_MIME)}:outbound` : "");
-    if (!legId) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const mins = startH * 60 + Math.max(0, Math.round((e.clientY - rect.top - grab.current) / PX / 15) * 15);
-    void placeLeg(legId, driverId, `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`);
+    if (legId) void placeLeg(legId, driverId); // the drop height never changes the booked time
   }
   function slide(dir: number) { const el = viewport.current; if (!el) return; const col = el.querySelector<HTMLElement>("[data-driver-column]")?.offsetWidth ?? 150; el.scrollBy({ left: dir * col, behavior: "smooth" }); }
   const pan = useRef<{ x: number; left: number } | null>(null), poolPan = useRef<{ x: number; left: number } | null>(null);
@@ -191,8 +193,8 @@ export function ScheduleCalendarPanel() {
 
       <div className="sched-board">
         <aside className="sched-unscheduled" aria-label={`Unscheduled legs (${unscheduled.length})`} onDragOver={e => { if (e.dataTransfer.types.includes(LEG_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(LEG_MIME); if (id) { e.preventDefault(); void placeLeg(id, null); } }}>
-          <h3 className="sched-unscheduled-head">Unscheduled ({unscheduled.length})</h3>
-          <ul>{unscheduled.map(l => <li key={l.id}><LegCard leg={l} time={time} onOpen={() => setOpenLeg(l.id)} wide onGrab={y => (grab.current = y)} /></li>)}
+          <h3 className="sched-unscheduled-head">{carry ? <button type="button" className="w-full text-left underline" onClick={() => void placeLeg(carry, null)}>Unscheduled ({unscheduled.length}) · place here</button> : <>Unscheduled ({unscheduled.length})</>}</h3>
+          <ul>{unscheduled.map(l => <li key={l.id}><LegCard leg={l} time={time} onOpen={() => setOpenLeg(l.id)} wide onCarry={() => setCarry(l.id)} carried={carry === l.id} /></li>)}
             {!unscheduled.length && <li className="ds-caption p-2">No legs waiting.</li>}</ul>
         </aside>
         <div className="sched-grid-wrap">
@@ -204,34 +206,37 @@ export function ScheduleCalendarPanel() {
             onPointerUp={() => (pan.current = null)} onPointerLeave={() => (pan.current = null)}>
             <div className="sched-grid" style={{ gridTemplateColumns: `var(--sched-time) repeat(${board.length + 1}, minmax(var(--sched-col), 1fr))` }}>
               <div className="sched-corner" />
-              {board.map(d => <DriverHeader key={d.id} d={d} dayVehicle={vehicleFor[d.id] ? vehicleLabel(vehicleFor[d.id]) : null} legCount={legs.filter(l => l.driverId === d.id).length} onSwap={moveColumn} onRemove={() => removeFromBoard(d.id)} />)}
+              {board.map(d => <DriverHeader key={d.id} d={d} dayVehicle={vehicleFor[d.id] ? vehicleLabel(vehicleFor[d.id]) : null} legCount={legs.filter(l => l.driverId === d.id).length} onSwap={moveColumn} onRemove={() => removeFromBoard(d.id)} onPlace={carry ? () => void placeLeg(carry, d.id) : undefined} />)}
               <div className="sched-head is-empty" data-kind="empty" onDragOver={e => { if (e.dataTransfer.types.includes(DRIVER_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(DRIVER_MIME); if (id) { e.preventDefault(); void addToBoard(id); } }}><button type="button" className="sched-empty-pick" onClick={() => setPicker(true)} aria-label="Choose a driver and vehicle for a new column"><span className="ds-caption font-semibold">+ Add driver</span><span className="ds-caption">or drag one here</span></button></div>
               <div className="sched-times" style={{ height: hours.length * HOUR_PX }}>{hours.map(h => <span key={h} style={{ height: HOUR_PX }}>{time(`${String(h).padStart(2, "0")}:00`)}</span>)}</div>
               {board.map(d => <div key={d.id} data-driver-column={d.id} className="sched-col" style={{ height: hours.length * HOUR_PX }} onDragOver={e => { if (!e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => dropOnColumn(e, d.id)}>
-                {hours.map((h, i) => <span key={h} className="sched-hline" style={{ top: i * HOUR_PX }} aria-hidden="true" />)}
-                {legs.filter(l => l.driverId === d.id && toMin(l.start) !== null).map(l => { const s = toMin(l.start)!, en = Math.max(toMin(l.end) ?? s + 60, s + 20); return <div key={l.id} className="sched-block-pos" style={{ top: (s - startH * 60) * PX, height: (en - s) * PX }}><LegCard leg={l} time={time} onOpen={() => setOpenLeg(l.id)} overlap={overlaps.get(l.id)} onGrab={y => (grab.current = y)} /></div>; })}
+                {hours.flatMap((h, i) => [0, 15, 30, 45].map(m => <span key={`${h}:${m}`} className={`sched-hline${m ? m === 30 ? " is-half" : " is-quarter" : ""}`} style={{ top: i * HOUR_PX + m * PX }} aria-hidden="true" />))}
+                {carry && <button type="button" className="absolute inset-0 z-[1] cursor-copy" aria-label={`Assign the picked-up leg to ${d.name}`} onClick={() => void placeLeg(carry, d.id)} />}
+                {legs.filter(l => l.driverId === d.id && toMin(l.start) !== null).map(l => { const s = toMin(l.start)!, en = Math.max(toMin(l.end) ?? s + 60, s + 20); return <div key={l.id} className="sched-block-pos" style={{ top: (s - startH * 60) * PX, height: (en - s) * PX }}><LegCard leg={l} time={time} onOpen={() => setOpenLeg(l.id)} overlap={overlaps.get(l.id)} onCarry={() => setCarry(l.id)} carried={carry === l.id} /></div>; })}
               </div>)}
               <div className="sched-col is-empty" style={{ height: hours.length * HOUR_PX }} onDragOver={e => { if (e.dataTransfer.types.includes(DRIVER_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(DRIVER_MIME); if (id) { e.preventDefault(); void addToBoard(id); } }} />
             </div>
           </div>
         </div>
       </div>
+      {carry && <p role="status" aria-live="polite" className="sched-carry ds-support">Picked up {legs.find(l => l.id === carry)?.patient ?? "leg"} — tap or press Enter on a driver column, or on Unscheduled, to assign. Times stay as booked. <button type="button" className="underline" onClick={() => setCarry(null)}>Cancel</button></p>}
       {(tripsQ.isError || legsQ.isError) && <p role="alert" className="ds-support text-ds-error">Schedule could not load. Existing assignments are unchanged.</p>}
 
       <ColumnPicker open={picker} onClose={() => setPicker(false)} drivers={pool} vehicles={vehicles.filter(v => !v.status || v.status === "active")}
         onPick={async (id, vehicleId) => { setPicker(false); await addToBoard(id, undefined, vehicleId); }} />
       <LegDetails key={current?.id ?? "none"} leg={current} trips={trips} legs={legs} board={board} pool={pool} overlap={current ? overlaps.get(current.id) : undefined} preferred={current ? preferred(current) : null} time={time} busy={busy} preview={preview.active}
-        onClose={() => setOpenLeg(null)} onPlace={(d, s) => { if (current) void placeLeg(current.id, d, s).then(() => setOpenLeg(null)); }}
+        onClose={() => setOpenLeg(null)} onEdit={() => current && void openEdit(current.tripId)}
         onCancelBooking={async () => { if (!current) return; if (preview.active) { toast.info("Preview only — no booking was canceled."); setOpenLeg(null); return; } try { await cancelFn({ data: { trip_id: current.tripId, status: "canceled", reason: "Canceled from Schedule" } }); toast.success("Booking canceled"); refresh(); setOpenLeg(null); } catch (e) { toast.error(e instanceof Error ? e.message : "You do not have permission to cancel this booking."); } }} />
+      {editRow && <ReservationReviewDialog row={editRow} open startEditing canApprove onOpenChange={v => { if (!v) { setEditRow(null); refresh(); } }} />}
     </div>
   );
 }
 
-function DriverHeader({ d, dayVehicle, legCount, onSwap, onRemove }: { d: BoardDriver; dayVehicle: string | null; legCount: number; onSwap: (a: string, b: string) => void; onRemove: () => void }) {
+function DriverHeader({ d, dayVehicle, legCount, onSwap, onRemove, onPlace }: { d: BoardDriver; dayVehicle: string | null; legCount: number; onSwap: (a: string, b: string) => void; onRemove: () => void; onPlace?: (() => void) | undefined }) {
   const [open, setOpen] = useState(false);
   return <div className="sched-head" data-kind={d.kind} draggable onDragStart={e => { e.dataTransfer.setData(COLUMN_MIME, d.id); e.dataTransfer.effectAllowed = "move"; }}
     onDragOver={e => { if (e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(COLUMN_MIME); if (id && id !== d.id) { e.preventDefault(); onSwap(id, d.id); } }}>
-    <div className="flex min-w-0 items-center gap-1"><span className="truncate font-semibold">{d.name}</span>
+    <div className="flex min-w-0 items-center gap-1">{onPlace ? <button type="button" className="truncate font-semibold underline" onClick={onPlace} aria-label={`Assign the picked-up leg to ${d.name}`}>{d.name}</button> : <span className="truncate font-semibold">{d.name}</span>}
       <span className="sched-info" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
         <button type="button" aria-label={`Vehicle and classification for ${d.name}`} aria-expanded={open} onClick={() => setOpen(true)} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}><List className="size-3.5" /></button>
         {open && <span role="tooltip" className="sched-tip"><strong>{DRIVER_KIND_LABEL[d.kind]}</strong><br />{d.kind === "referral" ? "Vehicle details are not shared by the partner" : dayVehicle ? `Today's vehicle: ${dayVehicle}` : d.vehicle ? `Vehicle: ${d.vehicle}` : "No vehicle assigned"}{legCount === 0 && <><br /><button type="button" className="underline" onMouseDown={e => e.preventDefault()} onClick={onRemove}>Remove from board</button></>}</span>}
@@ -240,11 +245,18 @@ function DriverHeader({ d, dayVehicle, legCount, onSwap, onRemove }: { d: BoardD
   </div>;
 }
 
-function LegCard({ leg, time, onOpen, overlap, wide, onGrab }: { leg: ScheduleLeg; time: (v: string | null) => string; onOpen: () => void; overlap?: ScheduleLeg[]; wide?: boolean; onGrab: (y: number) => void }) {
-  return <div role="button" tabIndex={0} draggable data-leg={leg.id} data-booking-type={leg.type} className={`sched-leg ${wide ? "is-wide" : ""}`}
-    aria-label={`${BOOKING_LABEL[leg.type]} leg ${leg.index + 1} of ${leg.count}, ${leg.patient}, ${time(leg.start)}${overlap ? ", overlaps another leg" : ""}. Open details.`}
-    onClick={onOpen} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-    onDragStart={e => { e.dataTransfer.setData(LEG_MIME, leg.id); e.dataTransfer.effectAllowed = "move"; onGrab(wide ? 0 : e.nativeEvent.offsetY); }}>
+/** Enter opens details; Space or a long touch press picks the leg up for keyboard/touch assignment. */
+function LegCard({ leg, time, onOpen, overlap, wide, onCarry, carried }: { leg: ScheduleLeg; time: (v: string | null) => string; onOpen: () => void; overlap?: ScheduleLeg[] | undefined; wide?: boolean; onCarry: () => void; carried: boolean }) {
+  const press = useRef<{ t: number; held: boolean } | null>(null);
+  return <div role="button" tabIndex={0} draggable data-leg={leg.id} data-booking-type={leg.type} data-carried={carried || undefined} className={`sched-leg ${wide ? "is-wide" : ""}`}
+    aria-label={`${BOOKING_LABEL[leg.type]} leg ${leg.index + 1} of ${leg.count}, ${leg.patient}, ${time(leg.start)}${overlap ? ", overlaps another leg" : ""}. Enter opens details; Space picks it up to assign.`}
+    onClick={() => { if (press.current?.held) { press.current = null; return; } onOpen(); }}
+    onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); onOpen(); } else if (e.key === " ") { e.preventDefault(); onCarry(); } }}
+    onPointerDown={e => { if (e.pointerType === "mouse") return; const t = window.setTimeout(() => { if (press.current) { press.current.held = true; onCarry(); } }, 450); press.current = { t, held: false }; }}
+    onPointerUp={() => { if (press.current && !press.current.held) { window.clearTimeout(press.current.t); press.current = null; } }}
+    onPointerCancel={() => { if (press.current) window.clearTimeout(press.current.t); press.current = null; }}
+    onContextMenu={e => { if (press.current) e.preventDefault(); }}
+    onDragStart={e => { e.dataTransfer.setData(LEG_MIME, leg.id); e.dataTransfer.effectAllowed = "move"; }}>
     <span className="sched-leg-type">{BOOKING_LABEL[leg.type]}{leg.count > 1 ? ` · Leg ${leg.index + 1}/${leg.count}` : ""}{leg.referral ? " · Referral" : ""}</span>
     <span className="font-semibold">{time(leg.start)}–{time(leg.end)} · {leg.patient}</span>
     {wide ? <><span className="sched-leg-addr">{leg.from.address}, {leg.from.city}</span><span className="sched-leg-addr">→ {leg.to.address}, {leg.to.city}</span></> : <span className="truncate">{leg.from.city} → {leg.to.city}</span>}
@@ -252,14 +264,10 @@ function LegCard({ leg, time, onOpen, overlap, wide, onGrab }: { leg: ScheduleLe
   </div>;
 }
 
-function LegDetails({ leg, trips, legs, board, pool, overlap, preferred, time, busy, preview, onClose, onPlace, onCancelBooking }: { leg: ScheduleLeg | null; trips: any[]; legs: ScheduleLeg[]; board: BoardDriver[]; pool: BoardDriver[]; overlap?: ScheduleLeg[]; preferred: BoardDriver | null; time: (v: string | null) => string; busy: boolean; preview: boolean; onClose: () => void; onPlace: (driverId: string | null, start?: string) => void; onCancelBooking: () => void }) {
-  const openDetails = useRequestDetails();
-  const [driver, setDriver] = useState("");
-  const [start, setStart] = useState("");
+function LegDetails({ leg, trips, legs, board, pool, overlap, preferred, time, preview, onClose, onEdit, onCancelBooking }: { leg: ScheduleLeg | null; trips: any[]; legs: ScheduleLeg[]; board: BoardDriver[]; pool: BoardDriver[]; overlap?: ScheduleLeg[] | undefined; preferred: BoardDriver | null; time: (v: string | null) => string; busy: boolean; preview: boolean; onClose: () => void; onEdit: () => void; onCancelBooking: () => void }) {
   const [confirm, setConfirm] = useState(false);
   if (!leg) return null;
   const siblings = legs.filter(l => l.tripId === leg.tripId);
-  const choices = [...board, ...pool].filter(d => !d.reason);
   const trip = trips.find(t => t.id === leg.tripId);
   return <Dialog open onOpenChange={o => { if (!o) { setConfirm(false); onClose(); } }}>
     <DialogContent className="max-w-lg">
@@ -270,17 +278,10 @@ function LegDetails({ leg, trips, legs, board, pool, overlap, preferred, time, b
         {overlap && <p className="sched-overlap"><AlertTriangle className="size-3" aria-hidden="true" />Same driver also has {overlap.map(o => `${o.patient} ${time(o.start)}–${time(o.end)}`).join(", ")}. Saved anyway.</p>}
         {preferred && <p className="ds-caption">Patient preference (advisory): {preferred.name}</p>}
         {siblings.length > 1 && <p className="ds-caption">Other legs keep their own placement: {siblings.filter(s => s.id !== leg.id).map(s => `Leg ${s.index + 1} ${time(s.start)}`).join(" · ")}</p>}
-        <fieldset className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <legend className="ds-label mb-1">Place this leg</legend>
-          <select className="portal-control" aria-label="Driver for this leg" value={driver || leg.driverId || ""} onChange={e => setDriver(e.target.value)}><option value="">Choose driver</option>{choices.map(d => <option key={d.id} value={d.id}>{d.name} · {DRIVER_KIND_LABEL[d.kind]}</option>)}</select>
-          <input type="time" step={60} className="portal-control" aria-label="Leg start time" value={start || leg.start || ""} onChange={e => setStart(e.target.value)} />
-        </fieldset>
         <div className="flex flex-wrap gap-2">
-          <DsButton size="sm" disabled={busy || !(driver || leg.driverId)} onClick={() => onPlace(driver || leg.driverId, start || leg.start || undefined)}>Save placement</DsButton>
-          {leg.driverId && <DsButton size="sm" variant="ghost" disabled={busy} onClick={() => onPlace(null)}>Return to Unscheduled</DsButton>}
-          <DsButton size="sm" variant="ghost" onClick={() => { onClose(); openDetails({ kind: "trip", id: leg.tripId }); }}>Open booking</DsButton>
+          <DsButton size="sm" variant="ghost" onClick={onEdit}>Open booking to edit</DsButton>
         </div>
-        <LegPayoutAndCompletion leg={leg} driver={[...board, ...pool].find(d => d.id === leg.driverId) ?? null} preview={preview} />
+        <LegCompletion leg={leg} preview={preview} />
         <div className="border-t border-ds-border pt-3">
           {!confirm ? <DsButton size="sm" variant="ghost" className="text-ds-error" disabled={!trip} onClick={() => setConfirm(true)}>Cancel booking…</DsButton>
             : <div role="alert" className="space-y-2"><p>Cancel the whole booking for {leg.patient}, all {leg.count} leg{leg.count > 1 ? "s" : ""}? Permission is checked when you confirm.{preview ? " Preview: nothing is changed." : ""}</p><div className="flex gap-2"><DsButton size="sm" className="bg-ds-error" onClick={onCancelBooking}>Yes, cancel booking</DsButton><DsButton size="sm" variant="ghost" onClick={() => setConfirm(false)}>Keep booking</DsButton></div></div>}
@@ -290,32 +291,25 @@ function LegDetails({ leg, trips, legs, board, pool, overlap, preferred, time, b
   </Dialog>;
 }
 
-/** Per-leg driver payout (W-2/W-9, cents separate from the fare) and completion by the performing provider. */
-function LegPayoutAndCompletion({ leg, driver, preview }: { leg: ScheduleLeg; driver: BoardDriver | null; preview: boolean }) {
+/** Completion by the performing provider; the payout is set in the booking (W-9/referral) or by W-2 pay settings. */
+function LegCompletion({ leg, preview }: { leg: ScheduleLeg; preview: boolean }) {
   const qc = useQueryClient();
-  const payFn = useServerFn(setScheduleLegPayout), doneFn = useServerFn(completeScheduleLeg);
-  const [amount, setAmount] = useState(leg.payoutCents != null ? (leg.payoutCents / 100).toFixed(2) : "");
-  const [kind, setKind] = useState<"w2" | "w9">(leg.payoutKind === "w9" || leg.payoutKind === "w2" ? leg.payoutKind : defaultPayoutKind(driver?.raw) === "w9" ? "w9" : "w2");
+  const doneFn = useServerFn(completeScheduleLeg);
   const [busy, setBusy] = useState(false);
   const done = leg.status === "completed";
   if (leg.referredOut) return <p className="ds-caption">Referred to a partner provider{leg.referralAmountCents != null ? ` · referral share $${(leg.referralAmountCents / 100).toFixed(2)}` : ""}. The partner schedules and completes this leg.</p>;
-  const run = async (f: () => Promise<unknown>, ok: string) => {
+  const run = async () => {
     if (preview) { toast.info("Preview: nothing is saved."); return; }
-    if (!leg.legId) { toast.error("Save a placement for this leg first."); return; }
+    if (!leg.legId) { toast.error("Assign this leg to a driver first."); return; }
     setBusy(true);
-    try { await f(); toast.success(ok); qc.invalidateQueries({ queryKey: ["schedule-legs"] }); }
+    try { await doneFn({ data: { legId: leg.legId } }); toast.success("Leg marked completed."); qc.invalidateQueries({ queryKey: ["schedule-legs"] }); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Not saved."); } finally { setBusy(false); }
   };
   return <div className="space-y-2 border-t border-ds-border pt-3">
-    <fieldset className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 items-end" disabled={done || !leg.driverId || busy}>
-      <legend className="ds-label mb-1">Driver payout for this leg</legend>
-      <input inputMode="decimal" className="portal-control" aria-label="Payout amount in dollars" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
-      <select className="portal-control" aria-label="Payout type" value={kind} onChange={e => setKind(e.target.value as "w2" | "w9")}><option value="w2">W-2</option><option value="w9">W-9</option></select>
-      <DsButton size="sm" variant="secondary" disabled={!/^\d+(\.\d{1,2})?$/.test(amount)} onClick={() => run(() => payFn({ data: { legId: leg.legId!, cents: Math.round(Number(amount) * 100), kind } }), "Payout saved for this leg.")}>Save payout</DsButton>
-    </fieldset>
-    {!leg.driverId && <p className="ds-caption">Assign a driver to set a payout or complete this leg.</p>}
+    {leg.payoutCents != null && <p className="ds-caption">Recorded driver payout for this leg: ${(leg.payoutCents / 100).toFixed(2)}{leg.payoutKind ? ` · ${leg.payoutKind === "w2" ? "W-2" : leg.payoutKind === "w9" ? "W-9" : "Referral"}` : ""}</p>}
+    {!leg.driverId && <p className="ds-caption">Drag this leg onto a driver column (or press Space, then choose a column) to assign it.</p>}
     {done ? <p className="ds-caption">This leg is completed. Other legs keep their own status.</p>
-      : <DsButton size="sm" disabled={busy || !leg.driverId} onClick={() => run(() => doneFn({ data: { legId: leg.legId! } }), "Leg marked completed.")}>Mark this leg completed</DsButton>}
+      : <DsButton size="sm" disabled={busy || !leg.driverId} onClick={run}>Mark this leg completed</DsButton>}
   </div>;
 }
 

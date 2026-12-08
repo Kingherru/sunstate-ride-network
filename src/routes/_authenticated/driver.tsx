@@ -7,6 +7,7 @@ import { DriverShell, useDriverTab } from '@/components/driver/DriverShell';
 import { DriverPortalView } from '@/components/driver/DriverPortalView';
 import { acceptDriverInvitation, getMyDriverPortal, getMyDriverEarnings, saveMyDriverSettings, revokeDriverAccount, respondToDriverLeg } from '@/lib/driver-portal.functions';
 import { calendarRange, todayLocal } from '@/lib/driver-portal';
+import { getMyW2Pay } from '@/lib/driver-pay.functions';
 
 export const Route = createFileRoute('/_authenticated/driver')({
   head: () => ({ meta: [{ title: 'Driver Schedule, Earnings & Settings — MY FLORIDA NEMT' }, { name: 'description', content: 'Your assigned transportation legs, recorded driver payouts and private driver settings.' }, { property: 'og:title', content: 'Driver Portal — MY FLORIDA NEMT' }, { property: 'og:description', content: 'Your own driver schedule, earnings and settings.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: 'robots', content: 'noindex' }] }),
@@ -18,13 +19,15 @@ function DriverPortalPage() {
   const get = useServerFn(getMyDriverPortal), earnings = useServerFn(getMyDriverEarnings), save = useServerFn(saveMyDriverSettings), accept = useServerFn(acceptDriverInvitation), leave = useServerFn(revokeDriverAccount), respond = useServerFn(respondToDriverLeg);
   const tab = useDriverTab(), qc = useQueryClient(), [busy, setBusy] = useState(false);
   const q = useQuery({ queryKey: ['driver-portal', range.from, range.to], queryFn: () => get({ data: range }), placeholderData: keepPreviousData, refetchOnWindowFocus: true, refetchInterval: 60000 });
+  const w2Fn = useServerFn(getMyW2Pay);
+  const w2 = useQuery({ queryKey: ['driver-earnings', 'w2'], queryFn: () => w2Fn(), enabled: tab === 'earnings', refetchOnWindowFocus: true });
   const pay = useQuery({ queryKey: ['driver-earnings'], queryFn: () => earnings(), enabled: tab === 'earnings', refetchOnWindowFocus: true, refetchInterval: 60000 });
   const act = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); try { await f(); toast.success(ok); await Promise.all([qc.invalidateQueries({ queryKey: ['driver-portal'] }), qc.invalidateQueries({ queryKey: ['driver-earnings'] }), qc.invalidateQueries({ queryKey: ['drivers'] }), qc.invalidateQueries({ queryKey: ['portal-preferences'] }), qc.invalidateQueries({ queryKey: ['my-drivers'] }), qc.invalidateQueries({ queryKey: ['schedule-legs'] }), qc.invalidateQueries({ queryKey: ['personal-settings'] })]); } catch (e) { toast.error(e instanceof Error ? e.message : 'Not saved.'); throw e; } finally { setBusy(false); } };
   return <DriverShell providerName={q.data?.profiles.map(p => p.provider_name).filter(Boolean).join(' · ')}>
     <h1 className="sr-only">Driver Portal</h1>
     {q.isLoading && <p role="status">Loading…</p>}
     {(q.isError || (tab === 'earnings' && pay.isError)) && <p role="alert">Your driver information is unavailable right now.</p>}
-    {q.data && !q.isError && <DriverPortalView data={{ ...q.data, earnings: pay.data ?? [] }} busy={busy} loading={q.isFetching} earningsLoading={pay.isLoading} onRangeChange={changeRange}
+    {q.data && !q.isError && <DriverPortalView data={{ ...q.data, earnings: pay.data ?? [], ...(w2.data ? { w2: w2.data } : {}) }} busy={busy} loading={q.isFetching} earningsLoading={pay.isLoading} onRangeChange={changeRange}
       onRespond={(offerId, accept) => { void act(() => respond({ data: { offerId, accept } }), accept ? 'Leg accepted.' : 'Leg declined and returned to the provider.').catch(() => {}); }}
       onSave={data => act(() => save({ data }), 'Driver settings saved.')}
       onAccept={id => { void act(() => accept({ data: { id } }), 'Connected to the provider.').catch(() => {}); }}

@@ -1163,6 +1163,9 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .sched-times span{display:block;padding:.125rem .375rem;font-size:.6875rem;font-weight:700;color:var(--ds-primary);border-top:1px solid var(--color-ds-border);font-variant-numeric:tabular-nums}
 .sched-col{position:relative;border-right:1px solid rgba(19,51,90,.1)}
 .sched-hline{position:absolute;left:0;right:0;border-top:1px solid rgba(19,51,90,.08);pointer-events:none}
+.sched-hline.is-half{border-top-style:dashed;border-top-color:rgba(19,51,90,.06)}.sched-hline.is-quarter{border-top-color:rgba(19,51,90,.035)}
+.sched-times>span{position:relative}.sched-times>span::before,.sched-times>span::after{content:"";position:absolute;right:0;height:0;border-top:1px solid rgba(19,51,90,.18)}.sched-times>span::before{top:50%;width:.5rem}.sched-times>span::after{top:25%;width:.25rem;box-shadow:0 15px 0 rgba(19,51,90,.18),0 30px 0 rgba(19,51,90,.18)}
+.sched-leg[data-carried]{outline:2px dashed var(--color-ds-focus);outline-offset:1px}.sched-carry{border-left:2px solid var(--color-ds-focus);padding:.375rem .75rem;background:#F3F7FB}
 .sched-col.is-empty{background-color:#fafbfc}
 .sched-block-pos{position:absolute;left:3px;right:3px;min-height:1.25rem}
 .sched-leg{display:flex;flex-direction:column;gap:1px;height:100%;overflow:hidden;padding:.25rem .375rem;border-radius:4px;font-size:.6875rem;line-height:1.25;color:#1f2937;cursor:grab;border:1px solid rgba(0,0,0,.08)}

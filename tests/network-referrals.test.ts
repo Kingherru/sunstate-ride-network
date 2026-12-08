@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NetworkActivity, NetworkOffer } from '@/lib/trip-network.functions';
-import { byPickupOrder, networkReferralRows, scopeReferralLegs, tripTypeLabel } from '@/lib/network-referrals';
+import { byPickupOrder, completedReferrals, networkReferralRows, scopeReferralLegs, tripTypeLabel } from '@/lib/network-referrals';
 
 const offer: NetworkOffer = {
   id: 'offer-1', mfn_id: 'MFN-O-1', distribution_id: 'dist-1', source_mfn_id: 'MFN-A-1',
@@ -52,5 +52,17 @@ describe('Network referral presentation', () => {
     expect(tripTypeLabel('round_trip')).toBe('Round trip');
     expect(tripTypeLabel('multi')).toBe('Multi Trip');
     expect(tripTypeLabel('child_care')).toBe('Child Care');
+  });
+});
+
+describe('completed referrals', () => {
+  const row = (id: string, dist: string, status: string, at: string | null, perf = 'partner') => ({ id, trip_id: 't1', leg_key: id, referral_distribution_id: dist, status, completed_at: at, referral_amount_cents: 2000, workspace_id: 'me', performing_workspace_id: perf });
+  it('lists a referral once only after all its referred legs are completed', () => {
+    expect(completedReferrals([row('a', 'd1', 'completed', '2026-12-07T10:00:00Z'), row('b', 'd1', 'scheduled', null)], 'me')).toEqual([]);
+    const done = completedReferrals([row('a', 'd1', 'completed', '2026-12-07T10:00:00Z'), row('b', 'd1', 'completed', '2026-12-07T12:00:00Z'), row('b', 'd1', 'completed', '2026-12-07T12:00:00Z')], 'me');
+    expect(done).toEqual([{ distributionId: 'd1', tripId: 't1', direction: 'sent', legs: 2, completedAt: '2026-12-07T12:00:00Z', amountCents: 4000 }]);
+  });
+  it('marks referrals this provider performed as received', () => {
+    expect(completedReferrals([row('a', 'd2', 'completed', '2026-12-07T10:00:00Z', 'me')], 'me')[0]?.direction).toBe('received');
   });
 });

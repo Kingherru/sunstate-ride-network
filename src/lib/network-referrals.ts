@@ -77,3 +77,21 @@ export function legName(key: string, index = 0): string {
   if (key === 'return') return 'Return';
   return `Leg ${index + 1}`;
 }
+
+export type ReferredLegRow = { id: string; trip_id: string; leg_key: string; referral_distribution_id: string | null; status: string; completed_at: string | null; referral_amount_cents: number | null; workspace_id: string | null; performing_workspace_id: string | null; retired_at?: string | null };
+export type CompletedReferral = { distributionId: string; tripId: string; direction: 'sent' | 'received'; legs: number; completedAt: string; amountCents: number | null };
+/** A referral is Completed once every active leg it covers is completed; each referral appears once however many legs or repeats arrive. */
+export function completedReferrals(rows: ReferredLegRow[], workspaceId: string): CompletedReferral[] {
+  const groups = new Map<string, ReferredLegRow[]>(), seen = new Set<string>();
+  for (const r of rows) { if (!r.referral_distribution_id || r.retired_at || seen.has(r.id)) continue; seen.add(r.id); groups.set(r.referral_distribution_id, [...(groups.get(r.referral_distribution_id) ?? []), r]); }
+  const out: CompletedReferral[] = [];
+  for (const [id, legs] of groups) {
+    const active = legs.filter(l => l.status !== 'canceled');
+    if (!active.length || active.some(l => l.status !== 'completed' || !l.completed_at)) continue;
+    const first = active[0]!;
+    const amounts = active.map(l => l.referral_amount_cents).filter((c): c is number => c != null);
+    out.push({ distributionId: id, tripId: first.trip_id, direction: first.performing_workspace_id === workspaceId ? 'received' : 'sent', legs: active.length,
+      completedAt: active.map(l => l.completed_at!).sort().at(-1)!, amountCents: amounts.length ? amounts.reduce((a, b) => a + b, 0) : null });
+  }
+  return out.sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+}
