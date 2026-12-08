@@ -8,4 +8,4 @@
 - Trip arrival/mileage and delivery mileage share the keyed useTripRoute reader; Multi Trip totals require every segment duration, and previews never call Maps. Why: address edits cannot reuse stale route pricing or partial drive-time totals.
 - Provider Trips uses native minute-precision time inputs; manual arrival edits and clearing outrank route responses for the form lifetime. Why: late route results must not overwrite intentional times.
 - Fleet table: src/lib/fleet-table.ts groups by vehicle assigned_driver_id; fleet-sync.server.ts never unassigns other vehicles on primary change. Why: keep multi-vehicle links.
-- People table: src/lib/people-table.ts; payer links move only via setPayerLink, link-then-unlink. Why: no duplicates or silent link loss.
+- People table: src/lib/people-table.ts; payer links move only via setPayerLink → atomic set_payer_link RPC; a trigger keeps contact.payer_id and payer.linked_contact_id in agreement for form edits. Why: no partial saves or one-sided links.

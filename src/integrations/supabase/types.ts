@@ -12210,6 +12210,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_payer_link: {
+        Args: {
+          _from_id: string
+          _from_kind: string
+          _payer: string
+          _to_id: string
+          _to_kind: string
+        }
+        Returns: undefined
+      }
       set_schedule_day_driver: {
         Args: {
           _date: string
