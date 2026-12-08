@@ -306,7 +306,6 @@ function LegCompletion({ leg, preview }: { leg: ScheduleLeg; preview: boolean })
     catch (e) { toast.error(e instanceof Error ? e.message : "Not saved."); } finally { setBusy(false); }
   };
   return <div className="space-y-2 border-t border-ds-border pt-3">
-    {leg.payoutCents != null && <p className="ds-caption">Recorded driver payout for this leg: ${(leg.payoutCents / 100).toFixed(2)}{leg.payoutKind ? ` · ${leg.payoutKind === "w2" ? "W-2" : leg.payoutKind === "w9" ? "W-9" : "Referral"}` : ""}</p>}
     {!leg.driverId && <p className="ds-caption">Drag this leg onto a driver column (or press Space, then choose a column) to assign it.</p>}
     {done ? <p className="ds-caption">This leg is completed. Other legs keep their own status.</p>
       : <DsButton size="sm" disabled={busy || !leg.driverId} onClick={run}>Mark this leg completed</DsButton>}

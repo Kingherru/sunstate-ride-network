@@ -37,6 +37,8 @@ export interface EarningsReport {
   outstanding_cents: number;
   /** Per-leg payouts recorded on completed legs in range; shown beside, never added to, the legacy rate-based totals. */
   leg_payouts: { completed_legs: number; with_payout: number; payout_cents: number };
+  /** Approved W-2 hours in range; added_to_gross is false when a legacy hourly/daily rate already covers the time. */
+  w2_hours?: { minutes: number; overtime_minutes: number; cents: number; added_to_gross: boolean; basis: string | null };
 }
 
 /* ------------ Compute helpers ------------ */
@@ -152,7 +154,7 @@ export const getDriverEarnings = createServerFn({ method: "GET" })
         canceled * rate(rates.cancellation_fee_cents));
     }
 
-    const grossCents = lines.reduce((a, l) => a + l.amount_cents, 0);
+    let grossCents = lines.reduce((a, l) => a + l.amount_cents, 0);
 
     // Adjustments in range
     const { data: adjustments } = await (supabase as any)
@@ -172,13 +174,34 @@ export const getDriverEarnings = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     const amountPaidCents = ((payments ?? []) as any[]).reduce((a, r) => a + Number(r.amount_paid_cents || 0), 0);
 
+    // Approved W-2 hours (same math as the driver's Earnings). Added to gross only when no legacy hourly/daily rate already pays this time; prior payments still subtract.
+    const { hourlyEntries, legEntries, weekStart } = await import("./driver-pay");
+    const ws = (driver as any).workspace_id as string | null;
+    let w2 = { minutes: 0, overtime_minutes: 0, cents: 0, added_to_gross: false, basis: null as string | null };
+    let w2Terms: any[] = [], w2Shifts: any[] = [];
+    if (ws && (driver as any).employment_type !== "independent_contractor") {
+      const [st, ov, sh] = await Promise.all([
+        (supabase as any).from("provider_w2_pay_settings").select("*").eq("workspace_id", ws).maybeSingle(),
+        (supabase as any).from("driver_pay_overrides").select("*").eq("driver_id", data.driver_id).maybeSingle(),
+        (supabase as any).from("driver_approved_shifts").select("driver_id,work_date,start_time,end_time").eq("driver_id", data.driver_id).gte("work_date", weekStart(data.start)).lte("work_date", data.end),
+      ]);
+      if (st.data || ov.data) {
+        const t = { driver_id: data.driver_id, pay_basis: ov.data?.pay_basis ?? st.data?.pay_basis ?? "hourly", rate_cents: ov.data?.rate_cents ?? st.data?.rate_cents ?? 0, overtime_weekly_hours: Number(st.data?.overtime_weekly_hours ?? 40), overtime_multiplier: Number(st.data?.overtime_multiplier ?? 1.5) };
+        w2Terms = [t]; w2Shifts = (sh.data ?? []) as any[];
+        const e = hourlyEntries(w2Shifts, t).filter(x => x.day >= data.start && x.day <= data.end);
+        w2 = { minutes: e.reduce((n, x) => n + (x.minutes ?? 0), 0), overtime_minutes: e.reduce((n, x) => n + (x.overtimeMinutes ?? 0), 0), cents: e.reduce((n, x) => n + x.cents, 0), added_to_gross: rates.hourly_rate_cents == null && rates.daily_rate_cents == null, basis: t.pay_basis };
+      }
+    }
+    if (w2.added_to_gross && w2.cents) { grossCents += w2.cents; lines.push({ label: `Approved W-2 hours (${(w2.minutes / 60).toFixed(2)} h${w2.overtime_minutes ? `, ${(w2.overtime_minutes / 60).toFixed(2)} overtime` : ""})`, amount_cents: w2.cents }); }
     const outstandingCents = grossCents + adjustmentsCents - amountPaidCents;
     const { data: legRows } = await (supabase as any).from("trip_schedule_legs").select("id,payout_cents,completed_at")
       .eq("driver_id", data.driver_id).eq("status", "completed").is("retired_at", null)
       .gte("completed_at", `${data.start}T00:00:00-06:00`).lte("completed_at", `${data.end}T23:59:59-04:00`);
     const { localDay } = await import("./driver-portal");
     const inRange = ((legRows ?? []) as any[]).filter(r => { const d = localDay(r.completed_at); return d >= data.start && d <= data.end; });
-    const legPayouts = { completed_legs: inRange.length, with_payout: inRange.filter(r => r.payout_cents != null).length, payout_cents: inRange.reduce((a, r) => a + Number(r.payout_cents ?? 0), 0) };
+    // Same rule as the driver view: legs on approved hourly days add nothing; flat per-leg W-2 uses its rate.
+    const paid = legEntries(inRange.map(r => ({ id: r.id, driver_id: data.driver_id, leg_date: localDay(r.completed_at), status: "completed", completed_at: r.completed_at, payout_cents: r.payout_cents })), w2Terms, w2Shifts);
+    const legPayouts = { completed_legs: inRange.length, with_payout: paid.length, payout_cents: paid.reduce((a, r) => a + r.cents, 0) };
 
     return {
       driver,
@@ -202,6 +225,7 @@ export const getDriverEarnings = createServerFn({ method: "GET" })
       amount_paid_cents: amountPaidCents,
       outstanding_cents: outstandingCents,
       leg_payouts: legPayouts,
+      w2_hours: w2,
     };
   });
 

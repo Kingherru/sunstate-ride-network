@@ -644,4 +644,4 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 
 ## Dec 8 corrections pass
 - Done: assignment-only placement, compact ticks, slimmer leg details, per-leg booking payouts (edit window), W-2 pay settings/approved hours, Referrals Completed + Connections tabs.
-- Open: per-leg payouts in the new-booking form (set after first save); browser smoke not run this pass.
+- Done: New Booking per-leg payouts before first save (auto-retry + manual retry), provider rate report includes approved W-2 hours without double count. Smoke-tested in admin preview.

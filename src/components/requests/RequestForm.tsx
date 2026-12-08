@@ -45,6 +45,7 @@ import { continueOwnedReferral, validateReferralReview, type ReferralReview } fr
 import { createNetworkDistribution, sendNetworkWave, getDistributionReadiness } from '@/lib/trip-network.functions';
 import { getReferralFundingPreparation } from '@/lib/trip-invoices.functions';
 import { submitProviderOwnedTrip } from '@/lib/provider-owned-submit.functions';
+import { setBookingLegPayoutsByKey } from '@/lib/schedule-legs.functions';
 import { VISIBLE_MOBILITY_OPTIONS, PICKUP_OPTIONS, readPickupOptions, writePickupOptions, readMobility, writeMobility, matchingTripPatients } from '@/lib/trip-mobility';
 import { tripChronologyErrors, routePoints, routeArrivalPatch, manualArrivalFromDraft, TRIP_TYPE_DISPLAY } from '@/lib/trip-form-rules';
 import { DsButton, DsCheckbox } from '@/components/ds/controls';
@@ -271,6 +272,8 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
   const [returnDateManual, setReturnDateManual] = useState(Boolean(initialDraft?.payload.returnDate ?? initialDraft?.payload.return_date));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [legPay, setLegPay] = useState<Record<string, { amount: string; kind: 'w9' | 'referral' }>>({});
+  const legPayFn = useServerFn(setBookingLegPayoutsByKey);
   const [done, setDone] = useState<{
     id: string;
     miles?: number | null;
@@ -443,6 +446,8 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
       const res = commerce?.provider && commerce.workspaceId ? await ownedSubmit({data:{request:parsed.data,operationId,workspaceId:commerce.workspaceId}}) : await submit({ data: parsed.data });
       if (res.ok) {
         if (draftId && !commerce?.quote) { try { await removeDraft({ data: { draft_id: draftId } }); } catch { toast.error('Request received, but the saved draft could not be removed.'); } }
+        { const payTrip='tripId' in res ? res.tripId : null; const items=Object.entries(legPay).filter(([,v])=>/^\d+(\.\d{1,2})?$/.test(v.amount)).map(([key,v])=>({key,cents:Math.round(Number(v.amount)*100),kind:v.kind}));
+          if(payTrip&&items.length){const apply=async(n:number):Promise<void>=>{try{const r=await legPayFn({data:{tripId:payTrip,items}});if(r.saved<r.expected)throw new Error('missing legs');setLegPay({});}catch{if(n<2)return apply(n+1);toast.error('Trip saved, but leg payouts were not saved.',{action:{label:'Retry',onClick:()=>void apply(0)},duration:30000});}};await apply(0);} }
         if(pendingReferral){
           const tripId='tripId' in res ? res.tripId : null;
           if(tripId){const result=await continueOwnedReferral(tripId,pendingReferral,{prepare:async(id,review)=>{const ready=await readiness({data:{trip_id:id}});if(ready.missing.length)throw new Error('Source readiness required');return (await createReferral({data:{trip_id:id,amount_cents:review.amountCents,expires_at:review.expiresAt,payment_responsibility_confirmed:true,policyConsent:review.consent}})).id;},send:id=>sendWave({data:{distribution_id:id}})});setReferralResult(result);toast(result.message);if(!result.sent && commerce?.workspaceId){try{await auditReferralFailure({data:{workspaceId:commerce.workspaceId,tripId}});}catch{toast.error('Trip retained; referral failure audit could not be recorded.');}}}
@@ -1099,6 +1104,14 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
           </p>}
 
           {commerce?.invoiceBottomSlot}
+          {commerce?.provider && <section aria-label="Driver payouts by leg" className="space-y-2 border-t border-ds-border pt-3">
+            <h3 className="ds-label">Driver payouts by leg (W-9 / referral, optional)</h3>
+            <p className="ds-caption">Separate from the customer fare and your quote. Saved with the booking; W-2 pay comes from Settings.</p>
+            {['outbound', ...form.additionalStops.map((_, i) => `stop-${i}`), ...(form.roundTrip && !form.additionalStops.length ? ['return'] : [])].map((k, i) => { const v = legPay[k] ?? { amount: '', kind: 'w9' as const }; const label = k === 'outbound' ? 'Outbound' : k === 'return' ? 'Return' : `Leg ${i + 1}`;
+              return <div key={k} className="grid grid-cols-[minmax(0,1fr)_6rem_7rem] items-center gap-2"><span className="ds-support">{label}</span>
+                <input inputMode="decimal" className="portal-control" aria-label={`${label} driver payout in dollars`} placeholder="0.00" value={v.amount} onChange={e => setLegPay(p => ({ ...p, [k]: { ...v, amount: e.target.value.replace(/[^0-9.]/g, '') } }))} />
+                <select className="portal-control" aria-label={`${label} payout type`} value={v.kind} onChange={e => setLegPay(p => ({ ...p, [k]: { ...v, kind: e.target.value as 'w9' | 'referral' } }))}><option value="w9">W-9</option><option value="referral">Referral</option></select></div>; })}
+          </section>}
           <div className="provider-trip-actions flex flex-wrap items-stretch gap-3">
             {portal && !onBehalf && (
               <DsButton type="button" variant="secondary" disabled={savingDraft || submitting} onClick={onSaveDraft} className="whitespace-nowrap">

@@ -135,3 +135,19 @@ export const listReferredLegs = createServerFn({ method: 'GET' }).middleware([re
     if (error) return [];
     return (rows ?? []) as import('./network-referrals').ReferredLegRow[];
   });
+
+/** Applies payouts chosen in New Booking to the freshly created legs by leg key; idempotent so a retry never double-writes. */
+export const setBookingLegPayoutsByKey = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ tripId: z.string().uuid(), items: z.array(z.object({ key: z.string().regex(/^(outbound|return|stop-\d{1,2})$/), cents: z.number().int().min(0).max(10_000_000), kind: z.enum(['w9', 'referral']) })).max(30) }).strict().parse(i))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const { data: legs, error } = await db.from('trip_schedule_legs').select('id,leg_key').eq('trip_id', data.tripId).is('retired_at', null);
+    if (error) throw new Error('Legs unavailable');
+    let saved = 0;
+    for (const it of data.items) {
+      const l = (legs ?? []).find((x: any) => x.leg_key === it.key); if (!l) continue;
+      const { error: e } = await db.rpc('set_booking_leg_payout', { _leg: l.id, _cents: it.cents, _kind: it.kind });
+      if (e) throw new Error(e.message); saved++;
+    }
+    return { saved, expected: data.items.length };
+  });
