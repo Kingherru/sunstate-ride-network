@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { useRouteContext } from '@tanstack/react-router';
 import { toast } from 'sonner';
@@ -69,6 +70,16 @@ export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 
     ? done.flatMap(c => { const r = all.find(x => (x.direction === 'sent' ? x.activity?.id : x.offer.distribution_id) === c.distributionId); return r ? [{ ...r, status: 'completed', key: `done:${c.distributionId}` }] : []; })
     : all.filter(r => r.direction === mode);
   const shown = limit ? rows.slice(0, limit) : rows;
+  // Sender only: its own trip/request names, read as the signed-in user so row-level rules decide. Recipients keep the protected label.
+  const tIds = [...new Set(shown.flatMap(r => r.direction === 'sent' && r.activity?.trip_id ? [r.activity.trip_id] : []))];
+  const rIds = [...new Set(shown.flatMap(r => r.direction === 'sent' && !r.activity?.trip_id && r.activity?.request_id ? [r.activity.request_id] : []))];
+  const names = usePortalQuery({ queryKey: ['referral-sender-names', tIds, rIds], enabled: tIds.length + rIds.length > 0, queryFn: async () => {
+    const out: Record<string, string> = {};
+    const fill = (rows: any[] | null) => (rows ?? []).forEach(x => { const n = [x.patient_first_name, x.patient_last_name].filter(Boolean).join(' '); if (n) out[x.id] = n; });
+    if (tIds.length) fill((await supabase.from('trips').select('id,patient_first_name,patient_last_name').in('id', tIds)).data);
+    if (rIds.length) fill((await supabase.from('ride_requests').select('id,patient_first_name,patient_last_name').in('id', rIds)).data);
+    return out;
+  } });
   const open = (r: NetworkReferralRow) => { const id = r.activity?.trip_id || r.activity?.request_id; if (r.direction === 'sent' && id) openDetails({ kind: r.activity?.request_id ? 'request' : 'trip', id } as any); else setReview(r.offer); };
   if (offers.isLoading || acts.isLoading || legs.isLoading) return <p role="status" className="ds-support">Loading referrals…</p>;
   if (offers.error && acts.error) return <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p>;
@@ -79,7 +90,7 @@ export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 
       <tbody>{shown.map(r => { const o = r.offer, pw = r.providerWorkspaceId;
         return <tr key={r.key} tabIndex={0} role="button" aria-label={`Open referral ${o.source_mfn_id || o.mfn_id}`} className="cursor-pointer hover:bg-ds-sky focus-visible:bg-ds-sky focus-visible:outline-2 focus-visible:outline-ds-focus"
           onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) open(r); }} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r); } }}>
-          <td><span className="block font-semibold">{r.direction === 'sent' ? (o.source_mfn_id || 'Trip') : 'Passenger protected until accepted'}</span><span className="ds-caption font-mono">{o.mfn_id}</span></td>
+          <td><span className="block font-semibold">{r.direction === 'sent' ? ((names.data as Record<string, string> | undefined)?.[r.activity?.trip_id || r.activity?.request_id || ''] ?? 'Patient name not available') : 'Passenger protected until accepted'}</span><span className="ds-caption font-mono">{o.mfn_id}</span></td>
           <td><span className="block">{o.pickup_date} {o.pickup_time?.slice(0, 5)}</span><span className="ds-caption">{o.pickup_area}</span></td>
           <td>{r.direction === 'sent' && pw && onProvider ? <button type="button" className="text-ds-link underline" onClick={() => onProvider(pw)}>View provider</button> : r.direction === 'sent' ? <span className="ds-caption">Not yet accepted</span> : <span className="ds-caption">{r.activity?.source_business ?? o.source_mfn_id ?? 'Referring provider'}</span>}</td>
           <td>{tripTypeLabel(o.trip_type)}</td><td className="portal-money">{money(o.amount_cents)}</td><td><StatusPill status={r.status} /></td>
