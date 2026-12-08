@@ -25,6 +25,7 @@ import {getAccountProfileVerification} from '@/lib/account-profile-verification.
 
 import { NotificationIndicator, notificationIndicatorTone } from './NotificationIndicator';
 import { OverflowText } from './OverflowText';
+import { DesktopSidebarToggle, useDesktopSidebar } from './DesktopSidebarToggle';
 
 type Indicator = "none" | "update" | "important";
 const URGENT_TYPES = /cancel|urgent|alert|fail|declin|suspend|important|needs attention/i;
@@ -85,6 +86,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
 }) {
   const driverPortal = !!(useRouteContext({ strict: false }) as { access?: { driverPortal?: boolean } }).access?.driverPortal;
   const [open, setOpen] = useState(false);
+  const { collapsed, toggle } = useDesktopSidebar();
   const prefs = usePortalQuery({ queryKey: ['portal-preferences'], queryFn: () => getPortalPreferences() });
   const accountEvidence=usePortalQuery({queryKey:['account-profile-verification'],queryFn:()=>getAccountProfileVerification(),staleTime:0,gcTime:0});
   const density = (prefs.data as { interface_density?: string } | undefined)?.interface_density ?? 'standard';
@@ -187,6 +189,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
 
   const topHeader = (
     <header className="sticky top-0 z-20 hidden h-14 items-center justify-between gap-3 bg-ds-primary ds-glass-blue px-4 sm:px-6 lg:flex lg:px-10">
+      <DesktopSidebarToggle collapsed={collapsed} onToggle={toggle} controls="portal-desktop-sidebar" />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <TrainingCartIcon />
         {notificationsTo && (
@@ -210,7 +213,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-ds-sm focus:bg-ds-surface focus:px-4 focus:py-2">Skip to content</a>
 
       {/* Desktop sidebar */}
-      <aside className="portal-sidebar fixed inset-y-0 left-0 hidden w-64 flex-col bg-ds-primary py-6 lg:flex">
+      <aside id="portal-desktop-sidebar" className={cn("portal-sidebar fixed inset-y-0 left-0 hidden w-64 flex-col bg-ds-primary py-6", !collapsed && "lg:flex")}>
         <Link to="/" className="mx-6 mb-3 rounded-ds-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus"><BrandName on="blue" className="text-lg" /></Link>
         <div className="min-h-0 flex-1 overflow-y-auto">{links}</div>
         <div className="mt-3">{footer}</div>
@@ -247,8 +250,8 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
         </div>
       )}
 
-      <div className="lg:ml-64">{topHeader}</div>
-      <main id="main" className="portal-main-canvas ds-canvas-texture min-h-[calc(100dvh-3.5rem)] min-w-0 py-6 sm:py-8 lg:ml-64 lg:py-8">
+      <div className={cn(!collapsed && "lg:ml-64")}>{topHeader}</div>
+      <main id="main" className={cn("portal-main-canvas ds-canvas-texture min-h-[calc(100dvh-3.5rem)] min-w-0 py-6 sm:py-8 lg:py-8", !collapsed && "lg:ml-64")}>
         {/* Contacts pages get a modestly wider shared white panel; columns stay balanced. */}
         <div className="portal-content portal-main-module portal-enter mx-auto w-full"><RequestDetailProvider>{children}</RequestDetailProvider></div>
       </main>

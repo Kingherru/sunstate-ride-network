@@ -5,6 +5,7 @@ import { CalendarDays, LogOut, Menu, Wallet, X, ArrowLeft, Settings } from 'luci
 import { supabase } from '@/integrations/supabase/client';
 import { BrandName } from '@/components/brand/BrandName';
 import { cn } from '@/lib/utils';
+import { DesktopSidebarToggle, useDesktopSidebar } from '@/components/portal/DesktopSidebarToggle';
 
 export type DriverTab = 'schedule' | 'earnings' | 'settings';
 export const useDriverTab = (): DriverTab => useRouterState({ select: s => ((s.location.search as Record<string, unknown>)['tab'] === 'settings' ? 'settings' : (s.location.search as Record<string, unknown>)['tab'] === 'earnings' ? 'earnings' : 'schedule') });
@@ -14,6 +15,7 @@ const linkCls = 'ds-button-text flex items-center gap-2.5 rounded-ds-sm px-3 py-
 /** Presentation-only copy of the portal shell for drivers: no provider menus, queries or permissions. */
 export function DriverShell({ providerName, preview, children }: { providerName?: string | null; preview?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const { collapsed, toggle } = useDesktopSidebar();
   const tab = useDriverTab();
   const pathname = useRouterState({ select: s => s.location.pathname });
   const qc = useQueryClient(); const navigate = useNavigate();
@@ -31,7 +33,7 @@ export function DriverShell({ providerName, preview, children }: { providerName?
       : <button onClick={signOut} className={cn(linkCls, 'text-ds-accent hover:bg-ds-primary-hover')}><LogOut className="size-4 shrink-0" aria-hidden />Sign out</button>}
   </div>;
   return <div className="portal-root theme-portal min-h-screen bg-ds-bg text-ds-on-bg">
-    <aside className="portal-sidebar fixed inset-y-0 left-0 hidden w-64 flex-col bg-ds-primary py-6 lg:flex">
+    <aside id="driver-desktop-sidebar" className={cn("portal-sidebar fixed inset-y-0 left-0 hidden w-64 flex-col bg-ds-primary py-6", !collapsed && "lg:flex")}>
       <Link to="/" className="mx-6 mb-3 rounded-ds-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus"><BrandName on="blue" className="text-lg" /></Link>
       <div className="min-h-0 flex-1 overflow-y-auto">{links}</div><div className="mt-3">{footer}</div>
     </aside>
@@ -40,8 +42,8 @@ export function DriverShell({ providerName, preview, children }: { providerName?
         className="inline-flex size-10 shrink-0 items-center justify-center rounded-ds-sm text-ds-on-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus">{open ? <X className="size-6" aria-hidden /> : <Menu className="size-6" aria-hidden />}</button>
     </header>
     {open && <div id="driver-drawer" className="portal-drawer fixed inset-x-0 top-[57px] bottom-0 z-20 flex flex-col overflow-y-auto bg-ds-primary ds-glass-blue pb-6 pt-2 lg:hidden"><div className="flex-1">{links}</div><div className="mt-6">{footer}</div></div>}
-    <div className="lg:ml-64"><header className="sticky top-0 z-20 hidden h-14 bg-ds-primary ds-glass-blue lg:block" /></div>
-    <main id="main" className="portal-main-canvas ds-canvas-texture min-h-[calc(100dvh-3.5rem)] min-w-0 py-6 sm:py-8 lg:ml-64">
+    <div className={cn(!collapsed && 'lg:ml-64')}><header className="sticky top-0 z-20 hidden h-14 items-center bg-ds-primary ds-glass-blue px-4 lg:flex lg:px-10"><DesktopSidebarToggle collapsed={collapsed} onToggle={toggle} controls="driver-desktop-sidebar" /></header></div>
+    <main id="main" className={cn("portal-main-canvas ds-canvas-texture min-h-[calc(100dvh-3.5rem)] min-w-0 py-6 sm:py-8", !collapsed && 'lg:ml-64')}>
       <div className="portal-content portal-main-module mx-auto w-full space-y-4">{children}</div>
     </main>
   </div>;
