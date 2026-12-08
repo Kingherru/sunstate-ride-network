@@ -45,4 +45,3 @@
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
-- Schedule placement is assignment-only: trigger lock_leg_booking_fields forces leg date/times from booking_* and keeps booking-set (W-9/referral) payouts; only booking edits change times. W-2 pay math lives in src/lib/driver-pay.ts shared by provider settings and driver Earnings. Why: drags/retries can never move booked times, and both screens compute pay identically.
