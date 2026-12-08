@@ -1,3 +1,9 @@
+# Approved Network wireframes and compact sidebar placement
+- [ ] Two Network tabs: referral overview/full lists/details and reusable Provider Directory with connection requests.
+- [ ] Independent scrolling panels, today's legs, suggested provider, booking/leg referral action, and retained Network tools.
+- [ ] Overview-row desktop sidebar toggle with persistent collapsed state; existing mobile and non-Overview shells unchanged.
+- [ ] Verify synthetic admin preview and signed-in route, desktop/phone navigation, focused tests/build; no live requests or publishing.
+
 # W-9 and referral driver trip responses
 - [ ] Persist leg-scoped Accept/Decline after authorized placement; show offered payout and safe Fulfilled state after reassignment.
 - [ ] Reuse live Driver Portal and read-only preview; leave regular driver assignment and Network permissions unchanged.
