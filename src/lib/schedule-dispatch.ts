@@ -6,7 +6,10 @@ const words = (v: unknown) => (v ? String(v).replace(/_/g, " ") : null);
 export function dispatchInfo(leg: ScheduleLeg, trip: any) {
   const ret = leg.key === "return", out = leg.key === "outbound", stop = leg.key.startsWith("stop-");
   const p = { state: trip?.pickup_state ?? null, zip: trip?.pickup_zip ?? null }, d = { state: trip?.dropoff_state ?? null, zip: trip?.dropoff_zip ?? null };
-  const fromX = stop ? null : ret ? d : p, toX = stop ? null : ret ? p : d;
+  // Multi Trip stops keep their own stored state/ZIP in additional_stops; nothing is filled in when absent.
+  const stops: any[] = Array.isArray(trip?.additional_stops) ? trip.additional_stops : [], si = stop ? Number(leg.key.slice(5)) : -1;
+  const sx = (x: any) => (x ? { state: x.state ?? null, zip: x.zip ?? null } : null);
+  const fromX = stop ? (si === 0 ? d : sx(stops[si - 1])) : ret ? d : p, toX = stop ? sx(stops[si]) : ret ? p : d;
   const addr = (pl: { address: string; city: string }, x: { state: string | null; zip: string | null } | null) => [pl.address, pl.city, [x?.state, x?.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   const s = toMin(leg.start), e = toMin(leg.end);
   const actualDrop = ret && !!trip?.return_dropoff_time;

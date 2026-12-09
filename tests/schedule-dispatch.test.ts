@@ -26,4 +26,15 @@ describe("dispatch info", () => {
     const x = dispatchInfo(leg("p", "08:00", "09:00"), undefined);
     expect([x.phone, x.payment, x.mobility]).toEqual([null, null, null]);
   });
+  it("uses each multi-stop's own stored state and ZIP, with no miles per stop", () => {
+    const trip = { dropoff_state: "FL", dropoff_zip: "32789", estimated_miles: 9, additional_stops: [{ address: "3 C Rd", city: "Orlando", state: "FL", zip: "32803" }, { address: "4 D Ln", city: "Apopka" }] };
+    const s0 = dispatchInfo({ ...leg("s0", "11:00", "12:00", "stop-0"), type: "multi", from: { address: "2 B Ave", city: "Winter Park" }, to: { address: "3 C Rd", city: "Orlando" } }, trip);
+    const s1 = dispatchInfo({ ...leg("s1", "12:00", "13:00", "stop-1"), type: "multi", from: { address: "3 C Rd", city: "Orlando" }, to: { address: "4 D Ln", city: "Apopka" } }, trip);
+    expect(s0.pickupAddr).toBe("2 B Ave, Winter Park, FL 32789");
+    expect(s0.dropAddr).toBe("3 C Rd, Orlando, FL 32803");
+    expect(s1.dropAddr).toBe("4 D Ln, Apopka");
+    expect(s0.miles).toBeNull();
+  });
 });
+import { clockTime } from "../src/lib/schedule-planning";
+describe("schedule clock", () => { it("shows 7:34 in both 12- and 24-hour formats", () => { expect(clockTime("07:34", "12")).toMatch(/7:34\s?AM/); expect(clockTime("15:05", "24")).toBe("15:05"); }); });
