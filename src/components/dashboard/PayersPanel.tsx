@@ -1,3 +1,6 @@
+import {usePayerSpecialRate} from '@/components/portal/PayerSpecialRate';
+import {savePayerSpecialRate} from '@/lib/payer-special-rate.functions';
+import {useServerFn} from '@tanstack/react-start';
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -104,6 +107,8 @@ export function PayersPanel({ contacts = [] }: { contacts?: ContactOption[] }) {
 }
 
 export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { payer: Partial<Payer>; contacts: ContactOption[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
+  const special=usePayerSpecialRate(payer.id),saveRate=useServerFn(savePayerSpecialRate);
+  const [savedPayerId,setSavedPayerId]=useState(payer.id);
   const [form, setForm] = useState<any>({
     name: payer.name ?? "",
     email: payer.email ?? "",
@@ -126,6 +131,8 @@ export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { pay
 
   const save = usePortalMutation({
     mutationFn: async () => {
+      if(special.blocked)throw new Error("Wait for the existing payer rate to load.");
+      const overrides=special.overrides();
       const payload = {
         ...form,
         payer_type: form.payer_type || null,
@@ -134,10 +141,13 @@ export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { pay
         early_late_minutes: form.early_late_minutes === "" ? null : Number(form.early_late_minutes),
         linked_contact_id: form.linked_contact_id || null,
       };
-      const r = payer.id
-        ? await updatePayer({ data: { ...payload, id: payer.id } })
+      const r = savedPayerId
+        ? await updatePayer({ data: { ...payload, id: savedPayerId } })
         : await createPayer({ data: payload });
       if ("error" in r) throw new Error(r.error);
+      const id=savedPayerId??("id"in r&&typeof r.id==="string"?r.id:null);
+      if(id)setSavedPayerId(id);
+      if(id&&special.needsSave)await saveRate({data:{payerId:id,enabled:special.enabled,overrides}});
     },
     onSuccess: () => { toast.success("Payer saved"); onSaved(); },
     onError: (e: any) => toast.error(e.message ?? "Failed to save"),
@@ -208,6 +218,7 @@ export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { pay
         <label className={`${lbl} sm:col-span-2`}><span className={cap}>Additional notes</span>
           <textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} className={inp} /></label>
 
+        {special.field}
         <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
           <DsButton type="button" variant="ghost" onClick={onClose}>Cancel</DsButton>
           <DsButton disabled={save.isPending}>

@@ -1,3 +1,6 @@
+import {saveDropboxCredential} from '@/lib/dropbox-documents.functions';
+import {openCredentialDocument} from '@/lib/medicaid.functions';
+import {DsSelect} from '@/components/ds/controls';
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -46,7 +49,8 @@ export function ProviderCredentialsPanel() {
   const list = useServerFn(listMyCredentials);
   const save = useServerFn(saveCredential);
   const del = useServerFn(deleteCredential);
-  const status = useServerFn(myCredentialStatus);
+  const status = useServerFn(myCredentialStatus),saveDropbox=useServerFn(saveDropboxCredential),openDocument=useServerFn(openCredentialDocument);
+  const [storage,setStorage]=useState("existing"),[pendingFile,setPendingFile]=useState<File|null>(null);
 
   const credsQ = useQuery({ queryKey: ["my-credentials"], queryFn: () => list() });
   const statusQ = useQuery({ queryKey: ["my-credential-status"], queryFn: () => status() });
@@ -55,10 +59,10 @@ export function ProviderCredentialsPanel() {
   const [uploading, setUploading] = useState(false);
 
   const saveMut = useMutation({
-    mutationFn: (payload: any) => save({ data: { id: payload.id, kind: payload.kind, label: payload.label, expires_at: payload.expires_at || null, effective_at: payload.effective_at || null, business_name: payload.business_name ?? '', accuracy_attested: payload.accuracy_attested === true, doc_path: payload.doc_path ?? null, required: payload.required ?? true, notes: payload.notes ?? null, insurance_carrier: payload.insurance_carrier ?? '', policy_reference: payload.policy_reference ?? '', coverage_cents: payload.coverage_cents ?? null } }),
+    mutationFn: async (payload:any)=>{const record={ id: payload.id, kind: payload.kind, label: payload.label, expires_at: payload.expires_at || null, effective_at: payload.effective_at || null, business_name: payload.business_name ?? '', accuracy_attested: payload.accuracy_attested === true, doc_path: payload.doc_path ?? null, required: payload.required ?? true, notes: payload.notes ?? null, insurance_carrier: payload.insurance_carrier ?? '', policy_reference: payload.policy_reference ?? '', coverage_cents: payload.coverage_cents ?? null };if(storage==='dropbox'&&pendingFile){const data=new FormData();data.set('record',JSON.stringify(record));data.set('file',pendingFile);return saveDropbox({data});}return save({data:record});},
     onSuccess: () => {
       toast.success("Credential saved");
-      setEditing(null);
+      setEditing(null);setPendingFile(null);
       qc.invalidateQueries({ queryKey: ["my-credentials"] });
       qc.invalidateQueries({ queryKey: ["my-credential-status"] });
       qc.invalidateQueries({ queryKey: ['verification-evidence'] });
@@ -161,13 +165,16 @@ export function ProviderCredentialsPanel() {
           </label>
           <label className="block col-span-2">
             <span className="portal-label">Document</span>
-            <input type="file" accept=".pdf,image/*" disabled={uploading}
+            <DsSelect aria-label="Business document storage" value={storage} onChange={e=>{setStorage(e.target.value);setPendingFile(null);}}><option value="existing">Existing private storage</option><option value="dropbox">Dropbox (private, up to 10 MB)</option></DsSelect>
+            <input type="file" accept="application/pdf,image/png,image/jpeg" disabled={uploading}
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
+                if(storage==="dropbox"){setPendingFile(f);return;}
                 const path = await uploadDoc(f);
                 if (path) setEditing({ ...editing, doc_path: path });
               }} />
+            {pendingFile&&<p className="ds-support">Selected: {pendingFile.name} · saved with this credential</p>}
             {editing.doc_path && <div className="text-xs text-muted-foreground mt-1">Uploaded: {editing.doc_path.split("/").pop()}</div>}
           </label>
           <label className="block col-span-2">
@@ -188,7 +195,7 @@ export function ProviderCredentialsPanel() {
         {id:'credential',label:'Credential',width:260,wrap:true,render:c=><><div className="font-bold">{c.label}</div><div className="text-xs text-ds-text-2">{c.required?'Required':'Informational'}</div></>},
         {id:'expires',label:'Expires',width:170,render:c=>c.expires_at??'—'},
         {id:'status',label:'Status',minWidth:180,width:190,wrap:true,render:c=>{const b=badgeFor(daysUntil(c.expires_at));return <span className={`inline-flex text-xs font-bold uppercase px-2 py-1 rounded-sm ${b.cls}`}>{b.label}</span>;}},
-        {id:'document',label:'Document',width:150,render:c=>c.doc_path?'📎 attached':'—'},
+        {id:'document',label:'Document',width:150,render:c=>c.doc_path?<DsButton size="sm" variant="ghost" onClick={async()=>{const w=window.open('','_blank');if(w)w.opener=null;try{const r=await openDocument({data:{id:c.id}});let url='url'in r?r.url:null;if('base64'in r){url=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0))],{type:r.contentType}));const local=url;setTimeout(()=>URL.revokeObjectURL(local),60000);}if(!url)throw new Error('Document unavailable.');if(w)w.location.href=url;}catch(e){w?.close();toast.error(e instanceof Error?e.message:'Document unavailable.');}}}>Open document</DsButton>:'—'},
         {id:'actions',label:'Actions',minWidth:150,width:170,wrap:true,render:c=><div className="portal-record-actions"><DsButton variant="ghost" size="sm" onClick={()=>setEditing(c)}>Edit</DsButton><DsButton variant="ghost" size="sm" onClick={()=>confirm('Delete?')&&delMut.mutate(c.id)}>Delete</DsButton></div>},
       ]}/>
     </div>

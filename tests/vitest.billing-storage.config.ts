@@ -1,0 +1,2 @@
+import {defineConfig} from 'vitest/config';
+export default defineConfig({resolve:{alias:{'@':new URL('../src',import.meta.url).pathname}},test:{include:['tests/payer-special-handler.test.ts','tests/provider-customer-pricing.test.ts','tests/connect-express.test.ts','tests/provider-billing-storage.test.ts','tests/payer-special-rate.test.ts','tests/driver-employee-docs.test.ts','tests/people-payer-links.test.ts'],environment:'node'}});

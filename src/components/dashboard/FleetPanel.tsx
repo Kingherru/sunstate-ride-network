@@ -753,7 +753,7 @@ export function OpenDocButton({ id, label }: { id: string; label: string }) {
   return <button type="button" className="justify-self-start text-left text-xs font-bold text-ds-primary underline" onClick={async () => {
     if (preview.active) { toast.info('Preview only — documents open in the live portal.'); return; }
     const w = window.open('', '_blank'); if (w) w.opener = null;
-    try { const r = await open({ data: { id } }); if ('url' in r && r.url) { if (w) w.location.href = r.url; else window.location.assign(r.url); } else { w?.close(); toast.error(('error' in r && r.error) || 'Document unavailable.'); } }
+    try { const r = await open({ data: { id } }); if('base64' in r){const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0))],{type:r.contentType}));if(w)w.location.href=url;else window.location.assign(url);setTimeout(()=>URL.revokeObjectURL(url),60000);} else if ('url' in r && r.url) { if (w) w.location.href = r.url; else window.location.assign(r.url); } else { w?.close(); toast.error(('error' in r && r.error) || 'Document unavailable.'); } }
     catch { w?.close(); toast.error('Document unavailable.'); }
   }}>{label}</button>;
 }

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { type StripeEnv, createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
-import { BASE_MEMBERSHIP_PRICE, NETWORK_ADDON_PRICE } from "@/lib/membership-pricing";
+import { BASE_MEMBERSHIP_PRICE, LEGACY_MEMBERSHIP_PRICE, NETWORK_ADDON_PRICE } from "@/lib/membership-pricing";
 
 import { assertCheckoutConsent, type CheckoutConsent } from "@/lib/payment-policy";
 
@@ -171,18 +171,25 @@ export const cancelMyMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: {
     environment: StripeEnv;
+    workspaceId: string;
+    confirmed: true;
     reason_code: keyof typeof CANCEL_REASON_LABELS | string;
     comment?: string;
   }) => {
-    if (!data.reason_code || typeof data.reason_code !== "string") throw new Error("Reason is required");
+    if (!/^[a-f0-9-]{36}$/i.test(data.workspaceId) || data.confirmed !== true || !["sandbox", "live"].includes(data.environment)) throw new Error("Confirmed provider subscription required");
+    if (!Object.hasOwn(CANCEL_REASON_LABELS, data.reason_code)) throw new Error("Choose a cancellation reason");
     if (data.comment && data.comment.length > 1000) throw new Error("Comment is too long");
     return data;
   })
   .handler(async ({ data, context }): Promise<CancelResult> => {
     const { supabase, userId } = context;
+    const { requireProviderOwner } = await import("@/lib/provider-financial-access.server");
+    try { await requireProviderOwner(context, data.workspaceId); } catch (e) { return { error: getStripeErrorMessage(e) }; }
     const { data: sub, error: subError } = await supabase
       .from("subscriptions")
       .select("stripe_subscription_id, stripe_customer_id, price_id, status")
+      .eq("workspace_id", data.workspaceId)
+      .in("price_id", [BASE_MEMBERSHIP_PRICE, LEGACY_MEMBERSHIP_PRICE])
       .eq("user_id", userId)
       .eq("environment", data.environment)
       .order("created_at", { ascending: false })
@@ -193,15 +200,8 @@ export const cancelMyMembership = createServerFn({ method: "POST" })
     let effectiveAt: string | null = null;
     try {
       const stripe = createStripeClient(data.environment);
-      const updated = await stripe.subscriptions.update(sub.stripe_subscription_id as string, {
-        cancel_at_period_end: true,
-        metadata: {
-          cancellation_reason: data.reason_code,
-          cancellation_comment: data.comment?.slice(0, 500) ?? "",
-        },
-      });
-      const cpe = (updated as any).current_period_end;
-      if (typeof cpe === "number") effectiveAt = new Date(cpe * 1000).toISOString();
+      const { cancelAtPeriodEnd } = await import('@/lib/subscription-cancellation');
+      effectiveAt = await cancelAtPeriodEnd(stripe, sub.stripe_subscription_id, { cancellation_reason: data.reason_code, cancellation_comment: data.comment?.slice(0,500) ?? '' });
     } catch (error) {
       return { error: getStripeErrorMessage(error) };
     }

@@ -78,38 +78,8 @@ export const saveCredential = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => credentialEvidenceInput.parse(input))
   .handler(async ({ data, context }) => {
-    if (!data.kind?.trim() || !data.label?.trim()) throw new Error("Kind and label are required");
-    const { data: memberships, error: memberError } = await context.supabase.from('workspace_members').select('workspace_id,workspaces!inner(account_type,status,is_test_account)').eq('user_id', context.userId).eq('role', 'owner').eq('is_contractor', false).is('removed_at', null);
-    if (memberError) throw new Error('Document business ownership unavailable.');
-    const owners = (memberships ?? []).filter(m => m.workspaces.account_type === 'provider' && m.workspaces.status === 'active' && !m.workspaces.is_test_account);
-    if (data.accuracy_attested && owners.length !== 1) throw new Error('One active provider business is required to link document evidence.');
-    if (data.doc_path && !data.doc_path.startsWith(`credentials/${context.userId}/`)) throw new Error('Upload a document owned by your account.');
-    const payload = {
-      provider_user_id: context.userId,
-      kind: data.kind.trim(),
-      label: data.label.trim(),
-      expires_at: data.expires_at || null,
-      doc_path: data.doc_path ?? null,
-      required: data.required ?? true,
-      notes: data.notes ?? null,
-      workspace_id: owners.length === 1 ? owners[0]?.workspace_id : null,
-      business_name: data.business_name ?? null,
-      effective_at: data.effective_at || null,
-      accuracy_attested_at: data.accuracy_attested ? new Date().toISOString() : null,
-      ...(data.insurance_carrier?.trim() && { insurance_carrier: data.insurance_carrier.trim() }),
-      ...(data.policy_reference?.trim() && { policy_reference: data.policy_reference.trim() }),
-      ...(data.coverage_cents != null && { coverage_cents: data.coverage_cents }),
-    };
-    if (data.id) {
-      const { error } = await context.supabase
-        .from("provider_credentials").update(payload).eq("id", data.id).eq("provider_user_id", context.userId);
-      if (error) throw error;
-      return { id: data.id };
-    }
-    const { data: row, error } = await context.supabase
-      .from("provider_credentials").insert(payload).select("id").single();
-    if (error) throw error;
-    return { id: row.id as string };
+    const {saveCredentialRecord}=await import('./credential-record.server');
+    return saveCredentialRecord(context,data);
   });
 
 export const deleteCredential = createServerFn({ method: "POST" })
@@ -424,6 +394,7 @@ export const openCredentialDocument = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: row } = await context.supabase.from("provider_credentials").select("doc_path").eq("id", data.id).maybeSingle();
     if (!row?.doc_path) return { error: "No document file is saved for this record." };
+    if(row.doc_path.includes("/dropbox-")){const {readDropboxCredential}=await import("./dropbox-documents.server");return readDropboxCredential(context,data.id);}
     const { data: link } = await context.supabase.storage.from("provider-docs").createSignedUrl(row.doc_path, 60);
     return link?.signedUrl ? { url: link.signedUrl } : { error: "This document isn't available to you." };
   });

@@ -1,3 +1,11 @@
+# Current approved billing, payer rates and private storage pass
+- [x] Owner subscription period-end cancellation and shared Purchase History entry; existing webhook sync untouched.
+- [x] Owner Accounts v2 Express onboarding/resume/dashboard; all real creation remains off, test/liability configuration pending.
+- [x] Optional payer rates reuse locked append-only versions and existing quote/invoice snapshots; identity/rate failures retain retry ID.
+- [x] Dropbox private employee and business-credential upload/read, provider authorization and failed-save cleanup; old storage retained.
+- [x] 40 focused Vitest checks plus 17 existing Bun invoice/entitlement checks; desktop/390 preview payer controls, history links, employee selector checked; no real writes/services/publication.
+- [ ] External acceptance: Dropbox OAuth credentials missing; Stripe test activation/liability unapproved. No real Stripe cancellation, account, Dropbox file or issued invoice tested. No-save preview never persists.
+
 # Approved Network wireframes and compact sidebar placement
 - [ ] Two Network tabs: referral overview/full lists/details and reusable Provider Directory with connection requests.
 - [ ] Independent scrolling panels, today's legs, suggested provider, booking/leg referral action, and retained Network tools.

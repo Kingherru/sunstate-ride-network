@@ -1,0 +1,12 @@
+import {useState} from 'react';
+import {useServerFn} from '@tanstack/react-start';
+import {toast} from 'sonner';
+import {DsButton,DsSelect} from '@/components/ds/controls';
+import {cancelMyMembership} from '@/utils/payments.functions';
+import {getStripeEnvironment} from '@/lib/stripe';
+import {usePortalPreview} from './preview-data';
+export function SubscriptionCancel({workspaceId,owner,effectiveDate,onChanged}:{workspaceId:string;owner:boolean;effectiveDate?:string|null;onChanged?:()=>void}){
+ const preview=usePortalPreview(),cancel=useServerFn(cancelMyMembership);const [confirm,setConfirm]=useState(false),[reason,setReason]=useState('no_longer_needed'),[busy,setBusy]=useState(false),[end,setEnd]=useState<string|null>(null);
+ async function submit(){if(preview.active||!owner)return;setBusy(true);try{const r=await cancel({data:{workspaceId,environment:getStripeEnvironment(),reason_code:reason,confirmed:true}});if('error'in r)throw new Error(r.error);setEnd(r.effective_at);setConfirm(false);toast.success('Subscription cancellation scheduled. One-time purchases are unchanged.');onChanged?.();}catch(e){toast.error(e instanceof Error?e.message:'Cancellation unavailable.');}finally{setBusy(false);}}
+ return <div className="space-y-3">{end&&<p role="status" className="ds-body">Access continues through {new Date(end).toLocaleDateString('en-US',{timeZone:'America/New_York'})}.</p>}{confirm?<div role="alertdialog" aria-label="Confirm subscription cancellation" className="space-y-3"><p className="ds-body">Cancel your recurring provider subscription{effectiveDate?` at the end of the current period (${new Date(effectiveDate).toLocaleDateString('en-US',{timeZone:'America/New_York'})})`: ' at the end of its current billing period'}? Membership and its add-on end together. One-time training purchases remain yours.</p><DsSelect aria-label="Cancellation reason" value={reason} onChange={e=>setReason(e.target.value)}><option value="no_longer_needed">No longer needed</option><option value="cost">Too expensive</option><option value="technical_issues">Technical issues</option><option value="other">Other</option></DsSelect><div className="flex gap-2"><DsButton disabled={busy} onClick={submit}>Confirm cancellation</DsButton><DsButton variant="ghost" disabled={busy} onClick={()=>setConfirm(false)}>Keep subscription</DsButton></div></div>:<DsButton size="sm" variant="secondary" disabled={!owner||preview.active||busy||!!end} onClick={()=>setConfirm(true)}>Cancel subscription</DsButton>}</div>;
+}

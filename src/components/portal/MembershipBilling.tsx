@@ -1,3 +1,5 @@
+import {SubscriptionCancel} from './SubscriptionCancel';
+import {ConnectPreparation} from './ConnectPreparation';
 import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,7 +25,7 @@ export function MembershipBilling({ workspaceId, role }: { workspaceId: string; 
   const get = useServerFn(getMembershipBilling);
   const addon = useServerFn(setNetworkAddon);
   const portal = useServerFn(createPortalSession);
-  const q = usePortalQuery({ queryKey: ['membership-billing', workspaceId], queryFn: () => get({ data: { environment: env??'live', workspaceId } }) });
+  const q = usePortalQuery({ queryKey: ['membership-billing', workspaceId], queryFn: () => get({ data: { environment: env??'sandbox', workspaceId } }) });
   const [confirm, setConfirm] = useState<null | boolean>(null);
   const [busy, setBusy] = useState(false);
   const cart = useTrainingCart();
@@ -97,7 +99,10 @@ export function MembershipBilling({ workspaceId, role }: { workspaceId: string; 
         </article>
       </div>
       {disabledReason && <p className="ds-support">{disabledReason}</p>}
-      <p className="ds-support">Subscription updates, cancellation and saved-card changes remain off pending secure sandbox management and Pass 4L. The optional Network add-on never blocks ordinary provider portal access. Enrolled price versions require an effective-through snapshot; no permanent price is promised.</p>
+      {s.linked && !s.cancelAtPeriodEnd && s.base !== "canceled" && <SubscriptionCancel workspaceId={workspaceId} owner={owner} effectiveDate={s.renewalAt} onChanged={()=>{void qc.invalidateQueries({queryKey:["membership-billing",workspaceId]});}}/>}
+      {s.cancelAtPeriodEnd && <p className="ds-support">Subscription ends {date(s.renewalAt)}. One-time training purchases are unaffected.</p>}
+      {owner && <ConnectPreparation workspaceId={workspaceId}/>}
+      <p className="ds-support">Other subscription changes and saved-card updates remain unavailable. The optional Network add-on never blocks ordinary provider portal access.</p>
 
       <div className={soft}>
         <h3 className="ds-label text-ds-primary">Recurring total</h3>
