@@ -1,3 +1,4 @@
+import { RecordTable } from './RecordTable';
 import { useState } from 'react';
 import { DsButton } from '@/components/ds/controls';
 import { StatusPill } from '@/components/ds/status';
@@ -28,6 +29,6 @@ export function PreviewFinancialExamples({ section }: { section: keyof typeof ex
   if (!preview.active || preview.kind !== 'provider') return null;
   return <section className="space-y-4">
     <div className="portal-toolbar"><p className="ds-caption">Preview examples only · Financial execution OFF</p><DsButton variant="ghost" size="sm" onClick={() => setVisible(v => !v)}>{visible ? 'Remove examples' : 'Show examples'}</DsButton></div>
-    {visible ? <ul className="divide-y divide-ds-border">{examples[section].map(row => <li key={row.reference} className="grid min-w-0 gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center"><div className="min-w-0"><h2 className="ds-label text-ds-primary">{row.reference}</h2><p className="ds-support mt-1">{row.party}</p></div><span className="portal-money shrink-0">{row.amount}</span><StatusPill status={row.status}/></li>)}</ul> : <p className="ds-support py-5">No preview examples shown.</p>}
+    {visible ? <RecordTable tableId={`preview-finance-${section}`} rows={examples[section]} rowKey={r=>r.reference} columns={[{id:"reference",label:"Reference",render:r=>r.reference},{id:"party",label:"Details",render:r=>r.party},{id:"amount",label:"Amount",render:r=><span className="portal-money">{r.amount}</span>},{id:"status",label:"Status",render:r=><StatusPill status={r.status}/>}]}/> : <p className="ds-support py-5">No preview examples shown.</p>}
   </section>;
 }

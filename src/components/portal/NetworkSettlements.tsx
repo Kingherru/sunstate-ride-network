@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { DsButton, DsField, DsInput, DsSelect, DsTextarea } from '@/components/ds/controls';
 import { listSettlements, fileSettlementDispute, getConnectReadiness, type SettlementRow } from '@/lib/network-settlements.functions';
-import { createConnectOnboardingLink } from '@/lib/payouts.functions';
+import { Link } from '@tanstack/react-router';
 import { effectiveSettlementState, SETTLEMENT_LABELS, ALERT_STATES, PROCESSING_FEE_COPY, HOLD_DAYS, connectState, CONNECT_LABELS, type SettlementState } from '@/lib/network-settlement-rules';
 import { SettlementPayment } from './SettlementPayment';
 import { AdminSettlementTools } from '@/components/admin/AdminSettlementTools';
@@ -18,28 +18,34 @@ const money = (c: number | null) => c == null ? 'Shown before payment' : `$${(c 
 const when = (s: string | null) => s ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s)) + ' ET' : '—';
 
 
-const GROUPS: { label: string; states: SettlementState[] }[] = [
-  { label: 'Pending / review', states: ['pending_completion', 'under_review'] },
-  { label: 'Awaiting payment', states: ['payment_due', 'overdue'] },
-  { label: 'Held', states: ['held'] },
-  { label: 'Available', states: ['available_for_transfer'] },
-  { label: 'Transferred / paid', states: ['transferred', 'payout_pending', 'paid_out'] },
-  { label: 'Disputed / failed', states: ['disputed', 'refunded', 'failed'] },
+const GROUPS: { label: string; states: SettlementState[]; tone: string }[] = [
+  { label: 'Pending Review', states: ['pending_completion', 'under_review'], tone: 'ds-status-blue' },
+  { label: 'Awaiting Payment', states: ['payment_due', 'overdue'], tone: 'ds-status-yellow' },
+  { label: 'Held', states: ['held'], tone: 'ds-status-gold' },
+  { label: 'Available', states: ['available_for_transfer'], tone: 'ds-status-green' },
+  { label: 'Transfer', states: ['transferred', 'payout_pending'], tone: 'ds-status-blue' },
+  { label: 'Pay', states: ['paid_out'], tone: 'ds-status-green' },
+  { label: 'Disputes', states: ['disputed'], tone: 'ds-status-red' },
+  { label: 'Failed', states: ['failed'], tone: 'ds-status-red' },
 ];
 
 export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
   const preview = usePortalPreview();
-  const list = useServerFn(listSettlements), dispute = useServerFn(fileSettlementDispute), readiness = useServerFn(getConnectReadiness), onboard = useServerFn(createConnectOnboardingLink);
+  const list = useServerFn(listSettlements), dispute = useServerFn(fileSettlementDispute), readiness = useServerFn(getConnectReadiness);
   const qc = useQueryClient();
   const q = usePortalQuery({ queryKey: ['network-settlements'], queryFn: () => list() });
   const cq = usePortalQuery({ queryKey: ['connect-readiness'], queryFn: () => readiness(), enabled: !admin });
   const rows = (q.data as SettlementRow[] | undefined) ?? [];
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
   const [open, setOpen] = useState<SettlementRow | null>(null);
+  const [group, setGroup] = useState<string | null>(null);
   const detailWindow = useDetailWindow(open !== null);
   const [cat, setCat] = useState('completion_missing'); const [why, setWhy] = useState('');
   const filtered = useMemo(() => rows.filter(r => (!from || r.created_at >= from) && (!to || r.created_at.slice(0, 10) <= to)), [rows, from, to]);
   const withState = filtered.map(r => ({ r, s: effectiveSettlementState(r) }));
+  const inGroup = (x: { r: SettlementRow; s: SettlementState }, g: typeof GROUPS[number]) => g.states.includes(x.s) || (g.label === 'Failed' && x.r.payout_status === 'failed');
+  const activeGroup = GROUPS.find(g => g.label === group);
+  const shown = activeGroup ? withState.filter(x => inGroup(x, activeGroup)) : withState;
   const m = usePortalMutation({
     mutationFn: (id: string) => dispute({ data: { settlementId: id, category: cat as never, explanation: why, confirmed: true } }),
     onSuccess: () => { toast.success('Dispute opened. Payment and release are paused.'); setOpen(null); setWhy(''); qc.invalidateQueries({ queryKey: ['network-settlements'] }); },
@@ -51,23 +57,21 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
     {preview.active && <p role="status" className="ds-label rounded-ds-sm ds-status-blue px-3 py-2 uppercase">Preview mode — demo data. Preview only — no information was saved, sent or charged.</p>}
     <section className="portal-legacy-card"><h2 className="ds-subheading uppercase">Settlement holds & release evidence</h2><p className="ds-support">This is a settlement ledger, not a bank or escrow account. Held settlements cannot be withdrawn or accelerated. Hold: Super Verified {HOLD_DAYS.super} days, all others {HOLD_DAYS.standard} days, starting after sender payment succeeds with no open dispute. Financial execution remains off. {preview.active && <strong> Preview only — demo settlements.</strong>}</p></section>
 
-    {!admin && <div className="portal-legacy-card grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-      <div><p className="ds-label uppercase">Stripe Connect payouts (test mode)</p><p className="ds-body">Status: <strong>{CONNECT_LABELS[cs]}</strong>. Bank and identity details are entered only on Stripe’s secure pages. Standard bank payout is the default.</p><p className="ds-caption text-ds-on-subtle">Instant Payout — coming later; its fee would be paid by the receiving provider.</p></div>
-      <DsButton disabled={preview.active || cs === 'enabled'} onClick={async () => { const r = await onboard(); if (r.ok) window.location.href = r.url; else toast.error(r.error); }}>{cs === 'not_started' ? 'Start onboarding' : 'Manage on Stripe'}</DsButton>
-    </div>}
+    {!admin && <p className="ds-caption">Stripe Connect status: <strong>{CONNECT_LABELS[cs]}</strong> · Set up or manage Stripe Express payouts in <Link className="text-ds-primary underline" to="/portal/account" search={{section:'membership'}}>Provider Settings</Link>.</p>}
 
     <div className="portal-legacy-card grid gap-3 sm:grid-cols-2">
       <DsField label="From">{(fp) => <DsInput {...fp} type="date" value={from} onChange={e => setFrom(e.target.value)} />}</DsField>
       <DsField label="To">{(fp) => <DsInput {...fp} type="date" value={to} onChange={e => setTo(e.target.value)} />}</DsField>
     </div>
 
-    <div className="portal-finance-summary grid gap-3 grid-cols-2 lg:grid-cols-3">
-      {GROUPS.map(g => { const items = withState.filter(x => g.states.includes(x.s)); const sum = items.reduce((a, x) => a + x.r.receiver_payout_cents, 0);
-        return <div key={g.label} className="rounded-ds border border-ds-border bg-ds-surface p-3"><p className="ds-caption uppercase text-ds-on-subtle">{g.label}</p><p className="ds-h4 tabular-nums"><span className="portal-money">{money(sum)}</span></p><p className="ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</p></div>; })}
+    <div role="group" aria-label="Filter settlements by status" className="portal-finance-summary grid gap-2 grid-cols-2 sm:grid-cols-4">
+      {GROUPS.map(g => { const items = withState.filter(x => inGroup(x, g)); const sum = items.reduce((a, x) => a + x.r.receiver_payout_cents, 0); const on = group === g.label;
+        return <button type="button" key={g.label} aria-pressed={on} onClick={() => setGroup(on ? null : g.label)} className={`${g.tone} rounded-ds-sm border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ds-primary ${on ? 'border-ds-primary ring-2 ring-ds-primary' : 'border-transparent'}`}><span className="block ds-caption uppercase">{g.label}</span><span className="block ds-label tabular-nums portal-money">{money(sum)}</span><span className="block ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</span></button>; })}
     </div>
+    {activeGroup && <p role="status" className="ds-caption">Showing {activeGroup.label} · {shown.length} of {withState.length} <DsButton variant="ghost" size="sm" onClick={() => setGroup(null)}>Clear filter</DsButton></p>}
 
     {q.isLoading && !preview.active ? <p className="ds-body">Loading settlements…</p> : q.isError && !preview.active ? <p className="ds-body">Settlements are unavailable right now.</p> : withState.length === 0 ? <p className="ds-body">No Network settlements yet. A settlement appears when a referral is accepted.</p> :
-      <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body"><RecordTable tableId="network-settlement-history" rows={withState} rowKey={x=>x.r.id} columns={[
+      <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body"><RecordTable tableId="network-settlement-history" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} columns={[
         {id:'reference',label:'Settlement',render:x=><DsButton variant="ghost" size="sm" onClick={()=>setOpen(x.r)}>{x.r.mfn_id}</DsButton>},
         {id:'party',label:'Business',render:x=>x.r.side==='receiver'?`From ${x.r.sender_workspace_mfn_id}`:`To ${x.r.receiver_workspace_mfn_id}`},
         {id:'status',label:'Status',render:x=><div className="space-y-1"><StatusPill status={SETTLEMENT_LABELS[x.s]} tone={ALERT_STATES.includes(x.s)||x.s==='under_review'?'red':['paid_out','transferred'].includes(x.s)?'green':x.s==='payment_due'?'yellow':'neutral'}/>{x.r.payout_status==='failed'&&<StatusPill status="Payout failed — needs attention" tone="red"/>}</div>},
