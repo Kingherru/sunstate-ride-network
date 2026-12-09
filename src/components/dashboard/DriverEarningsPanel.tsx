@@ -182,13 +182,7 @@ export function DriverEarningsPanel() {
                   No earnings in this range. Set a pay structure and rates on the driver to enable calculation.
                 </p>
               ) : (
-                <ul className="text-sm divide-y divide-border">
-                  {report.data.lines.map((l, i) => (
-                    <li key={i} className="py-1.5 flex items-center justify-between">
-                      <span>{l.label}</span><span className="font-bold"><span className="portal-money">{usd(l.amount_cents)}</span></span>
-                    </li>
-                  ))}
-                </ul>
+                <RecordTable<any> tableId="driver-earnings-lines" rows={report.data.lines} rowKey={(l)=>`${l.label}-${l.amount_cents}`} columns={[{id:"label",label:"Earning line",render:(l)=>l.label},{id:"amount",label:"Amount",render:(l)=><span className="portal-money font-bold">{usd(l.amount_cents)}</span>}]}/>
               )}
               <div className="border-t border-border mt-3 pt-3 space-y-1 text-sm">
                 <Line label="Gross" v={usd(report.data.gross_cents)} bold />
@@ -275,21 +269,7 @@ function AdjustmentsCard({ driverId, adjustments, onChanged }: { driverId: strin
     <div className="bg-card border border-border rounded-sm p-5">
       <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground mb-3">Adjustments in range</div>
       {(adjustments ?? []).length === 0 && <p className="text-sm text-muted-foreground mb-3">No adjustments in this range.</p>}
-      <ul className="text-sm divide-y divide-border mb-3">
-        {adjustments.map((a) => (
-          <li key={a.id} className="py-1.5 flex items-center justify-between">
-            <span>
-              <span className="font-mono text-xs text-muted-foreground mr-2">{a.applied_on}</span>
-              {a.reason || <span className="italic text-muted-foreground">no reason</span>}
-            </span>
-            <span className="flex items-center gap-3">
-              <span className={`font-bold ${a.amount_cents < 0 ? "text-destructive" : ""}`}><span className="portal-money">{usd(a.amount_cents)}</span></span>
-              <button onClick={() => confirm("Remove adjustment?") && del.mutate(a.id)}
-                      className="text-xs font-bold text-red-600 hover:underline">Remove</button>
-            </span>
-          </li>
-        ))}
-      </ul>
+      <div className="mb-3"><RecordTable<any> tableId="driver-earnings-adjustments" empty={null} rows={adjustments} rowKey={(a)=>a.id} columns={[{id:"date",label:"Applied",render:(a)=><span className="font-mono">{a.applied_on}</span>},{id:"reason",label:"Reason",wrap:true,render:(a)=>a.reason || <span className="italic text-muted-foreground">no reason</span>},{id:"amount",label:"Amount",render:(a)=><span className={`portal-money font-bold ${a.amount_cents < 0 ? "text-destructive" : ""}`}>{usd(a.amount_cents)}</span>},{id:"actions",label:"Actions",render:(a)=><button onClick={() => confirm("Remove adjustment?") && del.mutate(a.id)} className="text-xs font-bold text-red-600 hover:underline">Remove</button>}]}/></div>
       <div className="grid grid-cols-3 gap-2 text-xs">
         <label className="flex flex-col gap-1"><span className="font-bold">Date</span>
           <input type="date" value={applied} onChange={(e) => setApplied(e.target.value)}
@@ -343,35 +323,7 @@ function PaymentsCard({ driverId, range, grossCents, payments, onChanged }:
     <section className="bg-card border border-border rounded-sm p-5">
       <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground mb-3">Payments for this range</div>
       {(payments ?? []).length === 0 && <p className="text-sm text-muted-foreground mb-3">No payments recorded for this range yet.</p>}
-      <ul className="text-sm divide-y divide-border mb-4">
-        {payments.map((p) => (
-          <li key={p.id} className="py-2 flex items-center justify-between gap-3">
-            <div>
-              <div className="font-bold">
-                <span className="portal-money">{usd(p.amount_paid_cents)}</span>
-                <span className="ml-2 text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-sm bg-muted text-muted-foreground">
-                  {p.status}
-                </span>
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {p.period_start && p.period_end ? `${p.period_start} → ${p.period_end}` : "Ad-hoc"}
-                {p.method ? ` · ${p.method}` : ""}{p.reference ? ` · ${p.reference}` : ""}
-              </div>
-              {p.notes && <div className="text-xs mt-1">{p.notes}</div>}
-            </div>
-            <div className="flex items-center gap-3 text-xs">
-              <select value={p.status} onChange={(e) => updateStatus.mutate({ id: p.id, status: e.target.value as any })}
-                      className="border border-border rounded-sm px-2 py-1 bg-background">
-                <option value="paid">Paid</option>
-                <option value="partial">Partial</option>
-                <option value="unpaid">Unpaid</option>
-              </select>
-              <button onClick={() => confirm("Delete payment?") && del.mutate(p.id)}
-                      className="font-bold text-red-600 hover:underline">Delete</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div className="mb-4"><RecordTable<any> tableId="driver-earnings-range-payments" empty={null} rows={payments} rowKey={(p)=>p.id} columns={[{id:"amount",label:"Paid",render:(p)=><span className="portal-money font-bold">{usd(p.amount_paid_cents)}</span>},{id:"period",label:"Period",render:(p)=>p.period_start && p.period_end ? `${p.period_start} → ${p.period_end}` : "Ad-hoc"},{id:"method",label:"Method / reference",wrap:true,render:(p)=>[p.method,p.reference].filter(Boolean).join(" · ") || "—"},{id:"notes",label:"Notes",wrap:true,render:(p)=>p.notes || "—"},{id:"status",label:"Status",render:(p)=><select aria-label="Payment status" value={p.status} onChange={(e) => updateStatus.mutate({ id: p.id, status: e.target.value as any })} className="border border-border rounded-sm px-2 py-1 bg-background text-xs"><option value="paid">Paid</option><option value="partial">Partial</option><option value="unpaid">Unpaid</option></select>},{id:"actions",label:"Actions",render:(p)=><button onClick={() => confirm("Delete payment?") && del.mutate(p.id)} className="text-xs font-bold text-red-600 hover:underline">Delete</button>}]}/></div>
 
       <div className="grid md:grid-cols-4 gap-2 text-xs">
         <label className="flex flex-col gap-1"><span className="font-bold">Amount ($)</span>
