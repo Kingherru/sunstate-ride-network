@@ -1,3 +1,8 @@
+# Stripe Settings walkthrough and Earnings dashboard access
+- [x] Reuse owner-authorized fresh dashboard links on Earnings; retain no-save preview and test gates.
+- [x] Correct onboarding return to Settings section; isolated owner/resume/denial tests.
+- [ ] Stripe-hosted test walkthrough: blocked by missing activation and owner-approved liability configuration.
+
 # Current approved billing, payer rates and private storage pass
 - [x] Owner subscription period-end cancellation and shared Purchase History entry; existing webhook sync untouched.
 - [x] Owner Accounts v2 Express onboarding/resume/dashboard; all real creation remains off, test/liability configuration pending.

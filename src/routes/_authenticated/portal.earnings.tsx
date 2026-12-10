@@ -8,5 +8,5 @@ export const Route = createFileRoute("/_authenticated/portal/earnings")({
 function Earnings() {
   const { user, access } = Route.useRouteContext();
   const allowed = access.primary?.type === "provider" && access.primary.role === "owner" && access.workspaces.length === 1;
-  return <><PageHead title="Earnings & Payments" />{allowed ? <EarningsPayments userId={user.id} /> : <p className="ds-body">Financial records require an authorized provider owner account. Team financial access is not available here.</p>}</>;
+  return <><PageHead title="Earnings & Payments" />{allowed && access.primary ? <EarningsPayments userId={user.id} workspaceId={access.primary.id} /> : <p className="ds-body">Financial records require an authorized provider owner account. Team financial access is not available here.</p>}</>;
 }

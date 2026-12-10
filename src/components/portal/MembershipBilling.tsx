@@ -59,7 +59,7 @@ export function MembershipBilling({ workspaceId, role }: { workspaceId: string; 
   }
 
   if (q.isLoading) return <p role="status" className="ds-support">Loading membership…</p>;
-  if (q.isError || !s) return <section className="space-y-3"><h2 className="ds-subheading uppercase text-ds-primary">Membership & billing</h2><p className="ds-support">{disabledReason ?? 'Membership details are not available right now.'}</p></section>;
+  if (q.isError || !s) return <section className="space-y-3"><h2 className="ds-subheading uppercase text-ds-primary">Membership & billing</h2><p className="ds-support">{disabledReason ?? 'Membership details are not available right now.'}</p>{owner && <ConnectPreparation workspaceId={workspaceId}/>}</section>;
 
   const addonOn = ['trialing', 'active', 'past_due'].includes(s.addon);
   return (

@@ -32,7 +32,7 @@ export const expressPayoutLink = createServerFn({method:'POST'}).middleware([req
     }
     const origin=new URL(getRequest().url).origin;
     try {
-      const link=await stripe.v2.core.accountLinks.create({account:id,use_case:{type:'account_onboarding',account_onboarding:{configurations:['recipient'],refresh_url:`${origin}/portal/account?tab=membership`,return_url:`${origin}/portal/account?tab=membership`}}});
+      const link=await stripe.v2.core.accountLinks.create({account:id,use_case:{type:'account_onboarding',account_onboarding:{configurations:['recipient'],refresh_url:`${origin}/portal/account?section=membership`,return_url:`${origin}/portal/account?section=membership`}}});
       return {url:link.url};
     } catch(e){return {error:getStripeErrorMessage(e)};}
   } catch(e){const {getStripeErrorMessage}=await import('./stripe.server');return {error:getStripeErrorMessage(e)};}
