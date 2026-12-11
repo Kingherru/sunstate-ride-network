@@ -28,3 +28,11 @@ export const savePayerSpecialRate=createServerFn({method:'POST'}).middleware([re
  if(error)throw new Error('Payer saved, but its rate was not saved. Reload the rate and retry; existing invoice prices remain unchanged.');
  return {ok:true};
 });
+// Capability only: never reads or returns rates, so unauthorized roles can safely ask.
+export const payerRateAccess=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({payerId:z.string().uuid().optional()}).strict().parse(v)).handler(async({data,context}:any)=>{
+ let workspaces:string[]=[];
+ if(data.payerId){const {data:p}=await context.supabase.from('payers').select('workspace_id').eq('id',data.payerId).maybeSingle();if(p?.workspace_id)workspaces=[p.workspace_id];}
+ else{const {data:m}=await context.supabase.from('workspace_members').select('workspace_id').eq('user_id',context.userId).is('removed_at',null);workspaces=(m??[]).map((r:any)=>r.workspace_id);}
+ for(const ws of workspaces){const {data:ok,error}=await context.supabase.rpc('can_manage_provider_customer_pricing',{_workspace:ws});if(!error&&ok===true)return {allowed:true};}
+ return {allowed:false};
+});

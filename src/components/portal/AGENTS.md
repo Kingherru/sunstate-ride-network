@@ -11,3 +11,4 @@
 - People table: src/lib/people-table.ts; payer links move only via setPayerLink → atomic set_payer_link RPC; a trigger keeps contact.payer_id and payer.linked_contact_id in agreement for form edits. Why: no partial saves or one-sided links.
 
 - MiniMonth is shared by Schedule and settlement date controls; callers own their existing date state. Why: one accessible blue calendar without changing scheduling or financial rules.
+- Payer contact saves never depend on special rates: payerRateAccess (capability only) gates the rate read/field, and submitPayer skips rate writes unless authorized and loaded. Why: staff with payer manage edit contacts without touching protected pricing.

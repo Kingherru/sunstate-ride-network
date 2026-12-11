@@ -1,5 +1,6 @@
 import {usePayerSpecialRate} from '@/components/portal/PayerSpecialRate';
 import {savePayerSpecialRate} from '@/lib/payer-special-rate.functions';
+import {submitPayer} from '@/lib/payer-save-flow';
 import {useServerFn} from '@tanstack/react-start';
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -131,8 +132,6 @@ export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { pay
 
   const save = usePortalMutation({
     mutationFn: async () => {
-      if(special.blocked)throw new Error("Wait for the existing payer rate to load.");
-      const overrides=special.overrides();
       const payload = {
         ...form,
         payer_type: form.payer_type || null,
@@ -141,13 +140,8 @@ export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { pay
         early_late_minutes: form.early_late_minutes === "" ? null : Number(form.early_late_minutes),
         linked_contact_id: form.linked_contact_id || null,
       };
-      const r = savedPayerId
-        ? await updatePayer({ data: { ...payload, id: savedPayerId } })
-        : await createPayer({ data: payload });
-      if ("error" in r) throw new Error(r.error);
-      const id=savedPayerId??("id"in r&&typeof r.id==="string"?r.id:null);
-      if(id)setSavedPayerId(id);
-      if(id&&special.needsSave)await saveRate({data:{payerId:id,enabled:special.enabled,overrides}});
+      const res=await submitPayer({savedId:savedPayerId,payload,rate:special.state,overrides:special.overrides,update:updatePayer,create:createPayer,saveRate,remember:setSavedPayerId});
+      if(res.rateSkipped)toast.message("Payer details saved. The special rate was not loaded, so it was left unchanged.");
     },
     onSuccess: () => { toast.success("Payer saved"); onSaved(); },
     onError: (e: any) => toast.error(e.message ?? "Failed to save"),
