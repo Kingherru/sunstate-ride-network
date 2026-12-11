@@ -1,7 +1,7 @@
 import { RecordTable } from './RecordTable';
 import { StatusPill } from '@/components/ds/status';
 import { useDetailWindow } from './use-detail-window';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -14,19 +14,22 @@ import { AdminSettlementTools } from '@/components/admin/AdminSettlementTools';
 import { TIER_LABELS } from '@/lib/network-settlement-rules';
 import { usePortalQuery, usePortalMutation, usePortalPreview } from './preview-data';
 
+import { MiniMonth } from './MiniMonth';
+import { getPortalPreferences } from '@/lib/portal-preferences.functions';
+
 const money = (c: number | null) => c == null ? 'Shown before payment' : `$${(c / 100).toFixed(2)}`;
 const when = (s: string | null) => s ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s)) + ' ET' : '—';
 
 
 const GROUPS: { label: string; states: SettlementState[]; tone: string }[] = [
-  { label: 'Pending Review', states: ['pending_completion', 'under_review'], tone: 'ds-status-blue' },
-  { label: 'Awaiting Payment', states: ['payment_due', 'overdue'], tone: 'ds-status-yellow' },
-  { label: 'Held', states: ['held'], tone: 'ds-status-gold' },
-  { label: 'Available', states: ['available_for_transfer'], tone: 'ds-status-green' },
-  { label: 'Transfer', states: ['transferred', 'payout_pending'], tone: 'ds-status-blue' },
-  { label: 'Pay', states: ['paid_out'], tone: 'ds-status-green' },
-  { label: 'Disputes', states: ['disputed'], tone: 'ds-status-red' },
-  { label: 'Failed', states: ['failed'], tone: 'ds-status-red' },
+  { label: 'Pending Review', states: ['pending_completion', 'under_review'], tone: 'finance-soft-sky' },
+  { label: 'Awaiting Payment', states: ['payment_due', 'overdue'], tone: 'finance-soft-sand' },
+  { label: 'Held', states: ['held'], tone: 'finance-soft-peach' },
+  { label: 'Available', states: ['available_for_transfer'], tone: 'finance-soft-green' },
+  { label: 'Transfer', states: ['transferred', 'payout_pending'], tone: 'finance-soft-sky' },
+  { label: 'Pay', states: ['paid_out'], tone: 'finance-soft-green' },
+  { label: 'Disputes', states: ['disputed'], tone: 'finance-soft-peach' },
+  { label: 'Failed', states: ['failed'], tone: 'finance-soft-peach' },
 ];
 
 export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
@@ -37,6 +40,13 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
   const cq = usePortalQuery({ queryKey: ['connect-readiness'], queryFn: () => readiness(), enabled: !admin });
   const rows = (q.data as SettlementRow[] | undefined) ?? [];
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
+  const prefs = usePortalQuery({ queryKey: ['portal-preferences'], queryFn: () => getPortalPreferences() });
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => { setNow(new Date()); const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer); }, []);
+  const [dateTarget, setDateTarget] = useState<'from' | 'to' | null>(null);
+  const today = now ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now) : new Date().toISOString().slice(0, 10);
+  const clockText = now ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: prefs.data?.schedule_clock !== '24' }).format(now) : '—';
+  const pickDate = (date: string) => { if (dateTarget === 'from') setFrom(date); else if (dateTarget === 'to') setTo(date); else { setFrom(date); setTo(date); } };
   const [open, setOpen] = useState<SettlementRow | null>(null);
   const [group, setGroup] = useState<string | null>(null);
   const detailWindow = useDetailWindow(open !== null);
@@ -59,14 +69,20 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
 
     {!admin && <p className="ds-caption">Stripe Connect status: <strong>{CONNECT_LABELS[cs]}</strong> · Set up or manage Stripe Express payouts in <Link className="text-ds-primary underline" to="/portal/account" search={{section:'membership'}}>Provider Settings</Link>.</p>}
 
-    <div className="portal-legacy-card grid gap-3 sm:grid-cols-2">
-      <DsField label="From">{(fp) => <DsInput {...fp} type="date" value={from} onChange={e => setFrom(e.target.value)} />}</DsField>
-      <DsField label="To">{(fp) => <DsInput {...fp} type="date" value={to} onChange={e => setTo(e.target.value)} />}</DsField>
-    </div>
-
-    <div role="group" aria-label="Filter settlements by status" className="portal-finance-summary grid gap-2 grid-cols-2 sm:grid-cols-4">
-      {GROUPS.map(g => { const items = withState.filter(x => inGroup(x, g)); const sum = items.reduce((a, x) => a + x.r.receiver_payout_cents, 0); const on = group === g.label;
-        return <button type="button" key={g.label} aria-pressed={on} onClick={() => setGroup(on ? null : g.label)} className={`${g.tone} rounded-ds-sm border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ds-primary ${on ? 'border-ds-primary ring-2 ring-ds-primary' : 'border-transparent'}`}><span className="block ds-caption uppercase">{g.label}</span><span className="block ds-label tabular-nums portal-money">{money(sum)}</span><span className="block ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</span></button>; })}
+    <div className="finance-overview">
+      <section className="finance-date-panel" aria-label="Settlement date range">
+        <p className="ds-caption font-bold tabular-nums">Current time: {clockText} ET</p>
+        <div className="grid grid-cols-2 gap-2">
+          <DsField label="From">{(fp) => <DsInput {...fp} type="date" value={from} onFocus={() => setDateTarget('from')} onChange={e => setFrom(e.target.value)} />}</DsField>
+          <DsField label="To">{(fp) => <DsInput {...fp} type="date" value={to} onFocus={() => setDateTarget('to')} onChange={e => setTo(e.target.value)} />}</DsField>
+        </div>
+        <MiniMonth value={(dateTarget === 'to' ? to : from) || to || today} from={from} to={to} onPick={pickDate} />
+        {(from || to) && <DsButton variant="ghost" size="sm" onClick={() => { setFrom(''); setTo(''); setDateTarget(null); }}>Clear dates</DsButton>}
+      </section>
+      <div role="group" aria-label="Filter settlements by status" className="portal-finance-summary finance-status-grid">
+        {GROUPS.map(g => { const items = withState.filter(x => inGroup(x, g)); const sum = items.reduce((a, x) => a + x.r.receiver_payout_cents, 0); const on = group === g.label;
+          return <DsButton variant="ghost" type="button" key={g.label} aria-pressed={on} onClick={() => setGroup(on ? null : g.label)} className={`${g.tone} finance-status-tile`}><span className="block ds-caption uppercase">{g.label}</span><span className="block ds-label tabular-nums portal-money">{money(sum)}</span><span className="block ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</span></DsButton>; })}
+      </div>
     </div>
     {activeGroup && <p role="status" className="ds-caption">Showing {activeGroup.label} · {shown.length} of {withState.length} <DsButton variant="ghost" size="sm" onClick={() => setGroup(null)}>Clear filter</DsButton></p>}
 

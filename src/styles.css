@@ -1186,12 +1186,12 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .sched-date-nav{display:flex;align-items:center;justify-content:center;gap:.25rem;min-width:0}
 .sched-day-btn{display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;flex:0 0 2.75rem;border-radius:6px;color:var(--ds-primary)}
 .sched-day-btn:hover{background:var(--color-ds-surface)}.sched-day-btn:focus-visible,.sched-mini button:focus-visible,.sched-empty-pick:focus-visible{outline:2px solid var(--color-ds-focus);outline-offset:2px}
-.sched-mini{width:13rem;background:var(--color-ds-surface);border-radius:5px;padding:.375rem;color:var(--ds-primary)}
+.sched-mini{width:13rem;background:var(--ds-primary);border-radius:5px;padding:.375rem;color:var(--ds-on-primary)}
 .sched-mini-head{display:flex;align-items:center;justify-content:space-between}.sched-mini-head button{display:inline-flex;padding:.25rem;border-radius:4px}
 .sched-mini-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;font-size:.6875rem}
-.sched-mini-dow{font-weight:700;opacity:.7}
-.sched-mini-grid button{min-height:1.5rem;border-radius:4px;font-variant-numeric:tabular-nums}.sched-mini-grid button:hover{background:var(--mfn-sky)}
-.sched-mini-grid button.is-today{font-weight:800;text-decoration:underline}.sched-mini-grid button[aria-pressed=true]{background:var(--ds-primary);color:var(--color-ds-surface)}
+.sched-mini-dow{font-weight:700}
+.sched-mini-grid button{min-height:1.5rem;border-radius:4px;font-variant-numeric:tabular-nums}.sched-mini-grid button:hover{background:var(--ds-primary-hover)}
+.sched-mini-grid button.is-today{font-weight:800;text-decoration:underline}
 .sched-empty-pick{display:grid;gap:0;width:100%;height:100%;text-align:center;color:var(--ds-primary);border-radius:4px;cursor:pointer}.sched-empty-pick:hover{background:var(--mfn-sky)}
 @media (max-width:767px){.sched-date-panel{grid-template-columns:minmax(0,1fr)}.sched-mini{width:100%;max-width:18rem;justify-self:center}.sched-mini-grid button{min-height:2.25rem}}
 
@@ -1216,8 +1216,31 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .sched-corner{z-index:12;background:#fff}.sched-head{z-index:11}.sched-head[data-kind=empty]{background:#fff}.sched-times{z-index:9;background:#fff}
 .sched-block-pos{z-index:2}.sched-block-pos:hover,.sched-block-pos:focus-within{z-index:4}
 .sched-leg{transition:box-shadow .12s}.sched-leg:hover,.sched-leg:focus-visible{box-shadow:0 0 0 2px var(--ds-primary),0 3px 8px rgba(19,51,90,.18)}.sched-leg:active{cursor:grabbing}
-.sched-mini-grid button[aria-pressed=true],.sched-mini-grid button[aria-pressed=true]:hover{background:var(--ds-primary);color:#fff;font-weight:800}
+
 .sched-pool-card{border:1px solid var(--color-ds-border);background:#fff;cursor:grab}.sched-pool-card:active{cursor:grabbing}.sched-pool-card[aria-disabled=true]{cursor:not-allowed;background:#f6f7f9;opacity:.85}
 .sched-grip{color:rgba(19,51,90,.55)}
 .sched-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem .75rem}.sched-dl dt{font-weight:700}.sched-dl dd{overflow-wrap:anywhere}
 @media (max-width:767px){.sched-board{height:clamp(22rem,70vh,36rem)}}
+
+/* Shared blue mini calendars and provider-only soft settlement filters. */
+.sched-mini button{color:var(--ds-on-primary);background:transparent}
+.sched-mini .ds-caption{color:var(--ds-on-primary)}
+.theme-portal .sched-mini .sched-mini-grid button{height:1.65rem;min-height:1.65rem;padding:0}
+.sched-mini button:hover{color:var(--ds-on-primary);background:var(--ds-primary-hover)}
+.sched-mini button:focus-visible{outline:2px solid var(--ds-on-primary);outline-offset:-2px}
+.sched-mini-grid button{padding:0;width:100%;height:auto;min-width:0}
+.sched-mini-grid button[data-in-range=true]{background:var(--ds-primary-hover);box-shadow:inset 0 -2px var(--ds-on-primary)}
+.sched-mini-grid button[aria-pressed=true],.sched-mini-grid button[aria-pressed=true]:hover{background:var(--ds-on-primary);color:var(--ds-primary);font-weight:800;box-shadow:inset 0 0 0 2px var(--ds-on-primary)}
+.finance-overview{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:.75rem;align-items:stretch}
+.finance-date-panel{display:grid;align-content:start;gap:.375rem;min-width:0}
+.finance-date-panel .sched-mini{width:100%;max-width:none}
+.finance-date-panel input{min-width:0;width:100%;padding:.25rem;font-size:.75rem}
+.theme-portal .finance-date-panel .sched-mini .sched-mini-grid button{height:1.65rem!important;min-height:1.65rem!important;padding:0}
+.theme-portal .finance-date-panel input{min-height:1.9rem!important;padding:.25rem}
+.theme-portal .finance-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:.5rem}
+.finance-soft-sky{--finance-soft:var(--ds-sky)}.finance-soft-sand{--finance-soft:var(--ds-sand)}.finance-soft-peach{--finance-soft:var(--ds-peach)}.finance-soft-green{--finance-soft:var(--ds-green)}
+.finance-status-tile{display:flex;height:auto;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:.25rem;padding:.75rem;white-space:normal;text-align:left;background:var(--finance-soft);color:var(--ds-on-soft);border:1px solid transparent}
+.finance-status-tile:hover,.finance-status-tile[aria-pressed=true]{background:var(--finance-soft);color:var(--ds-on-soft);border-color:var(--ds-primary);box-shadow:inset 0 0 0 1px var(--ds-primary)}
+.finance-status-tile:focus-visible{background:var(--finance-soft);color:var(--ds-on-soft);outline:2px solid var(--ds-focus);outline-offset:2px}
+.finance-status-tile .ds-caption{color:var(--ds-on-soft)}
+@media(max-width:1023px){.finance-overview{grid-template-columns:minmax(0,1fr)}.finance-date-panel{width:100%;max-width:22rem}.theme-portal .finance-status-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}.finance-status-tile{min-height:6rem}}

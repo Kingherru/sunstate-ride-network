@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useRouteContext } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, AlertTriangle, GripVertical, Ban } from "lucide-react";
-import { addMonths, onShift } from "@/lib/schedule-eligibility";
+import { onShift } from "@/lib/schedule-eligibility";
 import { listVehicles } from "@/lib/fleet.functions";
 import { updateTripStatus } from "@/lib/trips.functions";
 import { getDayLayout, getDayRoster, setDayLayout, setDayRoster } from "@/lib/schedule-roster.functions";
@@ -16,6 +16,7 @@ import { BOOKING_LABEL, DRIVER_KIND_LABEL, dayLegs, driverKind, withPartnerLegs,
 import { dispatchInfo, lanes } from "@/lib/schedule-dispatch";
 import { ReservationReviewDialog } from "@/components/dashboard/ReservationReviewDialog";
 import { usePortalPreview, usePortalQuery } from "@/components/portal/preview-data";
+import { MiniMonth } from "@/components/portal/MiniMonth";
 import { DsButton } from "@/components/ds/controls";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
@@ -326,23 +327,6 @@ function LegCompletion({ leg, preview }: { leg: ScheduleLeg; preview: boolean })
     {!leg.driverId && <p className="ds-caption">Drag this leg onto a driver column (or press Space, then choose a column) to assign it.</p>}
     {done ? <p className="ds-caption">This leg is completed. Other legs keep their own status.</p>
       : <DsButton size="sm" disabled={busy || !leg.driverId} onClick={run}>Mark this leg completed</DsButton>}
-  </div>;
-}
-
-function MiniMonth({ value, onPick }: { value: string; onPick: (iso: string) => void }) {
-  const [view, setView] = useState(value.slice(0, 7));
-  useEffect(() => setView(value.slice(0, 7)), [value]);
-  const first = new Date(`${view}-01T12:00:00`), lead = first.getDay(), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => `${view}-${String(i + 1).padStart(2, "0")}`)];
-  return <div className="sched-mini" aria-label="Choose a date">
-    <div className="sched-mini-head">
-      <button type="button" onClick={() => setView(addMonths(`${view}-01`, -1).slice(0, 7))} aria-label="Previous month"><ChevronLeft className="size-4" /></button>
-      <span className="ds-caption font-bold">{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-      <button type="button" onClick={() => setView(addMonths(`${view}-01`, 1).slice(0, 7))} aria-label="Next month"><ChevronRight className="size-4" /></button>
-    </div>
-    <div className="sched-mini-grid" role="grid">{["S", "M", "T", "W", "T", "F", "S"].map((w, i) => <span key={`w${i}`} className="sched-mini-dow" aria-hidden="true">{w}</span>)}
-      {cells.map((c, i) => c ? <button key={c} type="button" aria-pressed={c === value} aria-label={new Date(c + "T12:00:00").toLocaleDateString(undefined, { dateStyle: "full" })} className={c === todayISO() ? "is-today" : ""} onClick={() => onPick(c)}>{Number(c.slice(8))}</button> : <span key={`b${i}`} />)}
-    </div>
   </div>;
 }
 

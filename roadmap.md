@@ -1,3 +1,9 @@
+# Approved checklist #1 and #2 only
+- [x] Earnings soft eight-tile layout and shared blue date/time panel; existing date filters retained.
+- [x] Schedule shared blue/white mini calendar; interactions retained.
+- [x] Desktop/phone synthetic preview: date zeros/restoration, highlighted range, month/day keyboard interactions, tile states and no horizontal overflow; 28 focused existing tests passed.
+- [ ] #16 Media Library queued for the end; explicitly excluded from this pass.
+
 # Stripe Settings walkthrough and Earnings dashboard access
 - [x] Reuse owner-authorized fresh dashboard links on Earnings; retain no-save preview and test gates.
 - [x] Correct onboarding return to Settings section; isolated owner/resume/denial tests.
