@@ -41,8 +41,6 @@
 - New Trip uses basic allowlisted authorized defaults and immutable patient/contact/payer references with database guards; inline CRM forms reuse the existing models and payment-method mutations stay disabled. Why: no PII browser persistence, cross-workspace billing or automatic Network sharing.
 - New Trip estimate refresh is read-only through the existing server calculator; quote attachment compares the full trip and reviewed pricing inputs, and patient detail display uses a second safe allowlist. Why: stale prices cannot silently attach and worksheet presentation never exposes internal fields.
 - Large neutral canvases explicitly opt into one CSS texture token; children never inherit background images and accessibility/print modes suppress it. Why: shared intensity cannot texture controls, colored statuses or private Notes surfaces.
-
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
-- Partner-driver drops open ShareTripControl for that one leg, never assign; sender links use workspace MFN IDs. Why: partners assign their own; IDs never authorize.

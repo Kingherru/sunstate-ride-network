@@ -1,0 +1,1 @@
+- Partner-driver drops open ShareTripControl for that one leg, never assign; sender links use workspace MFN IDs. Why: partners assign their own; IDs never authorize.
