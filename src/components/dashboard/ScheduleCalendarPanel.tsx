@@ -41,6 +41,8 @@ export function ScheduleCalendarPanel() {
   const [picker, setPicker] = useState(false);
   const [demoLegs, setDemoLegs] = useState<Record<string, LegRow>>({});
   const [openLeg, setOpenLeg] = useState<string | null>(null);
+  // Display-only board filters; overlaps, eligibility and placement always use every leg.
+  const [fDriver, setFDriver] = useState("all"), [fVehicle, setFVehicle] = useState("all"), [fStatus, setFStatus] = useState("all"), [hideEmpty, setHideEmpty] = useState(false), [activeOnly, setActiveOnly] = useState(true);
   const [busy, setBusy] = useState(false);
   const [carry, setCarry] = useState<string | null>(null);
   const [editRow, setEditRow] = useState<any>(null);
@@ -74,7 +76,7 @@ export function ScheduleCalendarPanel() {
   const vehicles = (vehiclesQ.data ?? []) as any[];
   const vehicleLabel = (id: string | null | undefined) => { const v = vehicles.find(x => x.id === id); return v ? `${v.name ?? "Vehicle"} · ${String(v.vehicle_type ?? v.type ?? "type not recorded").replace(/_/g, " ")}` : null; };
 
-  const own: BoardDriver[] = ((driversQ.data ?? []) as any[]).filter(d => d.status === "active" || legs.some(l => l.driverId === d.id)).map(d => ({ id: d.id, name: `${d.first_name ?? ""} ${d.last_name ?? ""}`.trim(), city: d.city ?? null, kind: driverKind(d), vehicle: vehicleLabel(d.primary_vehicle_id), reason: driverDayReason(d, date), raw: d }));
+  const own: BoardDriver[] = ((driversQ.data ?? []) as any[]).filter(d => !activeOnly || d.status === "active" || legs.some(l => l.driverId === d.id)).map(d => ({ id: d.id, name: `${d.first_name ?? ""} ${d.last_name ?? ""}`.trim(), city: d.city ?? null, kind: driverKind(d), vehicle: vehicleLabel(d.primary_vehicle_id), reason: driverDayReason(d, date), raw: d }));
   const partners: BoardDriver[] = ((partnersQ.data ?? []) as any[]).map(p => ({ id: p.driver_id, name: p.display_name, city: p.city, kind: "referral", vehicle: null, reason: null, raw: p }));
   // Preview-only synthetic columns (?demoColumns=N) for wide-board checks; never in live mode.
   const demoCols = preview.active && typeof window !== "undefined" ? Math.min(150, Number(new URLSearchParams(window.location.search).get("demoColumns") ?? 0) || 0) : 0;
@@ -88,6 +90,11 @@ export function ScheduleCalendarPanel() {
   const board = boardIds.map(id => all.find(d => d.id === id)!);
   const pool = all.filter(d => !boardIds.includes(d.id));
   const unscheduled = legs.filter(l => !l.driverId || !boardIds.includes(l.driverId));
+  const legStatus = (l: ScheduleLeg) => l.status ?? trips.find(t => t.id === l.tripId)?.status ?? "scheduled";
+  const legShown = (l: ScheduleLeg) => (fVehicle === "all" || (fVehicle === "none" ? !l.vehicleId : l.vehicleId === fVehicle)) && (fStatus === "all" || legStatus(l) === fStatus);
+  const shownUnscheduled = unscheduled.filter(legShown);
+  const shownBoard = board.filter(d => (fDriver === "all" || d.id === fDriver) && (!activeOnly || !d.raw?.status || d.raw.status === "active" || legs.some(l => l.driverId === d.id)) && (!hideEmpty || legs.some(l => l.driverId === d.id && legShown(l))));
+  const legStatuses = [...new Set(legs.map(legStatus))].sort();
   const startH = Math.min(6, ...legs.map(l => Math.floor((toMin(l.start) ?? 600) / 60)));
   const endH = Math.max(20, ...legs.map(l => Math.ceil((toMin(l.end) ?? 0) / 60)));
   const hours = Array.from({ length: endH - startH }, (_, i) => startH + i);
@@ -195,11 +202,18 @@ export function ScheduleCalendarPanel() {
         </section>
       </div>
 
+      <div className="sched-filters" role="group" aria-label="Board filters">
+        <select aria-label="Filter by vehicle" className="sched-filter" value={fVehicle} onChange={e => setFVehicle(e.target.value)}><option value="all">All Vehicles</option><option value="none">No vehicle</option>{vehicles.filter(v => !activeOnly || !v.status || v.status === "active").map(v => <option key={v.id} value={v.id}>{v.name ?? "Vehicle"}</option>)}</select>
+        <select aria-label="Filter by driver" className="sched-filter" value={fDriver} onChange={e => setFDriver(e.target.value)}><option value="all">All Drivers</option>{board.map(d => <option key={d.id} value={d.id}>{d.name || "Driver"}</option>)}</select>
+        <select aria-label="Filter by status" className="sched-filter" value={fStatus} onChange={e => setFStatus(e.target.value)}><option value="all">All Statuses</option>{legStatuses.map(s => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}</select>
+        <label className="sched-filter sched-filter-check"><input type="checkbox" checked={hideEmpty} onChange={e => setHideEmpty(e.target.checked)} />Hide Empty Drivers</label>
+        <label className="sched-filter sched-filter-check"><input type="checkbox" checked={activeOnly} onChange={e => setActiveOnly(e.target.checked)} />Active Only</label>
+      </div>
       <div className="sched-board">
-        <aside className="sched-unscheduled" aria-label={`Unscheduled legs (${unscheduled.length})`} onDragOver={e => { if (e.dataTransfer.types.includes(LEG_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(LEG_MIME); if (id) { e.preventDefault(); void placeLeg(id, null); } }}>
-          <h3 className="sched-unscheduled-head">{carry ? <button type="button" className="w-full text-left underline" onClick={() => void placeLeg(carry, null)}>Unscheduled ({unscheduled.length}) · place here</button> : <>Unscheduled ({unscheduled.length})</>}</h3>
-          <ul>{unscheduled.map(l => <li key={l.id}><LegCard leg={l} trip={tripOf(l)} time={time} onOpen={() => setOpenLeg(l.id)} wide onCarry={() => setCarry(l.id)} carried={carry === l.id} /></li>)}
-            {!unscheduled.length && <li className="ds-caption p-2">No legs waiting.</li>}</ul>
+        <aside className="sched-unscheduled" aria-label={`Unscheduled legs (${shownUnscheduled.length})`} onDragOver={e => { if (e.dataTransfer.types.includes(LEG_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(LEG_MIME); if (id) { e.preventDefault(); void placeLeg(id, null); } }}>
+          <h3 className="sched-unscheduled-head">{carry ? <button type="button" className="w-full text-left underline" onClick={() => void placeLeg(carry, null)}>Unscheduled ({shownUnscheduled.length}) · place here</button> : <>Unscheduled ({shownUnscheduled.length})</>}</h3>
+          <ul>{shownUnscheduled.map(l => <li key={l.id}><LegCard leg={l} trip={tripOf(l)} time={time} onOpen={() => setOpenLeg(l.id)} wide onCarry={() => setCarry(l.id)} carried={carry === l.id} /></li>)}
+            {!shownUnscheduled.length && <li className="ds-caption p-2">No legs waiting.</li>}</ul>
         </aside>
         <div className="sched-grid-wrap">
           <button type="button" className="sched-edge is-left" data-needed={edges.left} onClick={() => slide(-1)} aria-label="Show previous driver"><ChevronLeft className="size-5" /></button>
@@ -208,15 +222,15 @@ export function ScheduleCalendarPanel() {
             onPointerDown={e => { if (e.pointerType !== "mouse" || (e.target as HTMLElement).closest("[draggable=true],button")) return; pan.current = { x: e.clientX, left: e.currentTarget.scrollLeft }; }}
             onPointerMove={e => { if (pan.current) e.currentTarget.scrollLeft = pan.current.left - (e.clientX - pan.current.x); }}
             onPointerUp={() => (pan.current = null)} onPointerLeave={() => (pan.current = null)}>
-            <div className="sched-grid" style={{ gridTemplateColumns: `var(--sched-time) repeat(${board.length + 1}, minmax(var(--sched-col), 1fr))` }}>
+            <div className="sched-grid" style={{ gridTemplateColumns: `var(--sched-time) repeat(${shownBoard.length + 1}, minmax(var(--sched-col), 1fr))` }}>
               <div className="sched-corner" />
-              {board.map(d => <DriverHeader key={d.id} d={d} dayVehicle={vehicleFor[d.id] ? vehicleLabel(vehicleFor[d.id]) : null} legCount={legs.filter(l => l.driverId === d.id).length} onSwap={moveColumn} onRemove={() => removeFromBoard(d.id)} onPlace={carry ? () => void placeLeg(carry, d.id) : undefined} />)}
+              {shownBoard.map(d => <DriverHeader key={d.id} d={d} dayVehicle={vehicleFor[d.id] ? vehicleLabel(vehicleFor[d.id]) : null} legCount={legs.filter(l => l.driverId === d.id).length} onSwap={moveColumn} onRemove={() => removeFromBoard(d.id)} onPlace={carry ? () => void placeLeg(carry, d.id) : undefined} />)}
               <div className="sched-head is-empty" data-kind="empty" onDragOver={e => { if (e.dataTransfer.types.includes(DRIVER_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(DRIVER_MIME); if (id) { e.preventDefault(); void addToBoard(id); } }}><button type="button" className="sched-empty-pick" onClick={() => setPicker(true)} aria-label="Choose a driver and vehicle for a new column"><span className="ds-caption font-semibold">+ Add driver</span><span className="ds-caption">or drag one here</span></button></div>
               <div className="sched-times" style={{ height: hours.length * HOUR_PX }}>{hours.map(h => <span key={h} style={{ height: HOUR_PX }}>{time(`${String(h).padStart(2, "0")}:00`)}</span>)}</div>
-              {board.map(d => <div key={d.id} data-driver-column={d.id} className="sched-col" style={{ height: hours.length * HOUR_PX }} onDragOver={e => { if (!e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => dropOnColumn(e, d.id)}>
+              {shownBoard.map(d => <div key={d.id} data-driver-column={d.id} className="sched-col" style={{ height: hours.length * HOUR_PX }} onDragOver={e => { if (!e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => dropOnColumn(e, d.id)}>
                 {hours.flatMap((h, i) => [0, 15, 30, 45].map(m => <span key={`${h}:${m}`} className={`sched-hline${m ? m === 30 ? " is-half" : " is-quarter" : ""}`} style={{ top: i * HOUR_PX + m * PX }} aria-hidden="true" />))}
                 {carry && <button type="button" className="absolute inset-0 z-[1] cursor-copy" aria-label={`Assign the picked-up leg to ${d.name}`} onClick={() => void placeLeg(carry, d.id)} />}
-                {(() => { const { iv, res } = lanes(legs.filter(l => l.driverId === d.id && toMin(l.start) !== null)); return iv.map(({ l, s, e: en }) => { const ln = res.get(l.id)!; return <div key={l.id} className="sched-block-pos" style={{ top: (s - startH * 60) * PX, height: (en - s) * PX, left: `calc(${(ln.lane / ln.of) * 100}% + 3px)`, width: `calc(${100 / ln.of}% - 6px)` }}><LegCard leg={l} trip={tripOf(l)} time={time} onOpen={() => setOpenLeg(l.id)} overlap={overlaps.get(l.id)} onCarry={() => setCarry(l.id)} carried={carry === l.id} /></div>; }); })()}
+                {(() => { const { iv, res } = lanes(legs.filter(l => l.driverId === d.id && toMin(l.start) !== null && legShown(l))); return iv.map(({ l, s, e: en }) => { const ln = res.get(l.id)!; return <div key={l.id} className="sched-block-pos" style={{ top: (s - startH * 60) * PX, height: (en - s) * PX, left: `calc(${(ln.lane / ln.of) * 100}% + 3px)`, width: `calc(${100 / ln.of}% - 6px)` }}><LegCard leg={l} trip={tripOf(l)} time={time} onOpen={() => setOpenLeg(l.id)} overlap={overlaps.get(l.id)} onCarry={() => setCarry(l.id)} carried={carry === l.id} /></div>; }); })()}
               </div>)}
               <div className="sched-col is-empty" style={{ height: hours.length * HOUR_PX }} onDragOver={e => { if (e.dataTransfer.types.includes(DRIVER_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(DRIVER_MIME); if (id) { e.preventDefault(); void addToBoard(id); } }} />
             </div>

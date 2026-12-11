@@ -7,7 +7,7 @@
  * SINGLE REMOVAL POINT: set PROVIDER_DEMO_ENABLED to false (or delete this
  * file and its one import in preview-data.tsx) to remove every provider demo.
  */
-import { scheduleDemoTrips } from "./schedule-demo";
+import { scheduleDemoTrips, scheduleRangeDemoTrips, scheduleRangeDemoLegs } from "./schedule-demo";
 import type { SettlementRow } from "@/lib/network-settlements.functions";
 import type { NetworkOffer, NetworkActivity, OfferSafeDetail } from "@/lib/trip-network.functions";
 import type { LedgerRow } from "@/lib/provider-ops.functions";
@@ -150,7 +150,8 @@ export function providerDemoKeyed(queryKey: readonly unknown[]): unknown | undef
   if (!PROVIDER_DEMO_ENABLED) return undefined;
   if (queryKey[0] === "day-reservations") return scheduleDemoTrips(String(queryKey[1]));
   if(queryKey[0] === "schedule-day-roster") return [];
-  if (queryKey[0] === 'schedule-legs') return [];
+  if (queryKey[0] === 'range-reservations') return scheduleRangeDemoTrips(String(queryKey[1]));
+  if (queryKey[0] === 'schedule-legs') return queryKey[1] === 'range' ? scheduleRangeDemoLegs(String(queryKey[2])) : [];
   if (queryKey[0] === 'operating-location') return { city: 'Orlando', state: 'FL', zip: '32801' };
   if (queryKey[0] === 'shared-partner-drivers') return [{ driver_id: 'preview-partner-1', display_name: 'Riley P.', city: 'Kissimmee', state: 'FL', zip: '34741', day_start: '07:00', day_end: '18:00' }, { driver_id: 'preview-partner-2', display_name: 'Jordan Q.', city: 'Sanford', state: 'FL', zip: '32771', day_start: null, day_end: null }];
   if (queryKey[0] === 'patient-driver-prefs') return { 'preview-patient-pat': 'preview-driver-4' };

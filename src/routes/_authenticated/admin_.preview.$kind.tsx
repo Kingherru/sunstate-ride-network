@@ -8,7 +8,7 @@ import { DsEmpty } from "@/components/ds/feedback";
 import { ProviderOverview } from "@/components/portal/ProviderOverview";
 import { ProviderTrips } from "@/components/portal/ProviderTrips";
 import { TrainingTests } from "@/components/portal/TrainingTests";
-import { ScheduleCalendarPanel } from "@/components/dashboard/ScheduleCalendarPanel";
+import { ScheduleViews } from "@/components/portal/ScheduleViews";
 import { FleetPanel } from "@/components/dashboard/FleetPanel";
 import { DriverEarningsPanel } from "@/components/dashboard/DriverEarningsPanel";
 import { ContactsPanel } from "@/components/dashboard/ContactsPanel";
@@ -147,7 +147,7 @@ function realPage(kind: Kind, page: string, accountType: string, draftId?: strin
     switch (page) {
       case "trips": return <Panel><ProviderTrips userId={PREVIEW_USER} /></Panel>;
       case 'contractor-intake':return <OnboardingDemo provider personal={false} contractor/>;
-      case "schedule": return <Panel><ScheduleCalendarPanel /></Panel>;
+      case "schedule": return <Panel><div className="space-y-5"><ScheduleViews /></div></Panel>;
       case "fleet": return <FleetDrivers />;
       case "earnings": return <EarningsPayments userId={PREVIEW_USER} />;
       case "requests/new": return <NewTripWorkspace workspaceId="preview-ws" provider initialDraft={draft}/>;

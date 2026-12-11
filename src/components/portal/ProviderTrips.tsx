@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ReservationsPanel } from "@/components/dashboard/RequestsPanel";
 import { TripHistoryPanel } from "@/components/dashboard/TripHistoryPanel";
@@ -25,6 +25,8 @@ export function ProviderTrips({ userId, business, initial = "new" }: { userId: s
   const [view, setView] = useState<'new' | 'reservations' | 'transfer'>(initial === 'new' ? 'new' : initial === 'transfer' ? 'transfer' : 'reservations');
   const [reservation, setReservation] = useState<ProviderReservationView>(reservationSectionFor(initial));
   const navigate = useNavigate();
+  // Explicit deep links (?section=booked|past|history, or ?view=drafts|history) keep their section; otherwise Unconfirmed & Drafts.
+  useEffect(()=>{const q=new URLSearchParams(window.location.search);const s=q.get('section')??q.get('view');if(s&&s!=='reservations')setReservation(reservationSectionFor(s));},[]);
   const preview = usePortalPreview();
   const canPrepare = preview.active || !!business && business.type === 'provider' && ['owner', 'admin'].includes(business.role) && !business.is_contractor;
   const workspaceId = preview.active ? 'preview-ws' : business?.id;

@@ -1244,3 +1244,10 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .finance-status-tile:focus-visible{background:var(--finance-soft);color:var(--ds-on-soft);outline:2px solid var(--ds-focus);outline-offset:2px}
 .finance-status-tile .ds-caption{color:var(--ds-on-soft)}
 @media(max-width:1023px){.finance-overview{grid-template-columns:minmax(0,1fr)}.finance-date-panel{width:100%;max-width:22rem}.theme-portal .finance-status-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}.finance-status-tile{min-height:6rem}}
+/* Day board filters: compact neutral blue controls. */
+.theme-portal .sched-filters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.theme-portal .sched-filter{min-height:2rem;padding:.25rem .6rem;border:1px solid #c9d8ea;border-radius:4px;background:#eef4fb;color:#13335A;font-size:.8125rem;font-weight:600}
+.theme-portal .sched-filter:focus-visible{outline:2px solid #13335A;outline-offset:1px}
+.theme-portal .sched-filter-check{display:inline-flex;gap:.4rem;align-items:center;cursor:pointer}
+.theme-portal .sched-filter-check input{accent-color:#13335A}
+@media (max-width:767px){.theme-portal .sched-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}

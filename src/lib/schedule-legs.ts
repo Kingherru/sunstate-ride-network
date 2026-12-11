@@ -110,3 +110,10 @@ export function splitReferralCents(total: number, legs: number): number[] {
 export function defaultPayoutKind(d: { employment_type?: string | null } | null | undefined, referral = false): PayoutKind {
   return referral ? 'referral' : driverKind({ employment_type: d?.employment_type }) === 'contractor' ? 'w9' : 'w2';
 }
+/** Legs whose own date falls in [start,end], each booking expanded once (legacy rows fall back once per booking); partner legs only for bookings not already visible. */
+export function rangeLegs(trips: any[], rows: LegRow[], partner: PartnerLegRow[], start: string, end: string): ScheduleLeg[] {
+  const seen = new Set<string>(), out: ScheduleLeg[] = [];
+  for (const t of trips) { if (seen.has(t.id)) continue; seen.add(t.id); out.push(...bookingLegs(t, rows).filter(l => l.date >= start && l.date <= end)); }
+  for (const r of partner) { const d = String(r.leg_date).slice(0, 10); if (!seen.has(r.trip_id) && d >= start && d <= end && !out.some(l => l.id === `${r.trip_id}:${r.leg_key}`)) out.push(partnerLeg(r)); }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || (toMin(a.start) ?? 9999) - (toMin(b.start) ?? 9999));
+}

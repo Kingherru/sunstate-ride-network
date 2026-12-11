@@ -197,9 +197,9 @@ export const listReservationsForRange = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("trips")
-      .select("id, network_distribution_id, updated_at, additional_stops, transport_type, ride_requests(service_line,child_care_details), pickup_state, dropoff_state, pickup_timezone, dropoff_timezone, regional_time_events, pickup_date, pickup_time, appointment_time, patient_first_name, patient_last_name, pickup_city, dropoff_city, needs_wheelchair, driver_id, vehicle_id, estimated_pickup_at, estimated_dropoff_at, estimated_duration_seconds, scheduled_start_time, assignment_end_time, status, reservation_state, pickup_county, communication_timezone")
+      .select("id, network_distribution_id, updated_at, additional_stops, transport_type, ride_requests(service_line,child_care_details), pickup_state, dropoff_state, pickup_timezone, dropoff_timezone, regional_time_events, pickup_date, pickup_time, appointment_time, patient_first_name, patient_last_name, pickup_city, dropoff_city, needs_wheelchair, driver_id, vehicle_id, estimated_pickup_at, estimated_dropoff_at, estimated_duration_seconds, scheduled_start_time, assignment_end_time, status, reservation_state, pickup_county, communication_timezone, round_trip, return_date, return_pickup_time, return_dropoff_time, pickup_address, dropoff_address")
       .not("status", "in", "(completed,canceled,cancelled,no_show)")
-      .gte("pickup_date", data.start).lte("pickup_date", data.end)
+      .or(`and(pickup_date.gte.${data.start},pickup_date.lte.${data.end}),and(return_date.gte.${data.start},return_date.lte.${data.end})`)
       .order("pickup_date").order("pickup_time");
     if (error) throw error;
     return (rows ?? []).map((r: any) => ({ ...r, assigned_driver_id: r.driver_id, scheduled_start_time: r.scheduled_start_time ?? r.pickup_time }));
