@@ -94,6 +94,8 @@ export function ScheduleCalendarPanel() {
   const legShown = (l: ScheduleLeg) => (fVehicle === "all" || (fVehicle === "none" ? !l.vehicleId : l.vehicleId === fVehicle)) && (fStatus === "all" || legStatus(l) === fStatus);
   const shownUnscheduled = unscheduled.filter(legShown);
   const shownBoard = board.filter(d => (fDriver === "all" || d.id === fDriver) && (!activeOnly || !d.raw?.status || d.raw.status === "active" || legs.some(l => l.driverId === d.id)) && (!hideEmpty || legs.some(l => l.driverId === d.id && legShown(l))));
+  // Visible pool only; `pool` stays complete for pickers and eligibility. Status/Hide Empty don't apply: pool drivers hold no legs today.
+  const shownPool = pool.filter(d => (fDriver === "all" || d.id === fDriver) && (!activeOnly || !d.raw?.status || d.raw.status === "active") && (fVehicle === "all" || (fVehicle === "none" ? !d.raw?.primary_vehicle_id : d.raw?.primary_vehicle_id === fVehicle)));
   const legStatuses = [...new Set(legs.map(legStatus))].sort();
   const startH = Math.min(6, ...legs.map(l => Math.floor((toMin(l.start) ?? 600) / 60)));
   const endH = Math.max(20, ...legs.map(l => Math.ceil((toMin(l.end) ?? 0) / 60)));
@@ -189,22 +191,22 @@ export function ScheduleCalendarPanel() {
           <MiniMonth value={date} onPick={setDate} />
         </section>
         <section className="sched-panel" aria-label="Available drivers" onDragOver={e => { if (e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(COLUMN_MIME); if (id) { e.preventDefault(); void removeFromBoard(id); } }}>
-          <h3 className="ds-label text-ds-primary">Available drivers ({pool.filter(d => !d.reason).length})</h3>
+          <h3 className="ds-label text-ds-primary">Available drivers ({shownPool.filter(d => !d.reason).length})</h3>
           <ul className="sched-pool" onPointerDown={e => { if (e.pointerType !== "mouse" || (e.target as HTMLElement).closest("[data-pool-driver]")) return; poolPan.current = { x: e.clientX, left: e.currentTarget.scrollLeft }; }}
             onPointerMove={e => { if (poolPan.current) e.currentTarget.scrollLeft = poolPan.current.left - (e.clientX - poolPan.current.x); }} onPointerUp={() => (poolPan.current = null)} onPointerLeave={() => (poolPan.current = null)}>
-            {pool.map(d => <li key={d.id} draggable={!d.reason} tabIndex={0} data-pool-driver={d.id} data-kind={d.kind} aria-disabled={!!d.reason} aria-label={`${d.name}, ${DRIVER_KIND_LABEL[d.kind]}, ${d.reason ?? "available"}. Press Enter to add to the board.`}
+            {shownPool.map(d => <li key={d.id} draggable={!d.reason} tabIndex={0} data-pool-driver={d.id} data-kind={d.kind} aria-disabled={!!d.reason} aria-label={`${d.name}, ${DRIVER_KIND_LABEL[d.kind]}, ${d.reason ?? "available"}. Press Enter to add to the board.`}
               onKeyDown={e => { if (d.reason) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void addToBoard(d.id); } }} onDoubleClick={() => { if (!d.reason) void addToBoard(d.id); }}
               onDragStart={e => { if (d.reason) { e.preventDefault(); return; } e.dataTransfer.setData(DRIVER_MIME, d.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(e.currentTarget, 16, 16); }} className="sched-pool-card" title={d.reason ? `Unavailable: ${d.reason}` : undefined}>
               {d.reason ? <Ban className="size-3.5 text-ds-error" aria-hidden="true" /> : <GripVertical className="size-4 sched-grip" aria-hidden="true" />}<span className="grid min-w-0"><span className="block truncate font-semibold">{d.name}</span><span className="block truncate ds-caption">{d.reason ? `Unavailable · ${d.reason}` : d.city ?? "City not on file"}</span></span>
             </li>)}
-            {!pool.length && <li className="ds-caption">Every available driver is on the board.</li>}
+            {!shownPool.length && <li className="ds-caption">{pool.length ? "No available drivers match these filters." : "Every available driver is on the board."}</li>}
           </ul>
         </section>
       </div>
 
       <div className="sched-filters" role="group" aria-label="Board filters">
         <select aria-label="Filter by vehicle" className="sched-filter" value={fVehicle} onChange={e => setFVehicle(e.target.value)}><option value="all">All Vehicles</option><option value="none">No vehicle</option>{vehicles.filter(v => !activeOnly || !v.status || v.status === "active").map(v => <option key={v.id} value={v.id}>{v.name ?? "Vehicle"}</option>)}</select>
-        <select aria-label="Filter by driver" className="sched-filter" value={fDriver} onChange={e => setFDriver(e.target.value)}><option value="all">All Drivers</option>{board.map(d => <option key={d.id} value={d.id}>{d.name || "Driver"}</option>)}</select>
+        <select aria-label="Filter by driver" className="sched-filter" value={fDriver} onChange={e => setFDriver(e.target.value)}><option value="all">All Drivers</option>{all.map(d => <option key={d.id} value={d.id}>{d.name || "Driver"}</option>)}</select>
         <select aria-label="Filter by status" className="sched-filter" value={fStatus} onChange={e => setFStatus(e.target.value)}><option value="all">All Statuses</option>{legStatuses.map(s => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}</select>
         <label className="sched-filter sched-filter-check"><input type="checkbox" checked={hideEmpty} onChange={e => setHideEmpty(e.target.checked)} />Hide Empty Drivers</label>
         <label className="sched-filter sched-filter-check"><input type="checkbox" checked={activeOnly} onChange={e => setActiveOnly(e.target.checked)} />Active Only</label>
