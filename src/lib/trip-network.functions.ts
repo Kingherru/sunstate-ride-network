@@ -124,7 +124,7 @@ export const verifyNetworkBase = createServerFn({method:'POST'}).middleware([req
  .inputValidator((i:unknown)=>z.object({workspace_id:z.string().uuid(),address:z.string().trim().min(1).max(300),lat:z.number().min(-90).max(90),lng:z.number().min(-180).max(180),services:z.array(z.enum(['ambulatory','wheelchair','stretcher'])).min(1)}).parse(i))
  .handler(async({data,context})=>{const {error}=await context.supabase.rpc('network_set_service_base',{_workspace:data.workspace_id,_address:data.address,_lat:data.lat,_lng:data.lng,_services:data.services});if(error)throw new Error(error.message);return {ok:true};});
 export type OfferSafeDetail = {
-  offer_version?:string;pilot_reason?:string;match_explanation?:string[];sender_business?:string;activity_revision?:number;can_message?:boolean;pickup_timezone?:string;
+  offer_version?:string;pilot_reason?:string;match_explanation?:string[];sender_business?:string;sender_mfn_id?:string|null;activity_revision?:number;can_message?:boolean;pickup_timezone?:string;
   offer_mfn_id: string; status: string; viewer: 'sender' | 'receiver'; distribution_stage_miles: number | null; distribution_status: string;
   stages: { radius_miles: number; sent_at: string }[]; versions: { side: string; action: string; amount_cents: number | null; created_at: string }[];
   events: { event_type: string; created_at: string }[]; latest_negotiation: { side: string; action: string; amount_cents: number | null; created_at: string } | null;

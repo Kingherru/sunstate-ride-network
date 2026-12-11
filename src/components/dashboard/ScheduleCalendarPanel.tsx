@@ -18,6 +18,8 @@ import { ReservationReviewDialog } from "@/components/dashboard/ReservationRevie
 import { usePortalPreview, usePortalQuery } from "@/components/portal/preview-data";
 import { MiniMonth } from "@/components/portal/MiniMonth";
 import { DsButton } from "@/components/ds/controls";
+import { placeLabel } from "@/lib/place-label";
+import { ShareTripControl } from "@/components/portal/TripNetwork";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const RESV_DND_MIME = "application/x-reservation-id";
@@ -82,6 +84,9 @@ export function ScheduleCalendarPanel() {
   const demoCols = preview.active && typeof window !== "undefined" ? Math.min(150, Number(new URLSearchParams(window.location.search).get("demoColumns") ?? 0) || 0) : 0;
   const synthetic: BoardDriver[] = Array.from({ length: demoCols }, (_, i) => ({ id: `preview-col-${i}`, name: `Demo Driver ${i + 1}`, city: "Orlando", kind: i % 3 === 1 ? "contractor" : "provider", vehicle: null, reason: null, raw: { status: "active", availability: { mode: "flexible" } } }));
   const all = [...own, ...partners, ...synthetic];
+  // Known only when every own driver with a state on file shares one; otherwise no Out of state label.
+  const ownStates = [...new Set(own.map(d => d.raw?.state).filter(Boolean).map((x: string) => x.toUpperCase()))];
+  const homeState = ownStates.length === 1 ? ownStates[0]! : null;
   const persisted = ((rosterQ.data ?? []) as { driver_id: string }[]).map(r => r.driver_id);
   const saved = (layoutQ.data as { order: string[]; vehicles: Record<string, string | null> } | undefined);
   const local = order[date] ?? saved?.order ?? [];
@@ -130,6 +135,7 @@ export function ScheduleCalendarPanel() {
   function moveColumn(from: string, to: string) { const cur = boardIds.filter(x => x !== from); const b = boardIds.indexOf(to), a = boardIds.indexOf(from); if (a < 0 || b < 0) return; cur.splice(cur.indexOf(to) + (a < b ? 1 : 0), 0, from); void saveLayout(cur); }
 
   /** Shared by mouse/touch drops and the details controls. Overlaps save with a warning; off duty, time off and vehicle rules block. */
+  const [referralDraft, setReferralDraft] = useState<{ tripId: string; legId: string; partner: string } | null>(null);
   async function placeLeg(legId: string, driverId: string | null) {
     setCarry(null);
     const leg = legs.find(l => l.id === legId); if (!leg || busy) return;
@@ -141,7 +147,11 @@ export function ScheduleCalendarPanel() {
       if (d.reason) { toast.error(`${d.name}: ${d.reason}. Previous placement unchanged.`); return; }
       if (!next.start || !next.end) { toast.error("Review this leg’s times in the booking before scheduling."); return; }
       if (d.kind !== "referral" && !onShift(d.raw, new Date(date + "T12:00:00").getDay(), [toMin(next.start)!, toMin(next.end)!])) { toast.error(`${d.name} is off duty at ${time(next.start)}. Previous placement unchanged.`); return; }
-      if (d.kind === "referral" && !preview.active) { toast.error("Shared partner drivers are visible for availability only. Send this booking through Network referrals to use them."); return; }
+      if (d.kind === "referral") {
+        // Never assigns: opens the existing referral review for this one leg; the partner assigns after accepting.
+        if (leg.referredOut || (leg.performingWorkspaceId && leg.performingWorkspaceId !== workspaceId) || (!leg.legId && !preview.active)) { toast.error("Only your own scheduled legs can be referred. Previous placement unchanged."); return; }
+        setReferralDraft({ tripId: leg.tripId, legId: leg.legId ?? leg.id, partner: d.name }); return;
+      }
     }
     // Day-only column vehicle first, then the leg's own vehicle when staying with the same driver, then the driver's default.
     const vehicleId = driverId ? (vehicleFor[driverId] ?? (leg.driverId === driverId ? leg.vehicleId : null) ?? d?.raw?.primary_vehicle_id ?? null) : null;
@@ -196,8 +206,9 @@ export function ScheduleCalendarPanel() {
             onPointerMove={e => { if (poolPan.current) e.currentTarget.scrollLeft = poolPan.current.left - (e.clientX - poolPan.current.x); }} onPointerUp={() => (poolPan.current = null)} onPointerLeave={() => (poolPan.current = null)}>
             {shownPool.map(d => <li key={d.id} draggable={!d.reason} tabIndex={0} data-pool-driver={d.id} data-kind={d.kind} aria-disabled={!!d.reason} aria-label={`${d.name}, ${DRIVER_KIND_LABEL[d.kind]}, ${d.reason ?? "available"}. Press Enter to add to the board.`}
               onKeyDown={e => { if (d.reason) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void addToBoard(d.id); } }} onDoubleClick={() => { if (!d.reason) void addToBoard(d.id); }}
-              onDragStart={e => { if (d.reason) { e.preventDefault(); return; } e.dataTransfer.setData(DRIVER_MIME, d.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(e.currentTarget, 16, 16); }} className="sched-pool-card" title={d.reason ? `Unavailable: ${d.reason}` : undefined}>
-              {d.reason ? <Ban className="size-3.5 text-ds-error" aria-hidden="true" /> : <GripVertical className="size-4 sched-grip" aria-hidden="true" />}<span className="grid min-w-0"><span className="block truncate font-semibold">{d.name}</span><span className="block truncate ds-caption">{d.reason ? `Unavailable · ${d.reason}` : d.city ?? "City not on file"}</span></span>
+              onDragStart={e => { if (d.reason) { e.preventDefault(); return; } e.dataTransfer.setData(DRIVER_MIME, d.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(e.currentTarget, 16, 16); }} className="sched-pool-card" title={d.reason ? `Unavailable: ${d.reason}` : undefined}
+              onDragOver={e => { if (d.kind === "referral" && !d.reason && e.dataTransfer.types.includes(LEG_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(LEG_MIME); if (d.kind === "referral" && id) { e.preventDefault(); e.stopPropagation(); void placeLeg(id, d.id); } }}>
+              {d.reason ? <Ban className="size-3.5 text-ds-error" aria-hidden="true" /> : <GripVertical className="size-4 sched-grip" aria-hidden="true" />}<span className="grid min-w-0"><span className="block truncate font-semibold">{d.name}</span>{d.reason ? <span className="block truncate ds-caption">{`Unavailable · ${d.reason}`}</span> : <PlaceLabel d={d} homeState={homeState} />}</span>
             </li>)}
             {!shownPool.length && <li className="ds-caption">{pool.length ? "No available drivers match these filters." : "Every available driver is on the board."}</li>}
           </ul>
@@ -226,7 +237,7 @@ export function ScheduleCalendarPanel() {
             onPointerUp={() => (pan.current = null)} onPointerLeave={() => (pan.current = null)}>
             <div className="sched-grid" style={{ gridTemplateColumns: `var(--sched-time) repeat(${shownBoard.length + 1}, minmax(var(--sched-col), 1fr))` }}>
               <div className="sched-corner" />
-              {shownBoard.map(d => <DriverHeader key={d.id} d={d} dayVehicle={vehicleFor[d.id] ? vehicleLabel(vehicleFor[d.id]) : null} legCount={legs.filter(l => l.driverId === d.id).length} onSwap={moveColumn} onRemove={() => removeFromBoard(d.id)} onPlace={carry ? () => void placeLeg(carry, d.id) : undefined} />)}
+              {shownBoard.map(d => <DriverHeader key={d.id} d={d} homeState={homeState} dayVehicle={vehicleFor[d.id] ? vehicleLabel(vehicleFor[d.id]) : null} legCount={legs.filter(l => l.driverId === d.id).length} onSwap={moveColumn} onRemove={() => removeFromBoard(d.id)} onPlace={carry ? () => void placeLeg(carry, d.id) : undefined} />)}
               <div className="sched-head is-empty" data-kind="empty" onDragOver={e => { if (e.dataTransfer.types.includes(DRIVER_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(DRIVER_MIME); if (id) { e.preventDefault(); void addToBoard(id); } }}><button type="button" className="sched-empty-pick" onClick={() => setPicker(true)} aria-label="Choose a driver and vehicle for a new column"><span className="ds-caption font-semibold">+ Add driver</span><span className="ds-caption">or drag one here</span></button></div>
               <div className="sched-times" style={{ height: hours.length * HOUR_PX }}>{hours.map(h => <span key={h} style={{ height: HOUR_PX }}>{time(`${String(h).padStart(2, "0")}:00`)}</span>)}</div>
               {shownBoard.map(d => <div key={d.id} data-driver-column={d.id} className="sched-col" style={{ height: hours.length * HOUR_PX }} onDragOver={e => { if (!e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => dropOnColumn(e, d.id)}>
@@ -247,12 +258,17 @@ export function ScheduleCalendarPanel() {
       <LegDetails key={current?.id ?? "none"} leg={current} trips={trips} legs={legs} board={board} pool={pool} overlap={current ? overlaps.get(current.id) : undefined} preferred={current ? preferred(current) : null} time={time} busy={busy} preview={preview.active}
         onClose={() => setOpenLeg(null)} onEdit={() => current && void openEdit(current.tripId)}
         onCancelBooking={async () => { if (!current) return; if (preview.active) { toast.info("Preview only — no booking was canceled."); setOpenLeg(null); return; } try { await cancelFn({ data: { trip_id: current.tripId, status: "canceled", reason: "Canceled from Schedule" } }); toast.success("Booking canceled"); refresh(); setOpenLeg(null); } catch (e) { toast.error(e instanceof Error ? e.message : "You do not have permission to cancel this booking."); } }} />
+      {referralDraft && <ShareTripControl key={referralDraft.legId} tripId={referralDraft.tripId} legIds={[referralDraft.legId]} partnerName={referralDraft.partner} defaultOpen onClosed={() => { setReferralDraft(null); refresh(); }} />}
       {editRow && <ReservationReviewDialog row={editRow} open startEditing canApprove onOpenChange={v => { if (!v) { setEditRow(null); refresh(); } }} />}
     </div>
   );
 }
 
-function DriverHeader({ d, dayVehicle, legCount, onSwap, onRemove, onPlace }: { d: BoardDriver; dayVehicle: string | null; legCount: number; onSwap: (a: string, b: string) => void; onRemove: () => void; onPlace?: (() => void) | undefined }) {
+function PlaceLabel({ d, homeState }: { d: BoardDriver; homeState: string | null }) {
+  const x = placeLabel(d.city, d.raw?.state, homeState);
+  return <span className="block truncate ds-caption" title={x.tip}>{x.place}{x.out && <> | <strong>Out of state</strong></>}</span>;
+}
+function DriverHeader({ d, dayVehicle, legCount, onSwap, onRemove, onPlace, homeState = null }: { homeState?: string | null; d: BoardDriver; dayVehicle: string | null; legCount: number; onSwap: (a: string, b: string) => void; onRemove: () => void; onPlace?: (() => void) | undefined }) {
   const [open, setOpen] = useState(false);
   return <div className="sched-head" data-kind={d.kind} draggable onDragStart={e => { e.dataTransfer.setData(COLUMN_MIME, d.id); e.dataTransfer.effectAllowed = "move"; }}
     onDragOver={e => { if (e.dataTransfer.types.includes(COLUMN_MIME)) e.preventDefault(); }} onDrop={e => { const id = e.dataTransfer.getData(COLUMN_MIME); if (id && id !== d.id) { e.preventDefault(); onSwap(id, d.id); } }}>
@@ -261,7 +277,7 @@ function DriverHeader({ d, dayVehicle, legCount, onSwap, onRemove, onPlace }: { 
         <button type="button" aria-label={`Vehicle and classification for ${d.name}`} aria-expanded={open} onClick={() => setOpen(true)} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}><List className="size-3.5" /></button>
         {open && <span role="tooltip" className="sched-tip"><strong>{DRIVER_KIND_LABEL[d.kind]}</strong><br />{d.kind === "referral" ? "Vehicle details are not shared by the partner" : dayVehicle ? `Today's vehicle: ${dayVehicle}` : d.vehicle ? `Vehicle: ${d.vehicle}` : "No vehicle assigned"}{legCount === 0 && <><br /><button type="button" className="underline" onMouseDown={e => e.preventDefault()} onClick={onRemove}>Remove from board</button></>}</span>}
       </span></div>
-    <span className="block truncate ds-caption">{d.city ?? "City not on file"}</span>
+    <PlaceLabel d={d} homeState={homeState} />
   </div>;
 }
 

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@tanstack/react-router";
+import { useSearch, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Search, MapPin, BookmarkPlus, BookmarkCheck, Phone, Mail, Truck, CheckCircle2, MessageSquare, ArrowLeft, Clock, IdCard } from "lucide-react";
 import { usePortalPreview, usePortalQuery, previewBlocked } from "@/components/portal/preview-data";
@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 function capabilityLabels(types: string[]) {
   return Array.from(new Set(types.map((s) => /ambulatory|^amb$/i.test(s) ? "Ambulatory" : /wheelchair|^wc$/i.test(s) ? "Wheelchair" : /gurney|stretcher|^str$/i.test(s) ? "Gurney/Stretcher" : /delivery/i.test(s) ? "Medical Delivery" : /pickup|drop.?off/i.test(s) ? "Pickup and Drop-off" : s)));
 }
-export function ProviderDirectory({ savedOnly = false, onSelect, providerOperations=false, initialSelectedId=null }: { initialSelectedId?: string | null; savedOnly?: boolean; onSelect?: (v: NetworkProviderRow) => void;providerOperations?:boolean }) {
+export function ProviderDirectory({ savedOnly = false, onSelect, providerOperations=false, initialSelectedId=null, initialMfn=null }: { initialMfn?: string | null; initialSelectedId?: string | null; savedOnly?: boolean; onSelect?: (v: NetworkProviderRow) => void;providerOperations?:boolean }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listNetworkProviders);
   const saveFn = useServerFn(saveNetworkProvider);
@@ -35,6 +35,8 @@ export function ProviderDirectory({ savedOnly = false, onSelect, providerOperati
   const startFn = useServerFn(startOrOpenConversation);
   const navigate = useNavigate();
   const preview = usePortalPreview();
+  const previewSearch = useSearch({ strict: false }) as { provider?: string };
+  const previewLinked = typeof previewSearch.provider === 'string' && /^MFN-[A-Z]-/.test(previewSearch.provider) ? previewSearch.provider : null;
 
   const [search, setSearch] = useState("");
   const [serviceType, setServiceType] = useState("");
@@ -117,6 +119,11 @@ export function ProviderDirectory({ savedOnly = false, onSelect, providerOperati
   }
 
   const rows = q.data ?? [];
+  const linkedMfn = initialMfn ?? previewLinked;
+  // A linked business opens its profile once; the in-panel Back keeps the current filters.
+  const [linkedDone, setLinkedDone] = useState(false);
+  useEffect(() => { if (!linkedMfn || linkedDone || !q.data) return; const hit = rows.find(r => r.mfn_id === linkedMfn); if (hit) setSelectedId(hit.workspace_id); setLinkedDone(true); }, [linkedMfn, linkedDone, q.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const linkedMissing = !!linkedMfn && linkedDone && !rows.some(r => r.mfn_id === linkedMfn);
   const selected = rows.find((r) => r.workspace_id === selectedId) ?? null;
 
   const listPanel = (
@@ -209,6 +216,7 @@ export function ProviderDirectory({ savedOnly = false, onSelect, providerOperati
   return (
     <div className="space-y-4">
       {!onSelect && providerOperations && <aside className="rounded-ds bg-ds-sky p-3 text-ds-primary"><h3 className="ds-label uppercase mb-2">Network reminder</h3><p className="ds-support">Accept only trips you can complete. Keep trip status and payment responsibilities current.</p></aside>}
+      {linkedMissing && <p role="status" className="ds-support">This business is not listed in the Provider Directory with the current filters.</p>}
       {/* Desktop: list left, profile right. Mobile: list first, profile replaces it. */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <div className={cn(selected && "hidden lg:block")}>{listPanel}</div>

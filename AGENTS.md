@@ -45,3 +45,4 @@
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
+- Schedule drops onto shared partner drivers never assign; they open ShareTripControl prefilled with that one leg (manual confirmation, existing prepare_leg_referral). Sender links use the workspace MFN display ID into the Network Provider Directory tab. Why: partners control their own assignment and IDs never authorize.

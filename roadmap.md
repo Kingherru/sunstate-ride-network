@@ -664,3 +664,9 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 ## Dec 8 corrections pass
 - Done: assignment-only placement, compact ticks, slimmer leg details, per-leg booking payouts (edit window), W-2 pay settings/approved hours, Referrals Completed + Connections tabs.
 - Done: New Booking per-leg payouts before first save (auto-retry + manual retry), provider rate report includes approved W-2 hours without double count. Smoke-tested in admin preview.
+
+# Referral pass #6/#7/#11 (Dec 11)
+- [x] #7 Leg dropped on a shared partner driver (column or Available list) opens the existing referral review prefilled for that one leg with the partner named; City, ST | Out of state label (unknown → no label).
+- [x] #11 Sender business links (received offer details, sent rows) open the Network Provider Directory tab in the same tab; Back returns to the list.
+- [ ] #6 Isolated end-to-end run of send → accept → partner assign → complete → one settlement: blocked (no isolated full database; synthetic sign-in accounts not allowed). Partner-only targeted send needs a database change (owner decision).
+- [ ] Checklist #4–#5 follow-ups tracked separately (not part of this pass).
