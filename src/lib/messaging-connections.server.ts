@@ -30,7 +30,7 @@ export async function findRecipients(admin: any, workspaceId: string, query: str
 /** Finds the open thread or creates one, only for an active connection. */
 export async function startConnected(admin: any, sender: string, target: string, userId: string) {
   if (sender === target) throw new Error("A workspace cannot message itself.");
-  if (!(await connectedCandidates(admin, sender)).some((c) => c.workspaceId === target)) throw new Error("That account isn't an active connection.");
+  if (!(await connectedCandidates(admin, sender)).some((c: { workspaceId: string }) => c.workspaceId === target)) throw new Error("That account isn't an active connection.");
   const { data: id, error } = await admin.rpc("find_or_create_workspace_conversation", { _sender_ws: sender, _target_ws: target, _created_by: userId, _source: "network_profile" });
   if (error || !id) throw new Error("Could not start that conversation.");
   return { ok: true as const, conversationId: id as string };
