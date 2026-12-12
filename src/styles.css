@@ -1251,3 +1251,10 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .sched-filter-check{display:inline-flex;gap:.4rem;align-items:center;cursor:pointer}
 .theme-portal .sched-filter-check input{accent-color:#13335A}
 @media (max-width:767px){.theme-portal .sched-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* #19 shared button-shaped content tabs (all portals). */
+.theme-portal .portal-tabs .portal-tab[aria-selected="false"] { background: #F3F7FB; border: 1px solid #DCE7F2; color: var(--ds-text-2); }
+.theme-portal .portal-tabs .portal-tab[aria-selected="false"]:hover { background: #EBF1F8; border-color: #D2E0EE; color: var(--ds-primary); }
+.theme-portal .portal-tabs .portal-tab[aria-selected="true"] { background: var(--ds-primary); border: 1px solid var(--ds-primary); color: var(--ds-on-primary); }
+.theme-portal .portal-tabs .portal-tab:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; box-shadow: 0 0 0 1px #fff inset; }
+.theme-portal .portal-tabs .portal-tab { min-height: 2.75rem; }

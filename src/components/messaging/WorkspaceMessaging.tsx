@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Archive, ArchiveRestore, Send, Search } from "lucide-react";
+import { NewMessageLookup } from "./NewMessageLookup";
 import { DsButton } from "@/components/ds/controls";
 import {
   listMyMessagingWorkspaces, listConversations, getConversation, sendMessage, markRead, archiveConversation,
@@ -137,12 +138,13 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, initialConvers
             </label>
           )}
         </div>
+        {mode === "portal" && !readOnly && <NewMessageLookup workspaceId={effectiveWorkspaceId} demo={!!demo} onOpen={id => { setSelected(id); qc.invalidateQueries({ queryKey: ["workspace-conversations"] }); }} />}
         <DsButton size="sm" variant="secondary" disabled={reading || !conversations.some(c=>c.unreadCount>0)} onClick={()=>onRead()}>Mark all as read</DsButton>
         <div className="portal-search"><Search className="size-4" aria-hidden /><input aria-label="Search workspace conversations" placeholder="Search accounts, senders, messages…" value={search} onChange={(e) => setSearch(e.target.value)} className="portal-input w-full" /></div>
         <div className="max-h-[36rem] divide-y divide-ds-border overflow-y-auto rounded-ds-sm border border-ds-border">
           {!demo && convosQuery.isLoading && <p className="ds-support p-3">Loading…</p>}
           {(wsQuery.isError || convosQuery.isError) && <p role="alert" className="ds-support p-3 text-ds-error">Conversations couldn't load. Please try again.</p>}
-          {(demo || !convosQuery.isLoading) && conversations.length === 0 && <p className="ds-support p-3">{search ? "No conversations match your search." : "No conversations yet. Use Message provider in the Provider Network directory to start one."}</p>}
+          {(demo || !convosQuery.isLoading) && conversations.length === 0 && <p className="ds-support p-3">{search ? "No conversations match your search." : "No conversations yet. Use New Message to contact an active connection."}</p>}
           {conversations.map((c) => (
             <DsButton variant="ghost" key={c.id} onClick={() => setSelected(c.id)}
               className={`block h-auto w-full border-b border-ds-border px-3 py-2.5 text-left last:border-b-0 ${selected === c.id ? "bg-ds-sky" : "hover:bg-ds-bg"}`}>

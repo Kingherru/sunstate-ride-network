@@ -44,3 +44,4 @@
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
+- New Message recipient lookup/start (findMessageRecipients/startConnectedConversation) is limited server-side to active accepted account_business_connections with exact email/normalized-phone matching; reuses find_or_create_workspace_conversation. Why: no enumeration of unconnected accounts.
