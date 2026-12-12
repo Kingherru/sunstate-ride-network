@@ -1,3 +1,4 @@
+import { dayVehicleFor, matchesVehicle } from '@/lib/schedule-range-query';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -78,7 +79,7 @@ export function ScheduleCalendarPanel() {
   const vehicles = (vehiclesQ.data ?? []) as any[];
   const vehicleLabel = (id: string | null | undefined) => { const v = vehicles.find(x => x.id === id); return v ? `${v.name ?? "Vehicle"} · ${String(v.vehicle_type ?? v.type ?? "type not recorded").replace(/_/g, " ")}` : null; };
 
-  const own: BoardDriver[] = ((driversQ.data ?? []) as any[]).filter(d => !activeOnly || d.status === "active" || legs.some(l => l.driverId === d.id)).map(d => ({ id: d.id, name: `${d.first_name ?? ""} ${d.last_name ?? ""}`.trim(), city: d.city ?? null, kind: driverKind(d), vehicle: vehicleLabel(d.primary_vehicle_id), reason: driverDayReason(d, date), raw: d }));
+  const own: BoardDriver[] = ((driversQ.data ?? []) as any[]).map(d => ({ id: d.id, name: `${d.first_name ?? ""} ${d.last_name ?? ""}`.trim(), city: d.city ?? null, kind: driverKind(d), vehicle: vehicleLabel(d.primary_vehicle_id), reason: driverDayReason(d, date), raw: d }));
   const partners: BoardDriver[] = ((partnersQ.data ?? []) as any[]).map(p => ({ id: p.driver_id, name: p.display_name, city: p.city, kind: "referral", vehicle: null, reason: null, raw: p }));
   // Preview-only synthetic columns (?demoColumns=N) for wide-board checks; never in live mode.
   const demoCols = preview.active && typeof window !== "undefined" ? Math.min(150, Number(new URLSearchParams(window.location.search).get("demoColumns") ?? 0) || 0) : 0;
@@ -96,11 +97,11 @@ export function ScheduleCalendarPanel() {
   const pool = all.filter(d => !boardIds.includes(d.id));
   const unscheduled = legs.filter(l => !l.driverId || !boardIds.includes(l.driverId));
   const legStatus = (l: ScheduleLeg) => l.status ?? trips.find(t => t.id === l.tripId)?.status ?? "scheduled";
-  const legShown = (l: ScheduleLeg) => (fVehicle === "all" || (fVehicle === "none" ? !l.vehicleId : l.vehicleId === fVehicle)) && (fStatus === "all" || legStatus(l) === fStatus);
-  const shownUnscheduled = unscheduled.filter(legShown);
-  const shownBoard = board.filter(d => (fDriver === "all" || d.id === fDriver) && (!activeOnly || !d.raw?.status || d.raw.status === "active" || legs.some(l => l.driverId === d.id)) && (!hideEmpty || legs.some(l => l.driverId === d.id && legShown(l))));
+  const legShown = (l: ScheduleLeg) => matchesVehicle(fVehicle, l.vehicleId) && (fStatus === "all" || legStatus(l) === fStatus);
+  const shownUnscheduled = unscheduled.filter(l => legShown(l) && (fDriver === "all" || l.driverId === fDriver));
+  const shownBoard = board.filter(d => (fDriver === "all" || d.id === fDriver) && (!activeOnly || !d.raw?.status || d.raw.status === "active" || legs.some(l => l.driverId === d.id)) && (matchesVehicle(fVehicle, dayVehicleFor({ id: d.id, primary_vehicle_id: d.raw?.primary_vehicle_id }, vehicleFor)) || legs.some(l => l.driverId === d.id && legShown(l))) && (!hideEmpty || legs.some(l => l.driverId === d.id && legShown(l))));
   // Visible pool only; `pool` stays complete for pickers and eligibility. Status/Hide Empty don't apply: pool drivers hold no legs today.
-  const shownPool = pool.filter(d => (fDriver === "all" || d.id === fDriver) && (!activeOnly || !d.raw?.status || d.raw.status === "active") && (fVehicle === "all" || (fVehicle === "none" ? !d.raw?.primary_vehicle_id : d.raw?.primary_vehicle_id === fVehicle)));
+  const shownPool = pool.filter(d => (fDriver === "all" || d.id === fDriver) && (!activeOnly || !d.raw?.status || d.raw.status === "active") && matchesVehicle(fVehicle, dayVehicleFor({ id: d.id, primary_vehicle_id: d.raw?.primary_vehicle_id }, vehicleFor)));
   const legStatuses = [...new Set(legs.map(legStatus))].sort();
   const startH = Math.min(6, ...legs.map(l => Math.floor((toMin(l.start) ?? 600) / 60)));
   const endH = Math.max(20, ...legs.map(l => Math.ceil((toMin(l.end) ?? 0) / 60)));
@@ -135,7 +136,7 @@ export function ScheduleCalendarPanel() {
   function moveColumn(from: string, to: string) { const cur = boardIds.filter(x => x !== from); const b = boardIds.indexOf(to), a = boardIds.indexOf(from); if (a < 0 || b < 0) return; cur.splice(cur.indexOf(to) + (a < b ? 1 : 0), 0, from); void saveLayout(cur); }
 
   /** Shared by mouse/touch drops and the details controls. Overlaps save with a warning; off duty, time off and vehicle rules block. */
-  const [referralDraft, setReferralDraft] = useState<{ tripId: string; legId: string; partner: string } | null>(null);
+  const [referralDraft, setReferralDraft] = useState<{ tripId: string; legId: string; partner: string; partnerWorkspaceId: string } | null>(null);
   async function placeLeg(legId: string, driverId: string | null) {
     setCarry(null);
     const leg = legs.find(l => l.id === legId); if (!leg || busy) return;
@@ -150,11 +151,12 @@ export function ScheduleCalendarPanel() {
       if (d.kind === "referral") {
         // Never assigns: opens the existing referral review for this one leg; the partner assigns after accepting.
         if (leg.referredOut || (leg.performingWorkspaceId && leg.performingWorkspaceId !== workspaceId) || (!leg.legId && !preview.active)) { toast.error("Only your own scheduled legs can be referred. Previous placement unchanged."); return; }
-        setReferralDraft({ tripId: leg.tripId, legId: leg.legId ?? leg.id, partner: d.name }); return;
+        if (!d.raw?.partner_workspace_id) { toast.error("The receiving provider is unavailable. No referral prepared."); return; }
+        setReferralDraft({ tripId: leg.tripId, legId: leg.legId ?? leg.id, partner: d.name, partnerWorkspaceId: d.raw.partner_workspace_id }); return;
       }
     }
     // Day-only column vehicle first, then the leg's own vehicle when staying with the same driver, then the driver's default.
-    const vehicleId = driverId ? (vehicleFor[driverId] ?? (leg.driverId === driverId ? leg.vehicleId : null) ?? d?.raw?.primary_vehicle_id ?? null) : null;
+    const vehicleId = driverId ? (Object.prototype.hasOwnProperty.call(vehicleFor, driverId) ? dayVehicleFor({ id: driverId }, vehicleFor) : (leg.driverId === driverId ? leg.vehicleId : null) ?? d?.raw?.primary_vehicle_id ?? null) : null;
     if (vehicleId) { const clash = vehicleClashes({ ...leg, start: next.start, end: next.end, date: leg.date }, vehicleId, legs); if (clash.length) { toast.error(`Vehicle ${vehicleLabel(vehicleId) ?? ""} is already booked ${clash.map(c => `${time(c.start)}–${time(c.end)}`).join(", ")}. Choose another vehicle for this column. Previous placement unchanged.`); return; } }
     const row: LegRow = { trip_id: leg.tripId, leg_key: leg.key, leg_date: leg.date, driver_id: driverId, vehicle_id: vehicleId, start_time: next.start, end_time: next.end };
     const pref = driverId ? preferred(leg) : null;
@@ -258,7 +260,7 @@ export function ScheduleCalendarPanel() {
       <LegDetails key={current?.id ?? "none"} leg={current} trips={trips} legs={legs} board={board} pool={pool} overlap={current ? overlaps.get(current.id) : undefined} preferred={current ? preferred(current) : null} time={time} busy={busy} preview={preview.active}
         onClose={() => setOpenLeg(null)} onEdit={() => current && void openEdit(current.tripId)}
         onCancelBooking={async () => { if (!current) return; if (preview.active) { toast.info("Preview only — no booking was canceled."); setOpenLeg(null); return; } try { await cancelFn({ data: { trip_id: current.tripId, status: "canceled", reason: "Canceled from Schedule" } }); toast.success("Booking canceled"); refresh(); setOpenLeg(null); } catch (e) { toast.error(e instanceof Error ? e.message : "You do not have permission to cancel this booking."); } }} />
-      {referralDraft && <ShareTripControl key={referralDraft.legId} tripId={referralDraft.tripId} legIds={[referralDraft.legId]} partnerName={referralDraft.partner} defaultOpen onClosed={() => { setReferralDraft(null); refresh(); }} />}
+      {referralDraft && <ShareTripControl key={referralDraft.legId} tripId={referralDraft.tripId} legIds={[referralDraft.legId]} partnerName={referralDraft.partner} partnerWorkspaceId={referralDraft.partnerWorkspaceId} defaultOpen onClosed={() => { setReferralDraft(null); refresh(); }} />}
       {editRow && <ReservationReviewDialog row={editRow} open startEditing canApprove onOpenChange={v => { if (!v) { setEditRow(null); refresh(); } }} />}
     </div>
   );
@@ -329,7 +331,7 @@ function LegDetails({ leg, trips, legs, board, pool, overlap, preferred, time, p
         {preferred && <p className="ds-caption">Patient preference (advisory): {preferred.name}</p>}
         {siblings.length > 1 && <p className="ds-caption">Other legs keep their own placement: {siblings.filter(s => s.id !== leg.id).map(s => `Leg ${s.index + 1} ${time(s.start)}`).join(" · ")}</p>}
         <div className="flex flex-wrap gap-2">
-          <DsButton size="sm" variant="ghost" onClick={onEdit}>Open booking to edit</DsButton>
+          {trip && <DsButton size="sm" variant="ghost" onClick={onEdit}>Open booking to edit</DsButton>}
         </div>
         <LegCompletion leg={leg} preview={preview} />
         <div className="border-t border-ds-border pt-3">
@@ -379,7 +381,7 @@ function ColumnPicker({ open, onClose, drivers, vehicles, onPick }: { open: bool
           <option value="">{pick?.kind === "referral" ? "Partner vehicle (not shared)" : "Driver's usual vehicle"}</option>
           {vehicles.map(v => <option key={v.id} value={v.id}>{v.name ?? "Vehicle"} · {String(v.vehicle_type ?? v.type ?? "type not recorded").replace(/_/g, " ")}</option>)}
         </select></label>
-      <div className="flex justify-end gap-2"><DsButton type="button" variant="ghost" onClick={onClose}>Cancel</DsButton><DsButton type="button" disabled={!pick || !!pick.reason} onClick={() => pick && onPick(pick.id, vehicle || null)}>Add column</DsButton></div>
+      <div className="flex justify-end gap-2"><DsButton type="button" variant="ghost" onClick={onClose}>Cancel</DsButton><DsButton type="button" disabled={!pick || !!pick.reason} onClick={() => pick && onPick(pick.id, vehicle || pick.raw?.primary_vehicle_id || null)}>Add column</DsButton></div>
     </DialogContent>
   </Dialog>;
 }

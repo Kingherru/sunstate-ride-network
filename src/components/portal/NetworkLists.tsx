@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { useRouteContext } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { DsButton } from '@/components/ds/controls';
+import { DsButton, DsField, DsSelect } from '@/components/ds/controls';
 import { StatusPill } from '@/components/ds/status';
 import { SegTabs } from './SegTabs';
 import { usePortalPreview, usePortalQuery } from './preview-data';
@@ -11,7 +11,7 @@ import { useRequestDetails } from './request-detail-context';
 import { listReferredLegs } from '@/lib/schedule-legs.functions';
 import { completedReferrals, networkReferralRows, tripTypeLabel, todaysReferredLegs, localDateKey, type NetworkReferralRow } from '@/lib/network-referrals';
 import { listNetworkOffers, listNetworkActivity, type NetworkOffer, type NetworkActivity } from '@/lib/trip-network.functions';
-import { OfferResponse } from './TripNetwork';
+import { OfferResponse, BusinessDirectoryLink } from './TripNetwork';
 import { getAccountConnections, manageConnectionInvitation } from '@/lib/account-connections.functions';
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -63,13 +63,20 @@ export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 
   const offers = usePortalQuery({ queryKey: ['network-offers'], queryFn: () => lo() });
   const acts = usePortalQuery({ queryKey: ['network-activity'], queryFn: () => la() });
   const legs = usePortalQuery({ queryKey: ['referred-legs', ws], queryFn: () => ll({ data: { workspaceId: ws! } }), enabled: !!ws && mode === 'completed' });
+  const [filter, setFilterState] = useState('all');
+  const filterKey = `network-referral-filter:${mode}`;
+  useEffect(() => { try { setFilterState(sessionStorage.getItem(filterKey) || 'all'); } catch { /* optional preference */ } }, [filterKey]);
+  const setFilter = (v: string) => { setFilterState(v); try { sessionStorage.setItem(filterKey, v); } catch { /* optional preference */ } };
+  const {access} = useRouteContext({strict:false}) as any;
+  const preview = usePortalPreview();
   const [review, setReview] = useState<NetworkOffer | null>(null);
   const all = networkReferralRows((offers.data ?? []) as NetworkOffer[], (acts.data ?? []) as NetworkActivity[]);
   const done = mode === 'completed' && ws ? completedReferrals(legs.data ?? [], ws) : [];
   const rows = mode === 'completed'
     ? done.flatMap(c => { const r = all.find(x => (x.direction === 'sent' ? x.activity?.id : x.offer.distribution_id) === c.distributionId); return r ? [{ ...r, status: 'completed', key: `done:${c.distributionId}` }] : []; })
     : all.filter(r => r.direction === mode);
-  const shown = limit ? rows.slice(0, limit) : rows;
+  const filtered = rows.filter(r => filter === 'all' || r.status === filter);
+  const shown = limit ? filtered.slice(0, limit) : filtered;
   // Sender only: its own trip/request names, read as the signed-in user so row-level rules decide. Recipients keep the protected label.
   const tIds = [...new Set(shown.flatMap(r => r.direction === 'sent' && r.activity?.trip_id ? [r.activity.trip_id] : []))];
   const rIds = [...new Set(shown.flatMap(r => r.direction === 'sent' && !r.activity?.trip_id && r.activity?.request_id ? [r.activity.request_id] : []))];
@@ -81,10 +88,11 @@ export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 
     return out;
   } });
   const open = (r: NetworkReferralRow) => { const id = r.activity?.trip_id || r.activity?.request_id; if (r.direction === 'sent' && id) openDetails({ kind: r.activity?.request_id ? 'request' : 'trip', id } as any); else setReview(r.offer); };
-  if (offers.isLoading || acts.isLoading || legs.isLoading) return <p role="status" className="ds-support">Loading referrals…</p>;
+  if (offers.isLoading || acts.isLoading || (mode === 'completed' && !!ws && legs.isLoading)) return <p role="status" className="ds-support">Loading referrals…</p>;
   if (offers.error && acts.error) return <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p>;
-  if (!shown.length) return <p className="ds-support">{mode === 'completed' ? 'No completed referrals yet.' : `No referrals ${mode} yet.`}</p>;
+  if (!rows.length) return <p className="ds-support">{mode === 'completed' ? 'No completed referrals yet.' : `No referrals ${mode} yet.`}</p>;
   return <div className="max-h-[70vh] min-w-0 overflow-auto">
+    {!limit && <DsField label={mode === 'sent' ? 'Distribution status' : 'Offer status'}>{p => <DsSelect {...p} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option>{[...new Set(rows.map(r => r.status))].map(s => <option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</DsSelect>}</DsField>}
     <table className="fleet-table referral-table w-full" aria-label={`Referrals ${mode}`}>
       <thead><tr><th>Trips</th><th>Pickup</th><th>Provider</th><th>Trip type</th><th>Quote</th><th>Status</th></tr></thead>
       <tbody>{shown.map(r => { const o = r.offer, pw = r.providerWorkspaceId;
@@ -92,7 +100,7 @@ export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 
           onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) open(r); }} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r); } }}>
           <td><span className="block font-semibold">{r.direction === 'sent' ? ((names.data as Record<string, string> | undefined)?.[r.activity?.trip_id || r.activity?.request_id || ''] ?? 'Patient name not available') : (['accepted','completed'].includes(String(o.status)) ? 'Patient name not shared here' : 'Passenger protected until accepted')}</span><span className="ds-caption font-mono">{o.mfn_id}</span></td>
           <td><span className="block">{o.pickup_date} {o.pickup_time?.slice(0, 5)}</span><span className="ds-caption">{o.pickup_area}</span></td>
-          <td>{r.direction === 'sent' && pw && onProvider ? <button type="button" className="text-ds-link underline" onClick={() => onProvider(pw)}>View provider</button> : r.direction === 'sent' ? <span className="ds-caption">Not yet accepted</span> : <span className="ds-caption">{r.activity?.source_business ?? o.source_mfn_id ?? 'Referring provider'}</span>}</td>
+          <td>{r.direction === 'sent' && <span className="block ds-caption"><BusinessDirectoryLink name={r.activity?.source_business} mfn={preview.active ? 'MFN-A-DEMO01' : access?.primary?.mfn_id}/></span>}{r.direction === 'sent' && pw && onProvider ? <button type="button" className="text-ds-link underline" onClick={() => onProvider(pw)}>View provider</button> : r.direction === 'sent' ? <span className="ds-caption">Not yet accepted</span> : <BusinessDirectoryLink name={r.activity?.source_business ?? o.source_mfn_id ?? 'Referring provider'} mfn={(o as any).sender_mfn_id} />}</td>
           <td>{tripTypeLabel(o.trip_type)}</td><td className="portal-money">{money(o.amount_cents)}</td><td><StatusPill status={r.status} /></td>
         </tr>; })}</tbody></table>
     {review && <OfferResponse offer={review} onClose={() => setReview(null)} />}

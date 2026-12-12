@@ -47,10 +47,11 @@ export const Route = createFileRoute("/_authenticated/admin_/preview/$kind")({
     const access = await getAccessState();
     if (!access.isMasterAdmin) throw redirect({ to: "/admin/settings" });
   },
-  validateSearch: (s: Record<string, unknown>): { page?: string; accountType?: string; view?: string; section?: string; training?: string; securityView?: string; draft?: string; patientView?: string; provider?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { page?: string; accountType?: string; view?: string; section?: string; training?: string; securityView?: string; draft?: string; patientView?: string; provider?: string; ref?: string } => ({
     provider: typeof s['provider'] === 'string' && /^MFN-[A-Z]-/.test(s['provider']) ? s['provider'] : undefined,
     patientView: typeof s.patientView === 'string' ? s.patientView : undefined,
     draft: typeof s.draft === 'string' ? s.draft : undefined,
+    ref: typeof s.ref === "string" ? s.ref : undefined,
     page: typeof s.page === "string" ? s.page : undefined,
     accountType: typeof s.accountType === "string" ? s.accountType : undefined,
     view: typeof s.view === "string" ? s.view : undefined,

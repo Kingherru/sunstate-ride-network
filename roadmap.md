@@ -668,5 +668,18 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 # Referral pass #6/#7/#11 (Dec 11)
 - [x] #7 Leg dropped on a shared partner driver (column or Available list) opens the existing referral review prefilled for that one leg with the partner named; City, ST | Out of state label (unknown → no label).
 - [x] #11 Sender business links (received offer details, sent rows) open the Network Provider Directory tab in the same tab; Back returns to the list.
-- [ ] #6 Isolated end-to-end run of send → accept → partner assign → complete → one settlement: blocked (no isolated full database; synthetic sign-in accounts not allowed). Partner-only targeted send needs a database change (owner decision).
-- [ ] Checklist #4–#5 follow-ups tracked separately (not part of this pass).
+- [x] Superseded by Dec 12: actual isolated RPC lifecycle verified; directed migration staged unapplied; hosted execution remains off.
+- [x] #4–#5 targeted follow-ups addressed in Dec 12 continuation below; remaining limitations listed there.
+
+# Dec 12 approved unpublished continuation
+- [x] #6/#7 Versioned unapplied directed single-leg referral migration; stable receiver, closed discovery/read/accept scope, explicit broad mode preserved.
+- [x] #6 Actual isolated send/accept/assign/complete/retry with three synthetic providers; return privacy, outbound retention, one agreed settlement and separate payout. External evidence/services replaced only by explicit fixture helpers.
+- [x] #11 Same-tab Directory browser Back restores Sent and negotiating filter at 1280/390.
+- [x] #4 Dated multi-stop range query and authorized partner-only details; preview cards and individual leg detail checked at 1280/390.
+- [x] #5 Day-specific vehicle filter; native filtered successful drag keeps 09:00–10:00; conflicting vehicle drop refuses and retains 07:34/overlap; desktop/phone checked.
+- [x] #17 Existing staff payer submit saved/read back in ephemeral fixture, no rate writes; seven existing save-flow tests passed. Actual staff browser form authorization not exercised.
+- [x] 44 focused checks passed; automatic build OK. No production database/config changes, publication, external sends or funds.
+- [ ] Hosted execution of directed referrals waits for separate migration approval; never applied in this pass.
+- [ ] Full independently attested pilot/funding/invoice/services and concurrent database sessions not exercised; only named fixture evidence, single-session PGlite transactions.
+- [ ] Month mobile interaction, physical touch drag and actual staff form save not separately exercised; pure shared model/month compilation verified.
+- [x] Other outstanding checklist remains separate: #16 Media Library; prior launch/Stripe/Dropbox/Maps/SMS and unrelated cleanup tasks unchanged.

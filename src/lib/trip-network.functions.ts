@@ -38,7 +38,7 @@ export const createNetworkDistribution = createServerFn({ method: 'POST' }).midd
     await requireNetworkAddon(context.supabase, context.userId);
     if(data.trip_id){
       assertCheckoutConsent(data.policyConsent);
-      const {data:id,error}=data.leg_ids?await (context.supabase as any).rpc('prepare_leg_referral',{_trip:data.trip_id,_legs:data.leg_ids,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION}):await context.supabase.rpc('prepare_owned_trip_referral',{_trip:data.trip_id,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION});
+      const {data:id,error}=data.referral_mode==='directed'?await (context.supabase as any).rpc('prepare_directed_leg_referral',{_trip:data.trip_id,_legs:data.leg_ids,_receiver:data.intended_receiver_workspace_id,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION}):data.leg_ids?await (context.supabase as any).rpc('prepare_leg_referral',{_trip:data.trip_id,_legs:data.leg_ids,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION}):await context.supabase.rpc('prepare_owned_trip_referral',{_trip:data.trip_id,_amount:data.amount_cents,_expires:data.expires_at,_terms:TERMS_VERSION,_refund:PAYMENT_POLICY_VERSION});
       if(error)throw new Error('Referral preparation is off or approved processing recovery / owned invoice linkage is unavailable. No offer was sent or funded.');
       return {id:id as string};
     }

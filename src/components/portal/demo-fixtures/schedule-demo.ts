@@ -9,7 +9,7 @@ export function scheduleDemoTrips(date:string){
 export function scheduleRangeDemoTrips(start:string){
  const next=new Date(start+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);const d1=next.toISOString().slice(0,10);
  const base=scheduleDemoTrips(start);const rt=base.find((t:any)=>t.id==='preview-round-trip')!;
- return [...base,{...rt,id:'preview-split-round',patient_first_name:'Sam',patient_last_name:'Split (Demo)',return_date:d1,return_pickup_time:'09:15',return_dropoff_time:'10:00',driver_id:'preview-driver-2',assigned_driver_id:'preview-driver-2',vehicle_id:'preview-vehicle-2'}];
+ return [...base,{...base[0],id:'preview-outside-multi',patient_first_name:'Dated',patient_last_name:'Stop',pickup_date:'2000-01-01',additional_stops:[{address:'100 Synthetic Dated Stop',city:'Orlando',date:start,pickupTime:'17:13'}]},{...rt,id:'preview-split-round',patient_first_name:'Sam',patient_last_name:'Split (Demo)',return_date:d1,return_pickup_time:'09:15',return_dropoff_time:'10:00',driver_id:'preview-driver-2',assigned_driver_id:'preview-driver-2',vehicle_id:'preview-vehicle-2'}];
 }
 /** Per-leg rows for the split round trip: outbound and return carry different drivers, vehicles and statuses. */
 export function scheduleRangeDemoLegs(start:string){

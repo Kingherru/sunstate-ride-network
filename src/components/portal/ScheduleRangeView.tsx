@@ -1,3 +1,5 @@
+import { DsButton } from '@/components/ds/controls';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { getPortalPreferences } from "@/lib/portal-preferences.functions";
 import { clockTime } from "@/lib/schedule-planning";
 import { StatusPill } from "@/components/ds/status";
@@ -31,6 +33,7 @@ const ATTN: Record<Attention, string> = { no_driver: "Unassigned driver", no_veh
 
 /** Week and month views over the same authorized trip data as the day board. Read-only; assignment stays on the day board. */
 export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
+  const [selected, setSelected] = useState<ScheduleLeg | null>(null);
   const [anchor, setAnchor] = useState(iso(new Date()));
   const [driver, setDriver] = useState("all"); const [vehicle, setVehicle] = useState("all");
   const [status, setStatus] = useState("all"); const [attention, setAttention] = useState(false); const [inactive, setInactive] = useState(false); const [q, setQ] = useState("");
@@ -45,9 +48,9 @@ export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
   const bookings = ((trips.data ?? []) as Row[]).filter((t: any) => t.trip_kind !== "delivery");
   const tripIds = bookings.map(t => t.id).filter(id => /^[0-9a-f-]{36}$/.test(id));
   const legRows = usePortalQuery({ queryKey: ["schedule-legs", "range", r.start, r.end, tripIds.join(",")], queryFn: () => listScheduleLegs({ data: { tripIds } }) });
-  const partnerRows = usePortalQuery({ queryKey: ["schedule-legs", "partner-range", r.start, r.end, workspaceId], queryFn: () => listPartnerReferralLegs({ data: { workspaceId: workspaceId!, from: r.start, to: r.end } }), enabled: !!workspaceId && !preview.active });
+  const partnerRows = usePortalQuery({ queryKey: ["schedule-legs", "partner-range", r.start, r.end, workspaceId], queryFn: () => listPartnerReferralLegs({ data: { workspaceId: workspaceId!, from: r.start, to: r.end } }), enabled: !!workspaceId });
   // Same individual-leg model as the day board: each leg carries its own date, times, driver, vehicle and status.
-  const rows = useMemo(() => rangeLegs(bookings, (legRows.data ?? []) as LegRow[], preview.active ? [] : (partnerRows.data ?? []) as PartnerLegRow[], r.start, r.end), [bookings, legRows.data, partnerRows.data, r.start, r.end, preview.active]);
+  const rows = useMemo(() => rangeLegs(bookings, (legRows.data ?? []) as LegRow[], (partnerRows.data ?? []) as PartnerLegRow[], r.start, r.end), [bookings, legRows.data, partnerRows.data, r.start, r.end, preview.active]);
   const byTrip = new Map(bookings.map(t => [t.id, t]));
   const legStatus = (l: ScheduleLeg) => l.status ?? byTrip.get(l.tripId)?.status ?? null;
   const conflicts = useMemo(() => legOverlaps(rows), [rows]);
@@ -103,7 +106,7 @@ export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
           <h3 className="ds-caption font-semibold uppercase text-ds-primary">{parse(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" })}</h3>
           <ul className="mt-1 space-y-1">{list.slice(0, view === "month" ? 4 : 50).map((t) => {
             const iss = issues(t);
-            return <li key={t.id}><button type="button" onClick={() => { if (byTrip.has(t.tripId)) open({ kind: "trip", id: t.tripId }); }} aria-label={`${t.patient || "Leg"} · ${BOOKING_LABEL[t.type]}${t.count > 1 ? ` leg ${t.index + 1} of ${t.count}` : ""}`}
+            return <li key={t.id}><button type="button" onClick={() => setSelected(t)} aria-label={`${t.patient || "Leg"} · ${BOOKING_LABEL[t.type]}${t.count > 1 ? ` leg ${t.index + 1} of ${t.count}` : ""}`}
               className={cn("w-full rounded-ds-sm border bg-ds-surface px-2 py-1 text-left text-xs", iss.length ? "border-ds-error/60" : "border-ds-border")}
               title={iss.map((i) => ATTN[i]).join(", ") || undefined}>
               <span className="font-semibold">{t.start ? clockTime(t.start,preferences.data?.schedule_clock??'12') : "Time review"}</span>{" "}
@@ -114,6 +117,7 @@ export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
         </section>;
       })}
     </div>
+    {selected && <Dialog open onOpenChange={v => { if (!v) setSelected(null); }}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{selected.patient || "Passenger"} · {BOOKING_LABEL[selected.type]}</DialogTitle><DialogDescription>Leg {selected.index + 1} · {selected.date} · {selected.start}–{selected.end}</DialogDescription></DialogHeader><dl className="sched-dl"><dt>Pickup</dt><dd>{selected.from.address || selected.from.city || "Not on file"}</dd><dt>Drop-off</dt><dd>{selected.to.address || selected.to.city || "Not on file"}</dd><dt>Driver</dt><dd>{driverMap.get(selected.driverId ?? "")?.first_name || (selected.driverId ? "Assigned" : "Unscheduled")}</dd><dt>Vehicle</dt><dd>{vehicleMap.get(selected.vehicleId ?? "")?.name || (selected.vehicleId ? "Assigned" : "Not on file")}</dd><dt>Status</dt><dd>{legStatus(selected) || "Not on file"}</dd></dl>{byTrip.has(selected.tripId) && <DsButton variant="ghost" onClick={() => { setSelected(null); open({kind:"trip",id:selected.tripId}); }}>Open booking</DsButton>}</DialogContent></Dialog>}
     <p className="ds-caption">Assign drivers and times from the Day view. Overlapping assignments are flagged, never overwritten.</p>
   </div>;
 }

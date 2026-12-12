@@ -1,3 +1,4 @@
+import { scheduleRangeQuery } from './schedule-range-query';
 import { z } from 'zod';
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -77,10 +78,13 @@ export const listReservationsForDay = createServerFn({ method: "GET" })
   .inputValidator((input: { date: string }) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Invalid date"); return input; })
   .handler(async ({ data, context }) => {
     const uid = context.userId;
+    const { data: datedLegs, error: legError } = await context.supabase.from('trip_schedule_legs')
+      .select('trip_id').gte('leg_date', data.date).lte('leg_date', data.date).is('retired_at', null).order('trip_id').limit(2000);
+    if (legError) throw legError;
     const { data: rows, error } = await context.supabase
       .from("trips")
       .select("id, network_distribution_id, updated_at, additional_stops, transport_type, ride_requests(service_line,child_care_details,saved_patient_id), return_date, return_pickup_time, return_dropoff_time, transport_type, trip_kind, pickup_state, dropoff_state, pickup_timezone, dropoff_timezone, regional_time_events, pickup_date, pickup_time, appointment_time, patient_first_name, patient_last_name, pickup_address, pickup_city, dropoff_address, dropoff_city, round_trip, needs_wheelchair, service_level, driver_id, vehicle_id, estimated_pickup_at, estimated_dropoff_at, estimated_duration_seconds, scheduled_start_time, assignment_end_time, status, reservation_state, assigned_to, created_by, pickup_county, communication_timezone, patient_phone, pickup_zip, dropoff_zip, estimated_miles, payment_source, estimated_cost_cents")
-      .or(`pickup_date.eq.${data.date},return_date.eq.${data.date}`)
+      .or(scheduleRangeQuery(data.date, data.date, (datedLegs ?? []).map(l => l.trip_id)))
       .not("status", "in", "(completed,canceled,cancelled,no_show)")
       .order("pickup_time");
     if (error) throw error;
@@ -101,12 +105,14 @@ export const listReservationsForWeek = createServerFn({ method: "GET" })
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
     const endIso = end.toISOString().slice(0, 10);
+    const { data: datedLegs, error: legError } = await context.supabase.from('trip_schedule_legs')
+      .select('trip_id').gte('leg_date', data.week_start).lte('leg_date', endIso).is('retired_at', null).order('trip_id').limit(2000);
+    if (legError) throw legError;
     const { data: rows, error } = await context.supabase
       .from("trips")
       .select("id, network_distribution_id, updated_at, additional_stops, transport_type, ride_requests(service_line,child_care_details), pickup_state, dropoff_state, pickup_timezone, dropoff_timezone, regional_time_events, pickup_date, pickup_time, appointment_time, patient_first_name, patient_last_name, pickup_address, pickup_city, dropoff_address, dropoff_city, round_trip, needs_wheelchair, service_level, driver_id, vehicle_id, estimated_pickup_at, estimated_dropoff_at, estimated_duration_seconds, scheduled_start_time, assignment_end_time, status, reservation_state, assigned_to, created_by, pickup_county, communication_timezone")
       .not("status", "in", "(completed,canceled,cancelled,no_show)")
-      .gte("pickup_date", data.week_start)
-      .lte("pickup_date", endIso)
+      .or(scheduleRangeQuery(data.week_start, endIso, (datedLegs ?? []).map(l => l.trip_id)))
       .order("pickup_date")
       .order("pickup_time");
     if (error) throw error;
@@ -195,12 +201,15 @@ export const listReservationsForRange = createServerFn({ method: "GET" })
     return input;
   })
   .handler(async ({ data, context }) => {
+    const { data: datedLegs, error: legError } = await context.supabase.from('trip_schedule_legs')
+      .select('trip_id').gte('leg_date', data.start).lte('leg_date', data.end).is('retired_at', null).order('trip_id').limit(2000);
+    if (legError) throw legError;
     const { data: rows, error } = await context.supabase
       .from("trips")
       .select("id, network_distribution_id, updated_at, additional_stops, transport_type, ride_requests(service_line,child_care_details), pickup_state, dropoff_state, pickup_timezone, dropoff_timezone, regional_time_events, pickup_date, pickup_time, appointment_time, patient_first_name, patient_last_name, pickup_city, dropoff_city, needs_wheelchair, driver_id, vehicle_id, estimated_pickup_at, estimated_dropoff_at, estimated_duration_seconds, scheduled_start_time, assignment_end_time, status, reservation_state, pickup_county, communication_timezone, round_trip, return_date, return_pickup_time, return_dropoff_time, pickup_address, dropoff_address")
       .not("status", "in", "(completed,canceled,cancelled,no_show)")
-      .or(`and(pickup_date.gte.${data.start},pickup_date.lte.${data.end}),and(return_date.gte.${data.start},return_date.lte.${data.end})`)
-      .order("pickup_date").order("pickup_time");
+      .or(scheduleRangeQuery(data.start, data.end, (datedLegs ?? []).map(l => l.trip_id)))
+      .order("pickup_date").order("pickup_time").limit(500);
     if (error) throw error;
     return (rows ?? []).map((r: any) => ({ ...r, assigned_driver_id: r.driver_id, scheduled_start_time: r.scheduled_start_time ?? r.pickup_time }));
   });
