@@ -1,3 +1,10 @@
+# Approved final cleanup pass 3/3 — Media Library and Training
+- [x] Media Gallery/List views share one authorized private dataset with thumbnails/document tiles, filters, expiry/status and opening.
+- [x] Verified current schema lacks media_access/media_expiry_sweep/vehicle_media_access, provider_media/vehicle_media, provider_credentials.document_name and driver document updated_at; library opening remains dependent on #22 staged updates.
+- [x] Training uses compact Available/In Progress/Completed/Purchases & Resources sections with existing deep links, cart and certificates.
+- [x] Synthetic desktop/phone views and compilation pass; no hosted purchases/uploads/config changes or publication.
+- [x] Confirmed in code and tests that one payer can simultaneously link to a patient and contact; relationship model unchanged.
+
 # Approved final cleanup pass 2/3 — Network and Earnings
 - [x] Network Overview only recent received/sent summaries; Referrals uses Received/Sent equal panels and full-width Completed, all with four columns and mobile stacking.
 - [x] Removed duplicate Network modules; directory profiles resolve in Connections with working Back links and legacy referral/payment deep links retained.

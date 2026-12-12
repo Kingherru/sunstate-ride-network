@@ -26,5 +26,11 @@ describe('People table', () => {
     expect(r.rows.find(x => x.key === 'payer:y4')?.links.some(x => x.id === 'c3')).toBe(true);
     expect(r.rows.find(x => x.key === 'contact:c3')?.links.some(x => x.id === 'y4')).toBe(true);
   });
+  it('allows the same payer to remain linked to a patient and a contact simultaneously', () => {
+    const shared = buildPeople([{ id: 'shared-p', default_payer_id: 'shared-y' }], [{ id: 'shared-c', payer_id: 'shared-y' }], [{ id: 'shared-y', name: 'Shared payer' }]);
+    expect(shared.rows.find(x => x.key === 'payer:shared-y')?.links.map(x => x.id).sort()).toEqual(['shared-c', 'shared-p']);
+    expect(shared.rows.find(x => x.key === 'patient:shared-p')?.links.some(x => x.id === 'shared-y')).toBe(true);
+    expect(shared.rows.find(x => x.key === 'contact:shared-c')?.links.some(x => x.id === 'shared-y')).toBe(true);
+  });
   it('labels linked records by their actual type', () => expect(formatPeopleLink({ kind: 'payer', id: 'y3', name: 'Free' })).toBe('Payer: Free'));
 });

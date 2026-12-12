@@ -92,8 +92,14 @@ const PREVIEW_FIXTURES: Record<string, unknown> = {
   "public-courses": [
     { id: 'demo-hipaa', slug: 'hipaa', title: 'HIPAA Training for NEMT', summary: 'Demo training — patient privacy and professional responsibilities.', duration_min: 30, price_cents: 5000, price_id: 'course_hipaa_v2', passing_score: 80, cert_validity_months: 12 },
     { id: 'demo-nemt', slug: 'nemt-certification', title: 'Florida Basic NEMT Test', summary: 'Never abandon a patient, safety, communication and professionalism.', duration_min: 5, price_cents: 5000, price_id: 'course_nemt_v2', passing_score: 80, cert_validity_months: 12 },
+    { id: 'demo-safety', slug: 'driver-safety-demo', title: 'Driver Safety Refresher (Demo)', summary: 'Synthetic available course for preview only.', duration_min: 20, price_cents: 5000, price_id: null, passing_score: 80, cert_validity_months: 12 },
+    { id: 'demo-guide', slug: 'nemt-business-planning-guide', title: 'NEMT Business Planning Guide (Demo)', summary: 'Synthetic purchased private resource.', duration_min: 0, price_cents: 5000, price_id: 'guide_demo', passing_score: 0, cert_validity_months: 0, product_kind: 'digital_guide' },
   ],
-  "my-enrollments": [{ id: 'demo-enrollment', course_id: 'demo-nemt', status: 'active', progress: null, courses: { slug: 'nemt-certification', title: 'Florida Basic NEMT Test', summary: 'Demo enrollment', duration_min: 5 } }],
+  "my-enrollments": [
+    { id: 'demo-enrollment', course_id: 'demo-nemt', status: 'active', progress: 40, purchased_at: '2026-12-01T12:00:00Z', courses: { slug: 'nemt-certification', title: 'Florida Basic NEMT Test', summary: 'Demo enrollment', duration_min: 5 } },
+    { id: 'demo-completed', course_id: 'demo-hipaa', status: 'completed', progress: 100, purchased_at: '2026-11-01T12:00:00Z', completed_at: '2026-11-02T12:00:00Z', courses: { slug: 'hipaa', title: 'HIPAA Training for NEMT', summary: 'Demo completed enrollment', duration_min: 30 } },
+    { id: 'demo-guide-purchase', course_id: 'demo-guide', status: 'active', progress: null, purchased_at: '2026-12-05T12:00:00Z', courses: { slug: 'nemt-business-planning-guide', title: 'NEMT Business Planning Guide (Demo)', summary: 'Demo guide', duration_min: 0, product_kind: 'digital_guide' } },
+  ],
 };
 
 export function previewFixtureFor(queryKey: readonly unknown[]): unknown {
