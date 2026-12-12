@@ -85,6 +85,7 @@ import { Route as AuthenticatedPortalDriversRouteImport } from './routes/_authen
 import { Route as AuthenticatedPortalEarningsRouteImport } from './routes/_authenticated/portal.earnings'
 import { Route as AuthenticatedPortalFindProvidersRouteImport } from './routes/_authenticated/portal.find-providers'
 import { Route as AuthenticatedPortalFleetRouteImport } from './routes/_authenticated/portal.fleet'
+import { Route as AuthenticatedPortalMediaRouteImport } from './routes/_authenticated/portal.media'
 import { Route as AuthenticatedPortalMessagingRouteImport } from './routes/_authenticated/portal.messaging'
 import { Route as AuthenticatedPortalNetworkRouteImport } from './routes/_authenticated/portal.network'
 import { Route as AuthenticatedPortalNotificationsRouteImport } from './routes/_authenticated/portal.notifications'
@@ -529,6 +530,12 @@ const AuthenticatedPortalFleetRoute =
     path: '/fleet',
     getParentRoute: () => AuthenticatedPortalRoute,
   } as any)
+const AuthenticatedPortalMediaRoute =
+  AuthenticatedPortalMediaRouteImport.update({
+    id: '/media',
+    path: '/media',
+    getParentRoute: () => AuthenticatedPortalRoute,
+  } as any)
 const AuthenticatedPortalMessagingRoute =
   AuthenticatedPortalMessagingRouteImport.update({
     id: '/messaging',
@@ -816,6 +823,7 @@ export interface FileRoutesByFullPath {
   '/portal/earnings': typeof AuthenticatedPortalEarningsRoute
   '/portal/find-providers': typeof AuthenticatedPortalFindProvidersRoute
   '/portal/fleet': typeof AuthenticatedPortalFleetRoute
+  '/portal/media': typeof AuthenticatedPortalMediaRoute
   '/portal/messaging': typeof AuthenticatedPortalMessagingRoute
   '/portal/network': typeof AuthenticatedPortalNetworkRoute
   '/portal/notifications': typeof AuthenticatedPortalNotificationsRoute
@@ -925,6 +933,7 @@ export interface FileRoutesByTo {
   '/portal/earnings': typeof AuthenticatedPortalEarningsRoute
   '/portal/find-providers': typeof AuthenticatedPortalFindProvidersRoute
   '/portal/fleet': typeof AuthenticatedPortalFleetRoute
+  '/portal/media': typeof AuthenticatedPortalMediaRoute
   '/portal/messaging': typeof AuthenticatedPortalMessagingRoute
   '/portal/network': typeof AuthenticatedPortalNetworkRoute
   '/portal/notifications': typeof AuthenticatedPortalNotificationsRoute
@@ -1040,6 +1049,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/earnings': typeof AuthenticatedPortalEarningsRoute
   '/_authenticated/portal/find-providers': typeof AuthenticatedPortalFindProvidersRoute
   '/_authenticated/portal/fleet': typeof AuthenticatedPortalFleetRoute
+  '/_authenticated/portal/media': typeof AuthenticatedPortalMediaRoute
   '/_authenticated/portal/messaging': typeof AuthenticatedPortalMessagingRoute
   '/_authenticated/portal/network': typeof AuthenticatedPortalNetworkRoute
   '/_authenticated/portal/notifications': typeof AuthenticatedPortalNotificationsRoute
@@ -1155,6 +1165,7 @@ export interface FileRouteTypes {
     | '/portal/earnings'
     | '/portal/find-providers'
     | '/portal/fleet'
+    | '/portal/media'
     | '/portal/messaging'
     | '/portal/network'
     | '/portal/notifications'
@@ -1264,6 +1275,7 @@ export interface FileRouteTypes {
     | '/portal/earnings'
     | '/portal/find-providers'
     | '/portal/fleet'
+    | '/portal/media'
     | '/portal/messaging'
     | '/portal/network'
     | '/portal/notifications'
@@ -1378,6 +1390,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/earnings'
     | '/_authenticated/portal/find-providers'
     | '/_authenticated/portal/fleet'
+    | '/_authenticated/portal/media'
     | '/_authenticated/portal/messaging'
     | '/_authenticated/portal/network'
     | '/_authenticated/portal/notifications'
@@ -2013,6 +2026,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalFleetRouteImport
       parentRoute: typeof AuthenticatedPortalRoute
     }
+    '/_authenticated/portal/media': {
+      id: '/_authenticated/portal/media'
+      path: '/media'
+      fullPath: '/portal/media'
+      preLoaderRoute: typeof AuthenticatedPortalMediaRouteImport
+      parentRoute: typeof AuthenticatedPortalRoute
+    }
     '/_authenticated/portal/messaging': {
       id: '/_authenticated/portal/messaging'
       path: '/messaging'
@@ -2336,6 +2356,7 @@ interface AuthenticatedPortalRouteChildren {
   AuthenticatedPortalEarningsRoute: typeof AuthenticatedPortalEarningsRoute
   AuthenticatedPortalFindProvidersRoute: typeof AuthenticatedPortalFindProvidersRoute
   AuthenticatedPortalFleetRoute: typeof AuthenticatedPortalFleetRoute
+  AuthenticatedPortalMediaRoute: typeof AuthenticatedPortalMediaRoute
   AuthenticatedPortalMessagingRoute: typeof AuthenticatedPortalMessagingRoute
   AuthenticatedPortalNetworkRoute: typeof AuthenticatedPortalNetworkRoute
   AuthenticatedPortalNotificationsRoute: typeof AuthenticatedPortalNotificationsRoute
@@ -2361,6 +2382,7 @@ const AuthenticatedPortalRouteChildren: AuthenticatedPortalRouteChildren = {
   AuthenticatedPortalEarningsRoute: AuthenticatedPortalEarningsRoute,
   AuthenticatedPortalFindProvidersRoute: AuthenticatedPortalFindProvidersRoute,
   AuthenticatedPortalFleetRoute: AuthenticatedPortalFleetRoute,
+  AuthenticatedPortalMediaRoute: AuthenticatedPortalMediaRoute,
   AuthenticatedPortalMessagingRoute: AuthenticatedPortalMessagingRoute,
   AuthenticatedPortalNetworkRoute: AuthenticatedPortalNetworkRoute,
   AuthenticatedPortalNotificationsRoute: AuthenticatedPortalNotificationsRoute,

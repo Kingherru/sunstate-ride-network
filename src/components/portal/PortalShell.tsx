@@ -5,7 +5,7 @@ import {
   Menu, X, History, LogOut, Settings, Bell, IdCard,
   LayoutDashboard, Car, CalendarDays, Truck, Users, GraduationCap, UserCircle2,
   PlusCircle, ListChecks, Upload, Search, Star, Contact2, Wallet, Network,
-  ShieldCheck, MessageSquare, DollarSign, Banknote, Plug, UserCog, Circle,
+  ShieldCheck, MessageSquare, DollarSign, Banknote, Plug, UserCog, Circle, FileText,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandName } from "@/components/brand/BrandName";
@@ -48,6 +48,7 @@ const NAV_ICONS: [string, React.ComponentType<{ className?: string }>][] = [
   ["/portal/saved-providers", Star],
   ["/portal/network", Network],
   ["/portal/contacts", Contact2],
+  ["/portal/media", FileText],
   ["/portal/payers", Wallet],
   ["/portal/notifications", Bell],
   ["/portal/trips", Car],

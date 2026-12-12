@@ -1,0 +1,5 @@
+import {createFileRoute} from '@tanstack/react-router';
+import {MediaLibrary} from '@/components/portal/MediaLibrary';
+import {PageHead} from '@/components/portal/PortalShell';
+export const Route=createFileRoute('/_authenticated/portal/media')({validateSearch:(s:Record<string,unknown>)=>({driver:typeof s['driver']==='string'?s['driver']:null}),head:()=>({meta:[{title:'Media Library — MY FLORIDA NEMT'},{name:'description',content:'Private provider documents and images.'},{property:'og:title',content:'Media Library — MY FLORIDA NEMT'},{property:'og:description',content:'Private provider documents and images.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex, nofollow'}]}),component:Page});
+function Page(){const {access}=Route.useRouteContext();const {driver}=Route.useSearch();const ws=access.primary?.id;return <><PageHead title="Media Library"/>{ws?<MediaLibrary workspaceId={ws} driverId={driver}/>:<p>Provider workspace unavailable.</p>}</>;}

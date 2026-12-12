@@ -1,4 +1,5 @@
 import {useServerFn} from '@tanstack/react-start';
+import {Link} from '@tanstack/react-router';
 import {uploadDropboxDocument,openDropboxDocument} from '@/lib/dropbox-documents.functions';
 import {validatePrivateDocument} from '@/lib/private-document-rules';
 import {DsButton,DsSelect} from '@/components/ds/controls';
@@ -45,9 +46,10 @@ export function DriverEmployeeDocuments({ driverId }: { driverId: string }) {
   };
   return <section className="portal-dialog-section sm:col-span-2 space-y-2" aria-label="Employee documents">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-      <h3 className="ds-label font-bold text-ds-primary">Employee documents (private)</h3>
+      <h3 className="ds-label font-bold text-ds-primary">Identification</h3>
       <DsButton type="button" size="sm" disabled={preview.active || busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : '+ Add document'}</DsButton>
     </div>
+    <Link to="/portal/media" search={{driver:driverId}} className="ds-caption text-ds-link underline">Identification files</Link>
     <p className="ds-caption text-muted-foreground">Visible only to people who manage this driver in your business. Separate from business insurance; never shared with referral partners.</p>
     <DsSelect aria-label="Employee document storage" value={storage} onChange={e=>setStorage(e.target.value)}><option value="existing">Existing private storage</option><option value="dropbox">Dropbox (private)</option></DsSelect>
     <input ref={input} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="sr-only" aria-label="Choose employee document" onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
@@ -55,7 +57,7 @@ export function DriverEmployeeDocuments({ driverId }: { driverId: string }) {
       : q.isError ? <p role="alert" className="ds-support text-ds-error">Documents couldn't load.</p>
       : (q.data ?? []).length === 0 ? <p className="ds-support">{q.isLoading ? 'Loading…' : 'No employee documents yet.'}</p>
       : <ul className="divide-y divide-border text-sm">{(q.data??[]).map(d => <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-1.5">
-          <span className="truncate">{d.file_name}</span>
+          <DsButton type="button" size="sm" variant="ghost" className="justify-start" onClick={() => void open(d.storage_path,d.id)}>{d.file_name}</DsButton>
           <DsButton type="button" size="sm" variant="ghost" onClick={() => void open(d.storage_path,d.id)}>Open</DsButton>
         </li>)}</ul>}
   </section>;

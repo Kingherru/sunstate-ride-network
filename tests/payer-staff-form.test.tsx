@@ -1,0 +1,32 @@
+import React from 'react';
+import {act,create,type ReactTestRenderer} from 'react-test-renderer';
+import {PGlite} from '@electric-sql/pglite';
+import {expect,it,vi} from 'vitest';
+const state=vi.hoisted(()=>({update:vi.fn(),create:vi.fn(),rate:vi.fn(),saved:vi.fn()}));
+vi.mock('@tanstack/react-start',()=>({useServerFn:(f:any)=>f}));
+vi.mock('../src/lib/payers.functions',()=>({updatePayer:state.update,createPayer:state.create,listMyPayers:vi.fn(),deletePayer:vi.fn()}));
+vi.mock('../src/lib/payer-special-rate.functions',()=>({savePayerSpecialRate:state.rate}));
+vi.mock('../src/components/portal/PayerSpecialRate',()=>({usePayerSpecialRate:()=>({state:{allowed:false,read:'pending',enabled:false,loadedEnabled:false},field:null,overrides:()=>{throw Error('No pricing access');}})}));
+vi.mock('../src/components/portal/preview-data',()=>({usePortalPreview:()=>({active:false}),usePortalQuery:()=>({data:[]}),usePortalMutation:(o:any)=>({isPending:false,mutate:()=>o.mutationFn().then(o.onSuccess,o.onError)})}));
+vi.mock('../src/components/portal/InlineFormShell',()=>({InlineFormShell:({children}:any)=>children}));
+vi.mock('../src/components/forms/RegionalAddressFields',()=>({RegionalAddressFields:()=>null}));
+vi.mock('../src/components/portal/PayerAgreement',()=>({PayerAgreement:()=>null}));
+vi.mock('../src/components/ds/controls',()=>({DsButton:({children,...p}:any)=><button {...p}>{children}</button>}));
+vi.mock('../src/components/portal/use-record-edit-access',()=>({useRecordEditAccess:()=>true}));
+vi.mock('../src/components/ui/dialog',()=>({Dialog:({children}:any)=>children,DialogContent:({children}:any)=>children,DialogTitle:({children}:any)=>children}));
+vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn(),message:vi.fn()}}));
+import {PayerDialog} from '../src/components/dashboard/PayersPanel';
+it('actual staff PayerDialog edits and submits synthetic form, reads back, retry without pricing writes',async()=>{
+ const db=new PGlite();let renderer:ReactTestRenderer|undefined;
+ try{await db.exec("CREATE TABLE payers(id text PRIMARY KEY,name text,phone text);INSERT INTO payers VALUES('synthetic-staff','Before','1');");
+ state.update.mockImplementation(async({data}:any)=>{await db.query('UPDATE payers SET name=$2,phone=$3 WHERE id=$1',[data.id,data.name,data.phone]);return {ok:true};});
+ (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
+ await act(async()=>{renderer=create(<PayerDialog payer={{id:'synthetic-staff',name:'Before',phone:'1'} as any} contacts={[]} onClose={()=>{}} onSaved={state.saved} inline/>);});
+ if(!renderer)throw Error('Form not rendered');const root=renderer.root;
+ const fields=root.findAllByType('input');const name=fields.find(f=>f.props.value==='Before'),phone=fields.find(f=>f.props.value==='1');if(!name||!phone)throw Error('Form fields missing');
+ await act(async()=>{name.props.onChange({target:{value:'Staff updated'}});phone.props.onChange({target:{value:'5555555555'}});});
+ await act(async()=>{await root.findByType('form').props.onSubmit({preventDefault:()=>{}});});
+ await act(async()=>{await root.findByType('form').props.onSubmit({preventDefault:()=>{}});});
+ expect(state.update).toHaveBeenCalledTimes(2);expect(state.saved).toHaveBeenCalledTimes(2);expect(state.rate).not.toHaveBeenCalled();expect(state.create).not.toHaveBeenCalled();expect((await db.query('SELECT * FROM payers')).rows).toEqual([{id:'synthetic-staff',name:'Staff updated',phone:'5555555555'}]);
+ }finally{await act(async()=>renderer?.unmount());await db.close();}
+});

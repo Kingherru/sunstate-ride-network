@@ -36,6 +36,7 @@ import {PersonalSettings} from '@/components/portal/PersonalSettings';
 import { PortalUploads } from './portal.upload-csv';
 import { CustomerSettings } from '@/components/portal/CustomerSettings';
 import { DEMO_TRIP_DRAFTS } from '@/components/portal/demo-fixtures/trip-drafts';
+import { MediaLibrary } from '@/components/portal/MediaLibrary';
 function PreviewPeople({patient=false}:{patient?:boolean}){const [tab,setTab]=useState<'patients'|'contacts'|'payers'|'connections'|'accepted'>('contacts');return <Panel><ContactsPayersPanel tab={tab} onTab={setTab} patient={patient} workspaceId="preview-ws"/></Panel>;}
 
 type Kind = "provider" | "customer";
@@ -151,6 +152,7 @@ function realPage(kind: Kind, page: string, accountType: string, draftId?: strin
       case 'contractor-intake':return <OnboardingDemo provider personal={false} contractor/>;
       case "schedule": return <Panel><div className="space-y-5"><ScheduleViews /></div></Panel>;
       case "fleet": return <FleetDrivers />;
+      case "media": return <MediaLibrary workspaceId="preview-ws" />;
       case "earnings": return <EarningsPayments userId={PREVIEW_USER} />;
       case "requests/new": return <NewTripWorkspace workspaceId="preview-ws" provider initialDraft={draft}/>;
       case "notifications": return <Panel><NotificationsPanel /></Panel>;

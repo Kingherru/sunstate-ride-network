@@ -13,3 +13,4 @@
 - MiniMonth is shared by Schedule and settlement date controls; callers own their existing date state. Why: one accessible blue calendar without changing scheduling or financial rules.
 - Payer contact saves never depend on special rates: payerRateAccess (capability only) gates the rate read/field, and submitPayer skips rate writes unless authorized and loaded. Why: staff with payer manage edit contacts without touching protected pricing.
 - Week/month Schedule builds individual legs with rangeLegs (same bookingLegs + partner legs as the day board); day-board filters are display-only and never feed overlaps or placement. Why: per-leg drivers/status without whole-booking leaks or changed scheduling rules.
+- Media Library references original employee/credential files and stores new files in the existing private bucket; versioned unapplied SQL owns access and expiry deduplication. Why: no copies, public files, customer access or outbound delivery.

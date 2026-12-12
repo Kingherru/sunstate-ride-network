@@ -157,11 +157,12 @@ export function ScheduleCalendarPanel() {
     }
     // Day-only column vehicle first, then the leg's own vehicle when staying with the same driver, then the driver's default.
     const vehicleId = driverId ? (Object.prototype.hasOwnProperty.call(vehicleFor, driverId) ? dayVehicleFor({ id: driverId }, vehicleFor) : (leg.driverId === driverId ? leg.vehicleId : null) ?? d?.raw?.primary_vehicle_id ?? null) : null;
-    if (vehicleId) { const clash = vehicleClashes({ ...leg, start: next.start, end: next.end, date: leg.date }, vehicleId, legs); if (clash.length) { toast.error(`Vehicle ${vehicleLabel(vehicleId) ?? ""} is already booked ${clash.map(c => `${time(c.start)}–${time(c.end)}`).join(", ")}. Choose another vehicle for this column. Previous placement unchanged.`); return; } }
+    if (vehicleId && !vehicles.some(v => v.id === vehicleId && (!v.status || v.status === "active"))) { toast.error("An active eligible vehicle is required. Previous placement unchanged."); return; }
+    const vehicleOverlap = vehicleId ? vehicleClashes(leg, vehicleId, legs).length : 0;
     const row: LegRow = { trip_id: leg.tripId, leg_key: leg.key, leg_date: leg.date, driver_id: driverId, vehicle_id: vehicleId, start_time: next.start, end_time: next.end };
     const pref = driverId ? preferred(leg) : null;
     if (pref && pref.id !== driverId) toast.info(`Patient preference (advisory): ${pref.name}. Placement still saved.`);
-    const warn = (n: number) => n && toast.warning(`Saved with ${n} overlapping leg${n > 1 ? "s" : ""} for ${d?.name} around ${time(next.start)}.`);
+    const warn = (n: number) => (n || vehicleOverlap) && toast.warning(`Saved with overlapping ${n ? "driver" : "vehicle"} time around ${time(next.start)}.`);
     if (preview.active) {
       const sim = { ...demoLegs, [leg.id]: row };
       setDemoLegs(sim);

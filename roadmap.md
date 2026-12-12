@@ -672,6 +672,12 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 - [x] #4–#5 targeted follow-ups addressed in Dec 12 continuation below; remaining limitations listed there.
 
 # Dec 12 approved unpublished continuation
+- [x] Current follow-up: advisory vehicle/driver overlap native drop + retry at desktop/390; actual assignment RPC isolated save/retry, same driver/vehicle and unknown zones; independent inactive/cross-provider rejection; times retained. Version 1 correction staged unapplied.
+- [x] #16 Shared single-page Media Library below People; inline filters/search/categories, compact existing table, optional upload expiry, private uploads/links and original source references. Version 1 private schema + existing lifecycle expiry sweep staged unapplied.
+- [x] #16 Actual upload/open helpers with synthetic bytes and PGlite RLS; unrelated provider/customer/contractor/view-only denial; immediate/natural expiry/version dedupe and internal date restriction. Desktop/390 preview upload and filters checked; no live files or notifications.
+- [x] Mobile Month next/previous/search/partner-only detail verified; actual PayerDialog edit/submit/retry readback via synthetic local save adapter, no pricing writes.
+- [x] 45 focused tests passed; latest automatic compilation OK. Recorded credit window 9.10 before final follow-ups, not final total.
+- [ ] #16 Hosted upload/signing and hourly runner await unapplied migration approval; Dropbox credentials absent. Existing credential expiry notifications retain legacy lifecycle (not newly version-deduped); employee references have no saved expiry field. Source-reference expiry editing and live role/form execution not claimed.
 - [x] #6/#7 Versioned unapplied directed single-leg referral migration; stable receiver, closed discovery/read/accept scope, explicit broad mode preserved.
 - [x] #6 Actual isolated send/accept/assign/complete/retry with three synthetic providers; return privacy, outbound retention, one agreed settlement and separate payout. External evidence/services replaced only by explicit fixture helpers.
 - [x] #11 Same-tab Directory browser Back restores Sent and negotiating filter at 1280/390.
@@ -681,5 +687,5 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 - [x] 44 focused checks passed; automatic build OK. No production database/config changes, publication, external sends or funds.
 - [ ] Hosted execution of directed referrals waits for separate migration approval; never applied in this pass.
 - [ ] Full independently attested pilot/funding/invoice/services and concurrent database sessions not exercised; only named fixture evidence, single-session PGlite transactions.
-- [ ] Month mobile interaction, physical touch drag and actual staff form save not separately exercised; pure shared model/month compilation verified.
+- [ ] Physical touch dragging and hosted staff-form authorization remain unverified; mobile Month and actual synthetic form now checked above.
 - [x] Other outstanding checklist remains separate: #16 Media Library; prior launch/Stripe/Dropbox/Maps/SMS and unrelated cleanup tasks unchanged.

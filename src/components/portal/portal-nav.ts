@@ -10,6 +10,7 @@ export const PROVIDER_NAV: NavItem[] = [
   { to: "/portal/earnings", label: "Earnings & Payments" },
   { to: "/portal/network", label: "Network" },
   { to: '/portal/contacts', label: 'People' },
+  { to: '/portal/media', label: 'Media Library' },
   { to: "/portal/training", label: "Training & Resources" },
   { to: "/portal/notifications", label: "Notifications" },
   { to: "/portal/messaging", label: "Messaging" },
@@ -32,8 +33,8 @@ export const CUSTOMER_NAV: NavItem[] = [
 ];
 
 export const CUSTOMER_ONLY = [ "/portal/find-providers", "/portal/saved-providers"];
-export const PROVIDER_ONLY = ["/portal/trips", "/portal/schedule", "/portal/vehicles", "/portal/drivers", "/portal/fleet", "/portal/earnings", "/portal/network"];
-export const RESTRICTED_BLOCK = ["/portal/schedule", "/portal/vehicles", "/portal/drivers", "/portal/fleet", "/portal/earnings", "/portal/upload-csv"];
+export const PROVIDER_ONLY = ["/portal/trips", "/portal/schedule", "/portal/vehicles", "/portal/drivers", "/portal/fleet", "/portal/earnings", "/portal/network", "/portal/media"];
+export const RESTRICTED_BLOCK = ["/portal/schedule", "/portal/vehicles", "/portal/drivers", "/portal/fleet", "/portal/earnings", "/portal/upload-csv", "/portal/media"];
 export const under = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(x + "/"));
 
 type PortalNavigationAccess = {
