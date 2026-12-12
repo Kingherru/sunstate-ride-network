@@ -42,3 +42,5 @@
 - Owner billing uses period-end Stripe cancellation; Express uses Accounts v2 with test/liability gates and the same fresh owner-authorized dashboard action in Settings and Earnings. Dropbox reuses private credential/employee rows, server OAuth and provider authorization; payer options use existing rate versions. Why: no parallel entitlements, public files or historical repricing.
 
 - Directed shared-driver referrals pass the partner workspace UUID to prepare_directed_leg_referral; the versioned change stays under docs/unapplied-migrations until approval, and isolated tests execute production RPC definitions without hosted writes. Why: one-leg receiver scope must never silently become a broad offer.
+
+- New Message lookup/start is server-limited to active accepted account_business_connections; email/phone match exactly; reuses find_or_create_workspace_conversation. Why: no enumeration.
