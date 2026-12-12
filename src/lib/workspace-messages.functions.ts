@@ -165,16 +165,8 @@ export const sendMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertCanAccess(context, data.workspaceId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: convo } = await supabaseAdmin.from("workspace_conversations").select("id, workspace_a_id, workspace_b_id, archived_at").eq("id", data.conversationId).maybeSingle();
-    if (!convo || (convo.workspace_a_id !== data.workspaceId && convo.workspace_b_id !== data.workspaceId)) throw new Error("Conversation isn't available.");
-    if (convo.archived_at) throw new Error("This conversation is archived.");
-    const recipientId = convo.workspace_a_id === data.workspaceId ? convo.workspace_b_id : convo.workspace_a_id;
-    const { error } = await supabaseAdmin.from("workspace_messages").insert({
-      conversation_id: data.conversationId, sender_workspace_id: data.workspaceId, recipient_workspace_id: recipientId,
-      sent_by_user_id: context.userId, body: data.body,
-    });
-    if (error) throw new Error("Could not send that message.");
-    return { ok: true };
+    const { sendInConversation } = await import("./messaging-connections.server");
+    return sendInConversation(supabaseAdmin, data.workspaceId, data.conversationId, context.userId, data.body);
   });
 
 export const markRead = createServerFn({ method: "POST" })
@@ -423,52 +415,22 @@ export const markAccessibleConversationsRead = createServerFn({method:'POST'}).m
  .inputValidator((v:unknown)=>z.object({ids:z.array(z.string().uuid()).max(300).optional()}).strict().parse(v))
  .handler(async({data,context})=>{const {error}=await context.supabase.rpc('mark_accessible_conversations_read',{_ids:data.ids});if(error)throw new Error('Could not mark conversations read.');return {ok:true as const};});
 
-/** Load New Message candidates: ONLY active, accepted connections whose other
- *  workspace is active. Emails/phones never leave the server. */
-async function connectedCandidates(workspaceId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { connectedWorkspaceIds } = await import("./messaging-recipients");
-  const { data: edges } = await supabaseAdmin.from("account_business_connections").select("workspace_a, workspace_b, active").or(`workspace_a.eq.${workspaceId},workspace_b.eq.${workspaceId}`).eq("active", true);
-  const ids = connectedWorkspaceIds((edges ?? []) as any, workspaceId);
-  if (!ids.length) return [];
-  const { data: ws } = await supabaseAdmin.from("workspaces").select("id, display_name, legal_business_name, business_phone, dispatch_phone, mfn_id, status").in("id", ids).eq("status", "active");
-  const { data: members } = await supabaseAdmin.from("workspace_members").select("workspace_id, user_id, role, removed_at").in("workspace_id", ids).in("role", ["owner", "admin"]).is("removed_at", null);
-  const userIds = [...new Set((members ?? []).map((m: any) => m.user_id))];
-  const { data: profiles } = userIds.length ? await supabaseAdmin.from("user_profiles").select("user_id, display_name, first_name, last_name, phone").in("user_id", userIds) : { data: [] };
-  const pmap = new Map((profiles ?? []).map((p: any) => [p.user_id, p]));
-  const emails = new Map<string, string>();
-  for (const id of userIds) { const { data } = await supabaseAdmin.auth.admin.getUserById(id); if (data?.user?.email) emails.set(id, data.user.email); }
-  return (ws ?? []).map((w: any) => {
-    const ms = (members ?? []).filter((m: any) => m.workspace_id === w.id);
-    return {
-      workspaceId: w.id, businessName: [w.display_name, w.legal_business_name].filter(Boolean).join(" "), mfnId: w.mfn_id, displayName: w.display_name as string,
-      personNames: ms.flatMap((m: any) => { const p = pmap.get(m.user_id); return p ? [p.display_name, [p.first_name, p.last_name].filter(Boolean).join(" ")].filter(Boolean) : []; }),
-      emails: ms.map((m: any) => emails.get(m.user_id)).filter(Boolean) as string[],
-      phones: [w.business_phone, w.dispatch_phone, ...ms.map((m: any) => pmap.get(m.user_id)?.phone)].filter(Boolean) as string[],
-    };
-  });
-}
-
 export const findMessageRecipients = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid(), query: z.string().trim().max(120) }).strict().parse(i))
   .handler(async ({ data, context }) => {
     await assertCanAccess(context, data.workspaceId);
-    const { matchRecipients } = await import("./messaging-recipients");
-    const matches = matchRecipients(await connectedCandidates(data.workspaceId), data.query) as any[];
-    return matches.slice(0, 10).map((m) => ({ workspaceId: m.workspaceId as string, name: m.displayName as string, mfnId: m.mfnId as string | null }));
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { findRecipients } = await import("./messaging-connections.server");
+    return findRecipients(supabaseAdmin, data.workspaceId, data.query);
   });
 
-/** Finds the existing thread or creates one, only for an active connection. */
 export const startConnectedConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => startInput.parse(i))
   .handler(async ({ data, context }) => {
     await assertCanAccess(context, data.senderWorkspaceId);
-    const allowed = (await connectedCandidates(data.senderWorkspaceId)).some((c) => c.workspaceId === data.targetWorkspaceId);
-    if (!allowed) throw new Error("That account isn't an active connection.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: id, error } = await supabaseAdmin.rpc("find_or_create_workspace_conversation", { _sender_ws: data.senderWorkspaceId, _target_ws: data.targetWorkspaceId, _created_by: context.userId, _source: "network_profile" });
-    if (error || !id) throw new Error("Could not start that conversation.");
-    return { ok: true as const, conversationId: id as string };
+    const { startConnected } = await import("./messaging-connections.server");
+    return startConnected(supabaseAdmin, data.senderWorkspaceId, data.targetWorkspaceId, context.userId);
   });
