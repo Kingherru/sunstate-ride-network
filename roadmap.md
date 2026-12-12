@@ -1,3 +1,10 @@
+# Compact upload rows and Messaging #18 inspection
+- [x] One shared compact upload/open/Edit/Replace/confirmed-Delete row for Driver’s license and provider credential Document fields.
+- [x] In-place replacement, failed-replacement preservation, retry, shared credential references, Media Library refresh and cross-provider isolation covered by isolated database checks.
+- [x] Fifteen focused tests passed; synthetic desktop/phone preview exercised upload, open action, replacement and cancel/confirm delete without saving hosted data.
+- [x] Migration staged only: docs/unapplied-migrations/20261212_compact_upload_rows_v1.sql, after media_library_v1. Dropbox remains unconfigured.
+- [ ] #18 follow-up preview: Business Messaging has no New Message recipient lookup; add authorized name/phone/email matching, no-match handling and reuse of the existing conversation workflows.
+
 # Approved checklist #1 and #2 only
 - [x] Earnings soft eight-tile layout and shared blue date/time panel; existing date filters retained.
 - [x] Schedule shared blue/white mini calendar; interactions retained.

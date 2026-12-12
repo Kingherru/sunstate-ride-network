@@ -12,6 +12,7 @@ export async function saveCredentialRecord(context:any,data:any){
       label: data.label.trim(),
       expires_at: data.expires_at || null,
       doc_path: data.doc_path ?? null,
+      ...(data.document_name ? { document_name: data.document_name.slice(0,200) } : {}),
       required: data.required ?? true,
       notes: data.notes ?? null,
       workspace_id: owners.length === 1 ? owners[0]?.workspace_id : null,

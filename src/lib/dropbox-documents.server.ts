@@ -59,3 +59,24 @@ export async function readDropboxCredential(context:any,id:string){
  const type=doc.doc_path.endsWith('.pdf')?'application/pdf':doc.doc_path.endsWith('.jpg')?'image/jpeg':doc.doc_path.endsWith('.png')?'image/png':'image/webp';validatePrivateDocument(type,bytes);
  return {base64:Buffer.from(bytes).toString('base64'),contentType:type,fileName:doc.label as string};
 }
+
+/** Internal source-file writes recheck the same owning provider before any remote call. */
+export async function writeDropboxSource(context:any,source:'driver'|'credential',workspace:string,driverId:string|null,stored:string,type:string,bytes:Uint8Array){
+ validatePrivateDocument(type,bytes);
+ if(source==='driver'){
+  if(!driverId)throw new Error('Document unavailable.');
+  const owning=await requireEmployeeDocumentAccess(context,driverId);if(owning!==workspace)throw new Error('Document unavailable.');
+  await call('upload',dropboxDocumentPath(workspace,driverId,stored),bytes);return;
+ }
+ const owning=await ownerBusiness(context);if(owning!==workspace)throw new Error('Document unavailable.');
+ await call('upload',credentialPath(context,workspace,stored),bytes);
+}
+export async function removeDropboxSource(context:any,source:'driver'|'credential',workspace:string,driverId:string|null,stored:string){
+ if(source==='driver'){
+  if(!driverId)throw new Error('Document unavailable.');
+  const owning=await requireEmployeeDocumentAccess(context,driverId);if(owning!==workspace)throw new Error('Document unavailable.');
+  await call('delete_v2',dropboxDocumentPath(workspace,driverId,stored));return;
+ }
+ const owning=await ownerBusiness(context);if(owning!==workspace)throw new Error('Document unavailable.');
+ await call('delete_v2',credentialPath(context,workspace,stored));
+}

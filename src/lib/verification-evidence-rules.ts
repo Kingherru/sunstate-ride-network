@@ -29,7 +29,7 @@ export const credentialEvidenceInput = z.object({
   insurance_carrier: z.string().trim().max(200).optional(),
   policy_reference: z.string().trim().max(160).optional(),
   coverage_cents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable().optional(),
-  doc_path: z.string().max(500).nullable().optional(), required: z.boolean().optional(), notes: z.string().max(2000).nullable().optional(),
+  doc_path: z.string().max(500).nullable().optional(), document_name: z.string().trim().max(200).nullable().optional(), required: z.boolean().optional(), notes: z.string().max(2000).nullable().optional(),
 }).strict();
 
 export function normalizedBusinessName(value: string) {
