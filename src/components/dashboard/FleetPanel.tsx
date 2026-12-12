@@ -1,5 +1,6 @@
 import { DriverScheduleBase } from '@/components/portal/DriverScheduleBase';
 import { DriverEmployeeDocuments } from '@/components/portal/DriverEmployeeDocuments';
+import { VehicleMediaSlots } from '@/components/portal/VehicleMediaSlots';
 import {useRecordEditAccess} from '@/components/portal/use-record-edit-access';
 import { validEmail } from '@/lib/driver-assignment-notice';
 import { DetailSection } from '@/components/portal/DetailSection';
@@ -600,7 +601,8 @@ export function VehicleDialog({ v, drivers, onClose, onSaved, inline = false }: 
         <I l="Vehicle name" v={f.name} on={(x) => set({ ...f, name: x })} req cs={2} />
         <I l="Make" v={f.make} on={x=>set({...f,make:x})} req/><I l="Model" v={f.model} on={x=>set({...f,model:x})} req/>
         <I l="Year" v={String(f.model_year)} on={x=>set({...f,model_year:x})} type="number" req/><I l="License plate" v={f.plate} on={(x) => set({ ...f, plate: x })} req />
-        <label className="flex flex-col gap-1 ds-body"><span className="ds-label">Vehicle insurance document</span><select className="portal-input min-w-0" value={f.insurance_credential_id??''} onChange={e=>{const doc=docs.data?.find(d=>d.id===e.target.value);set({...f,insurance_credential_id:e.target.value||null,insurance_expiry:doc?.expires_at??f.insurance_expiry});}}><option value="">No insurance document linked</option>{(docs.data??[]).filter(d=>(!v.workspace_id||d.workspace_id===v.workspace_id)&&d.kind==='auto_insurance').map(d=><option key={d.id} value={d.id}>{d.label} · {d.expires_at??'Expiry not recorded'}</option>)}</select>{f.insurance_credential_id&&<OpenDocButton id={f.insurance_credential_id} label="Open insurance document"/>}<span className="ds-caption">Saved in Settings → Credentials & Documents.</span></label>
+        <VehicleMediaSlots vehicleId={v.id}/>
+        <label className="flex flex-col gap-1 ds-body"><span className="ds-label">Existing linked insurance credential</span><select className="portal-input min-w-0" value={f.insurance_credential_id??''} onChange={e=>{const doc=docs.data?.find(d=>d.id===e.target.value);set({...f,insurance_credential_id:e.target.value||null,insurance_expiry:doc?.expires_at??f.insurance_expiry});}}><option value="">No insurance credential linked</option>{(docs.data??[]).filter(d=>(!v.workspace_id||d.workspace_id===v.workspace_id)&&d.kind==='auto_insurance').map(d=><option key={d.id} value={d.id}>{d.label} · {d.expires_at??'Expiry not recorded'}</option>)}</select>{f.insurance_credential_id&&<OpenDocButton id={f.insurance_credential_id} label="Open linked credential"/>}<span className="ds-caption">Preserved from Settings → Credentials & Documents; independent of the vehicle-specific file above.</span></label>
         <I l="Insurance expiration" type="date" v={f.insurance_expiry} on={x=>set({...f,insurance_expiry:x})}/>
         <I l="Capacity (passengers)" v={String(f.capacity)} on={(x) => set({ ...f, capacity: Number(x) || 0 })} type="number" req />
         <I l="Wheelchair positions" v={String(f.wheelchair_capacity)} on={(x) => set({ ...f, wheelchair_capacity: Math.max(0, Number(x) || 0) })} type="number" />

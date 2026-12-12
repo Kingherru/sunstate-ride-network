@@ -1,3 +1,9 @@
+# Optional driver and vehicle upload slots
+- [x] One optional Driver’s license slot per saved driver and independent optional Vehicle insurance / Photo 1 / Photo 2 / Photo 3 slots per saved vehicle.
+- [x] Reused CompactUploadRow and private Media Library references; existing linked insurance credentials and uploads remain untouched.
+- [x] Staged-only vehicle media permissions/storage rules in 20261212_vehicle_media_slots_v1.sql; no hosted migration or publication.
+- [x] Nineteen focused tests passed for slot/record independence, cross-provider and cross-slot denial, retry, deletion, Media Library references and empty add/edit saves; desktop/phone synthetic preview passed.
+
 # Compact upload rows and Messaging #18 inspection
 - [x] One shared compact upload/open/Edit/Replace/confirmed-Delete row for Driver’s license and provider credential Document fields.
 - [x] In-place replacement, failed-replacement preservation, retry, shared credential references, Media Library refresh and cross-provider isolation covered by isolated database checks.
