@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { DsButton, DsField, DsInput, DsSelect, DsTextarea } from '@/components/ds/controls';
 import { listSettlements, fileSettlementDispute, getConnectReadiness, type SettlementRow } from '@/lib/network-settlements.functions';
 import { Link } from '@tanstack/react-router';
-import { effectiveSettlementState, SETTLEMENT_LABELS, ALERT_STATES, PROCESSING_FEE_COPY, HOLD_DAYS, connectState, CONNECT_LABELS, type SettlementState } from '@/lib/network-settlement-rules';
+import { effectiveSettlementState, SETTLEMENT_LABELS, ALERT_STATES, PROCESSING_FEE_COPY, connectState, CONNECT_LABELS, type SettlementState } from '@/lib/network-settlement-rules';
 import { SettlementPayment } from './SettlementPayment';
 import { AdminSettlementTools } from '@/components/admin/AdminSettlementTools';
 import { TIER_LABELS } from '@/lib/network-settlement-rules';
@@ -65,8 +65,6 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
 
   return <div className="portal-legacy-layout">
     {preview.active && <p role="status" className="ds-label rounded-ds-sm ds-status-blue px-3 py-2 uppercase">Preview mode — demo data. Preview only — no information was saved, sent or charged.</p>}
-    <section className="portal-legacy-card"><h2 className="ds-subheading uppercase">Settlement holds & release evidence</h2><p className="ds-support">This is a settlement ledger, not a bank or escrow account. Held settlements cannot be withdrawn or accelerated. Hold: Super Verified {HOLD_DAYS.super} days, all others {HOLD_DAYS.standard} days, starting after sender payment succeeds with no open dispute. Financial execution remains off. {preview.active && <strong> Preview only — demo settlements.</strong>}</p></section>
-
     {!admin && <p className="ds-caption">Stripe Connect status: <strong>{CONNECT_LABELS[cs]}</strong> · Set up or manage Stripe Express payouts in <Link className="text-ds-primary underline" to="/portal/account" search={{section:'membership'}}>Provider Settings</Link>.</p>}
 
     <div className="finance-overview">

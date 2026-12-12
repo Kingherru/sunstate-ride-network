@@ -1,3 +1,11 @@
+# Approved final cleanup pass 2/3 — Network and Earnings
+- [x] Network Overview only recent received/sent summaries; Referrals uses Received/Sent equal panels and full-width Completed, all with four columns and mobile stacking.
+- [x] Removed duplicate Network modules; directory profiles resolve in Connections with working Back links and legacy referral/payment deep links retained.
+- [x] Trip Earnings has a compact four-column stored-entitlement table, separate W2/W9/referral totals, no settlement-as-wages or duplicate entitlement counting, and existing driver/settlement drilldowns.
+- [x] Settlement hold/payment details remain in their rows/dialogs; real Stripe buttons, summary colors/date filters, exports and Payout History retained.
+- [x] Thirty-two focused tests plus desktop/phone synthetic Network/Earnings checks passed, including mixed totals, directory Back, driver drilldown, hold details, Stripe navigation and Payout History; build OK.
+- [x] No migration, hosted financial action, live data/config change or publication. Hosted trip-earnings reads and real Stripe destinations were not exercised.
+
 # Approved final cleanup pass 1/3 — Connections and People
 - [x] Shared actual/preview Connections: two content tabs, Add Connection button, four compact columns and preserved contractor/Admin workflows.
 - [x] Shared actual/preview People: individual creation, four columns, standalone records and reciprocal linking/unlinking through existing authorized handlers.

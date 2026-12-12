@@ -51,6 +51,12 @@ export function demoLedger(f: { start: string; end: string; driverId: string; ca
   };
 }
 const DRIVER_EARNINGS = { trips: { completed_count: 18, pickup_legs: 22, total_miles: 412, wait_minutes: 95, canceled_count: 1, worked_hours: 38, worked_days: 5 }, pay_type: "hourly", lines: [], gross_cents: 98000, adjustments_cents: 2500, amount_paid_cents: 64000, outstanding_cents: 36500, adjustments: [], payments: [] };
+const DEMO_TRIP_EARNINGS = [
+  { id: 'demo-leg-w2:w2', tripId: uuid(51), reference: 'MFN-T-DEMO51', payee: 'Dana Driverly (Demo)', driverId: 'preview-driver-1', kind: 'w2', legLabel: 'Outbound', legDate: day(-1), completedAt: iso(-5 * H), amountCents: 12500, paymentStatus: 'Driver balance' },
+  { id: 'demo-leg-w9:w9', tripId: uuid(52), reference: 'MFN-T-DEMO52', payee: 'Sam Sample (Demo)', driverId: 'preview-driver-2', kind: 'w9', legLabel: 'Return', legDate: day(-2), completedAt: iso(-8 * H), amountCents: 9500, paymentStatus: 'Driver balance' },
+  { id: 'demo-leg-referral:referral', tripId: uuid(53), reference: 'MFN-T-DEMO53', payee: 'Gulfside Rides (Demo)', driverId: null, kind: 'referral', legLabel: 'All referred legs', legDate: day(-3), completedAt: iso(-12 * H), amountCents: 14000, paymentStatus: 'Settlement status' },
+];
+function demoTripEarnings(f: { start: string; end: string }) { return DEMO_TRIP_EARNINGS.filter(r => r.legDate >= f.start && r.legDate <= f.end); }
 
 /* ---------- Network settlements (one per lifecycle state) ---------- */
 function settlement(n: number, o: Partial<SettlementRow> & { payout: number }): SettlementRow {
@@ -163,5 +169,6 @@ export function providerDemoKeyed(queryKey: readonly unknown[]): unknown | undef
   if (queryKey[0] === 'offer-history') return demoOfferDetail(String(queryKey[1])).versions.map((v,i)=>({...v,id:`demo-history-${i}`,business_note:'Synthetic negotiation history'}));
   if (queryKey[0] === "offer-safe-detail") return demoOfferDetail(String(queryKey[1] ?? ""));
   if (queryKey[0] === "earnings-ledger") return demoLedger(queryKey[1] as never);
+  if (queryKey[0] === "trip-earnings") return demoTripEarnings(queryKey[1] as never);
   return undefined;
 }

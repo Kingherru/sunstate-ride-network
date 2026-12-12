@@ -101,7 +101,7 @@ function PortalPreview() {
       const url = new URL(target.href, window.location.origin);
       if (url.origin !== window.location.origin || !/^\/portal(?:\/|$)/.test(url.pathname)) return;
       event.preventDefault(); event.stopPropagation();
-      void navigate({ search: prev => ({ ...prev, page: pageKeyOf(url.pathname), accountType, draft: url.searchParams.get('draft') ?? undefined, section: url.searchParams.get('section') ?? undefined, view: url.searchParams.get('view') ?? undefined }) });
+      void navigate({ search: prev => ({ ...prev, page: pageKeyOf(url.pathname), accountType, draft: url.searchParams.get('draft') ?? undefined, section: url.searchParams.get('section') ?? undefined, view: url.searchParams.get('view') ?? undefined, provider: url.searchParams.get('provider') ?? undefined }) });
     }}>
     <PortalShell nav={nav} area={isProvider ? "Provider portal" : "Patient portal"} identity={identity} changelogTo="/portal/changelog" title={pageTitle} settingsTo="/portal/account" notificationsTo="/portal/notifications">
       <div className="portal-preview-toolbar mb-5 flex flex-wrap items-center gap-2 border-b border-ds-border pb-3">

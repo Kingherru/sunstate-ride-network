@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { DsButton, DsField, DsSelect } from '@/components/ds/controls';
 import { StatusPill } from '@/components/ds/status';
 import { SegTabs } from './SegTabs';
+import { RecordTable } from './RecordTable';
 import { usePortalPreview, usePortalQuery } from './preview-data';
 import { useRequestDetails } from './request-detail-context';
 import { listReferredLegs } from '@/lib/schedule-legs.functions';
@@ -56,8 +57,8 @@ export function NetworkConnections() {
   </div>;
 }
 
-/** Compact Received / Sent / Completed table: one row per referral, whole row opens detail; Provider is a separate Directory link. Passenger names stay protected by the existing readers. */
-export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 'sent' | 'completed'; onProvider?: (workspaceId: string) => void; limit?: number }) {
+/** Four-column Received / Sent / Completed table with authorized names and existing detail actions. */
+export function ReferralTable({ mode, limit }: { mode: 'received' | 'sent' | 'completed'; limit?: number }) {
   const ws = useWorkspaceId(), openDetails = useRequestDetails();
   const lo = useServerFn(listNetworkOffers), la = useServerFn(listNetworkActivity), ll = useServerFn(listReferredLegs);
   const offers = usePortalQuery({ queryKey: ['network-offers'], queryFn: () => lo() });
@@ -91,18 +92,14 @@ export function ReferralTable({ mode, onProvider, limit }: { mode: 'received' | 
   if (offers.isLoading || acts.isLoading || (mode === 'completed' && !!ws && legs.isLoading)) return <p role="status" className="ds-support">Loading referrals…</p>;
   if (offers.error && acts.error) return <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p>;
   if (!rows.length) return <p className="ds-support">{mode === 'completed' ? 'No completed referrals yet.' : `No referrals ${mode} yet.`}</p>;
-  return <div className="max-h-[70vh] min-w-0 overflow-auto">
+  return <div className="min-w-0 space-y-3">
     {!limit && <DsField label={mode === 'sent' ? 'Distribution status' : 'Offer status'}>{p => <DsSelect {...p} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option>{[...new Set(rows.map(r => r.status))].map(s => <option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</DsSelect>}</DsField>}
-    <table className="fleet-table referral-table w-full" aria-label={`Referrals ${mode}`}>
-      <thead><tr><th>Trips</th><th>Pickup</th><th>Provider</th><th>Trip type</th><th>Quote</th><th>Status</th></tr></thead>
-      <tbody>{shown.map(r => { const o = r.offer, pw = r.providerWorkspaceId;
-        return <tr key={r.key} tabIndex={0} role="button" aria-label={`Open referral ${o.source_mfn_id || o.mfn_id}`} className="cursor-pointer hover:bg-ds-sky focus-visible:bg-ds-sky focus-visible:outline-2 focus-visible:outline-ds-focus"
-          onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) open(r); }} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r); } }}>
-          <td><span className="block font-semibold">{r.direction === 'sent' ? ((names.data as Record<string, string> | undefined)?.[r.activity?.trip_id || r.activity?.request_id || ''] ?? 'Patient name not available') : (['accepted','completed'].includes(String(o.status)) ? 'Patient name not shared here' : 'Passenger protected until accepted')}</span><span className="ds-caption font-mono">{o.mfn_id}</span></td>
-          <td><span className="block">{o.pickup_date} {o.pickup_time?.slice(0, 5)}</span><span className="ds-caption">{o.pickup_area}</span></td>
-          <td>{r.direction === 'sent' && <span className="block ds-caption"><BusinessDirectoryLink name={r.activity?.source_business} mfn={preview.active ? 'MFN-A-DEMO01' : access?.primary?.mfn_id}/></span>}{r.direction === 'sent' && pw && onProvider ? <button type="button" className="text-ds-link underline" onClick={() => onProvider(pw)}>View provider</button> : r.direction === 'sent' ? <span className="ds-caption">Not yet accepted</span> : <BusinessDirectoryLink name={r.activity?.source_business ?? o.source_mfn_id ?? 'Referring provider'} mfn={(o as any).sender_mfn_id} />}</td>
-          <td>{tripTypeLabel(o.trip_type)}</td><td className="portal-money">{money(o.amount_cents)}</td><td><StatusPill status={r.status} /></td>
-        </tr>; })}</tbody></table>
+    <RecordTable<NetworkReferralRow> tableId={`network-referrals-${mode}${limit ? '-recent' : ''}`} rows={shown} rowKey={r => r.key} onRowClick={open} rowLabel={r => `Open referral ${r.offer.source_mfn_id || r.offer.mfn_id}`} empty={`No referrals ${mode}.`} columns={[
+      { id: 'trip', label: 'Trip', width: 140, minWidth: 120, wrap: true, render: r => { const o = r.offer; const passenger = r.direction === 'sent' ? ((names.data as Record<string, string> | undefined)?.[r.activity?.trip_id || r.activity?.request_id || ''] ?? 'Patient name not available') : (['accepted', 'completed'].includes(String(o.status)) ? 'Patient name not shared here' : 'Passenger protected until accepted'); const leg = (o as any).leg_key ? String((o as any).leg_key).replaceAll('_', ' ') : o.trip_type === 'one_way' ? 'Outbound' : 'All referred legs'; return <div className="space-y-1"><span className="block font-semibold">{passenger}</span><span className="ds-caption block">{tripTypeLabel(o.trip_type)} · {leg} · <span className="font-mono">{o.mfn_id}</span></span><span className="ds-caption block">Partner: <BusinessDirectoryLink name={r.direction === 'sent' ? r.activity?.source_business : r.activity?.source_business ?? o.source_mfn_id ?? 'Referring provider'} mfn={r.direction === 'sent' && preview.active ? 'MFN-A-DEMO01' : r.direction === 'sent' ? access?.primary?.mfn_id : (o as any).sender_mfn_id} /></span></div>; } },
+      { id: 'pickup', label: 'Pickup', width: 80, minWidth: 70, wrap: true, render: r => <><span className="block">{r.offer.pickup_date} {r.offer.pickup_time?.slice(0, 5)}</span><span className="ds-caption">{r.offer.pickup_area}</span></> },
+      { id: 'quote', label: 'Quote', width: 80, minWidth: 70, render: r => <span className="portal-money font-semibold">{money(r.offer.amount_cents)}</span> },
+      { id: 'status', label: 'Status', width: 80, minWidth: 70, wrap: true, render: r => <span className="ds-caption font-semibold">{r.status.replaceAll('_', ' ')}</span> },
+    ]} />
     {review && <OfferResponse offer={review} onClose={() => setReview(null)} />}
   </div>;
 }

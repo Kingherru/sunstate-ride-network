@@ -67,11 +67,11 @@ function rangeFor(preset: Preset, custom: { start: string; end: string }): { sta
   return { start: isoDay(start), end: isoDay(d) };
 }
 
-export function DriverEarningsPanel() {
+export function DriverEarningsPanel({ initialDriverId = "" }: { initialDriverId?: string }) {
   const qc = useQueryClient();
   const driversQ = usePortalQuery({ queryKey: ["drivers"], queryFn: () => listDrivers() });
   const drivers = (driversQ.data ?? []) as any[];
-  const [driverId, setDriverId] = useState<string>("");
+  const [driverId, setDriverId] = useState<string>(initialDriverId);
   const [preset, setPreset] = useState<Preset>("this_month");
   const [custom, setCustom] = useState<{ start: string; end: string }>(() => {
     const r = rangeFor("this_month", { start: "", end: "" });

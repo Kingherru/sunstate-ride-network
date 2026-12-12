@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { DsButton, DsField, DsInput } from '@/components/ds/controls';
@@ -9,6 +9,7 @@ import { SegTabs } from './SegTabs';
 import { RecordTable } from './RecordTable';
 import { ProviderVerificationBadge } from './ProviderVerificationBadge';
 import { ContractorNetwork } from './ContractorNetwork';
+import { ProviderDirectory } from '@/components/network/ProviderDirectory';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
 import { getAccountConnections, searchConnectionBusinesses, manageConnectionInvitation, removeAccountConnection, openConnectionConversation, requestAccountConnection, saveRelationshipPreference } from '@/lib/account-connections.functions';
 import { getAdminAccountConnections, searchAdminConnectionBusinesses, adminConnectionAction } from '@/lib/admin-connections.functions';
@@ -26,7 +27,11 @@ function BusinessName({ id, name, accountType }: { id: string; name: string; acc
 
 /** Compact relationship tables; all writes keep their existing server authority. */
 export function ConnectionsPanel({ workspaceId, provider, admin = false, canManage = true }: { workspaceId: string; provider: boolean; admin?: boolean; canManage?: boolean }) {
-  const preview = usePortalPreview(), navigate = useNavigate();
+  const preview = usePortalPreview(), navigate = useNavigate(), router = useRouter();
+  const requestedProvider = useRouterState({ select: s => {
+    const value = (s.location.search as Record<string, unknown>)['provider'];
+    return typeof value === 'string' && /^MFN-[A-Z]-/.test(value) ? value : null;
+  } });
   const requestedView = useRouterState({ select: s => {
     const value = (s.location.search as Record<string, unknown>)['view'];
     return typeof value === 'string' ? value : undefined;
@@ -67,6 +72,8 @@ export function ConnectionsPanel({ workspaceId, provider, admin = false, canMana
     finally { setBusy(false); }
   }
   const requestRows = requestView === 'incoming' ? incoming : outgoing;
+
+  if (requestedProvider) return <div className="portal-compact-module min-w-0 space-y-4"><div><DsButton size="sm" variant="ghost" onClick={() => router.history.back()}>← Back</DsButton></div><ProviderDirectory initialMfn={requestedProvider} providerOperations={provider} /></div>;
 
   return <div className="portal-compact-module min-w-0 space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3"><p className="ds-support max-w-3xl">Accepted connections allow authorized conversation and explicitly shared workflows only. Connected status is separate from membership, verification and payment status.</p><div className="flex flex-wrap gap-2"><DsButton size="sm" variant="secondary" aria-expanded={tool === 'add'} onClick={() => setTool(tool === 'add' ? null : 'add')}>{tool === 'add' ? 'Close Add Connection' : '+ Add Connection'}</DsButton>{provider && !admin && <DsButton size="sm" variant="ghost" aria-expanded={tool === 'contractors'} onClick={() => setTool(tool === 'contractors' ? null : 'contractors')}>{tool === 'contractors' ? 'Close Contractors' : 'Contractor relationships'}</DsButton>}</div></div>

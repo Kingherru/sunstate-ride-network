@@ -28,9 +28,8 @@ import { Link, useRouteContext } from '@tanstack/react-router';
 export function BusinessDirectoryLink({ name, mfn }: { name: string | null | undefined; mfn?: string | null }) {
   const text = name || 'Business unavailable';
   if (!mfn) return <>{text}</>;
-  // Same tab: the Network page's Provider Directory tab (live and preview); browser Back returns to this list.
-  const linkProps = { to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ref: prev.ref ?? (['offers','activity','completed','connections','payments'].includes(String(prev.view)) ? prev.view : 'offers'), view: 'providers', provider: mfn }) } as any;
-  return <Link {...linkProps} className="text-ds-link underline underline-offset-2" title={`Open ${text} in the Provider Directory`}>{text}</Link>;
+  // Directory profiles live in Connections; its Back action returns to this referral.
+  return <Link to="/portal/connections" search={{ view: 'add', provider: mfn }} className="text-ds-link underline underline-offset-2" title={`Open ${text} in Connections`}>{text}</Link>;
 }
 
 const money = (c: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(c / 100);
