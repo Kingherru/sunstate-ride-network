@@ -10,14 +10,14 @@ export const getAccountConnections = createServerFn({ method: 'POST' }).middlewa
     if (!allowed) throw new Error('Connections require an active account owner or administrator.');
     const [{ data: preferences, error: pError }, { data: connections, error: cError }, { data: sent, error: sError }] = await Promise.all([
       context.supabase.from('account_relationship_preferences').select('*').eq('workspace_id', data.workspaceId).maybeSingle(),
-      context.supabase.from('account_business_connections').select('*').or(`workspace_a.eq.${data.workspaceId},workspace_b.eq.${data.workspaceId}`).order('created_at', { ascending: false }),
-      context.supabase.from('account_connection_invitations').select(invitationColumns).eq('inviter_workspace_id', data.workspaceId).order('created_at', { ascending: false }).limit(100),
+      context.supabase.from('account_business_connections').select('*').eq('relationship_kind', 'business').or(`workspace_a.eq.${data.workspaceId},workspace_b.eq.${data.workspaceId}`).order('created_at', { ascending: false }),
+      context.supabase.from('account_connection_invitations').select(invitationColumns).eq('relationship_kind', 'business').eq('inviter_workspace_id', data.workspaceId).order('created_at', { ascending: false }).limit(100),
     ]);
     if (pError || cError || sError) throw new Error('Connections are unavailable.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     // Exact authenticated email only. This never reveals a directory of personal accounts.
     const email = typeof context.claims.email === 'string' ? context.claims.email.trim().toLowerCase() : '';
-    const { data: incoming } = await supabaseAdmin.from('account_connection_invitations').select(invitationColumns).eq('recipient_email', email).neq('inviter_workspace_id', data.workspaceId).order('created_at', { ascending: false }).limit(100);
+    const { data: incoming } = await supabaseAdmin.from('account_connection_invitations').select(invitationColumns).eq('relationship_kind', 'business').eq('recipient_email', email).neq('inviter_workspace_id', data.workspaceId).order('created_at', { ascending: false }).limit(100);
     const { data: ws } = await context.supabase.from('workspaces').select('account_type').eq('id', data.workspaceId).single();
     const filtered = (incoming ?? []).filter(i => (!i.recipient_workspace_id || i.recipient_workspace_id===data.workspaceId) && (i.intended_account_type==='patient'?ws?.account_type==='private_pay':i.intended_type === 'provider' ? ws?.account_type === 'provider' : ['facility','hospital'].includes(ws?.account_type ?? '')));
     const ids = new Set<string>();

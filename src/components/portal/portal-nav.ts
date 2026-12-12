@@ -13,6 +13,7 @@ export const PROVIDER_NAV: NavItem[] = [
   { to: '/portal/media', label: 'Media Library' },
   { to: "/portal/training", label: "Training & Resources" },
   { to: "/portal/notifications", label: "Notifications" },
+  { to: "/portal/connections", label: "Connections" },
   { to: "/portal/messaging", label: "Messaging" },
 ];
 
@@ -29,6 +30,7 @@ export const CUSTOMER_NAV: NavItem[] = [
   { to: "/portal/find-providers", label: "Providers" },
   { to: "/portal/contacts", label: "People" },
   { to: "/portal/notifications", label: "Notifications" },
+  { to: "/portal/connections", label: "Connections" },
   { to: "/portal/messaging", label: "Messaging" },
 ];
 
@@ -41,6 +43,7 @@ type PortalNavigationAccess = {
   portalKind: 'provider' | 'customer';
   restricted: boolean;
   canMessageForWorkspace: boolean;
+  canManageConnections: boolean;
   canUploadCsvRequests: boolean;
 };
 
@@ -50,6 +53,7 @@ export function isPortalPathBlocked(path: string, access: PortalNavigationAccess
   if ((provider && under(path, CUSTOMER_ONLY)) || (!provider && under(path, PROVIDER_ONLY))) return true;
   if (under(path, ['/portal/upload-csv'])) return !access.canUploadCsvRequests;
   if (under(path, ['/portal/messaging'])) return !access.canMessageForWorkspace;
+  if (under(path, ['/portal/connections'])) return !access.canManageConnections;
   return access.restricted && under(path, RESTRICTED_BLOCK);
 }
 
@@ -64,6 +68,7 @@ export const ADMIN_NAV: NavItem[] = [
   { to: "/admin", label: "Overview", exact: true },
   { to: "/admin/people", label: "People & accounts" },
   { to: "/admin/requests", label: "Requests" },
+  { to: "/admin/connections", label: "Connections" },
   { to: "/admin/messaging", label: "Messaging" },
   { to: "/admin/pricing", label: "Pricing" },
   { to: "/admin/payouts", label: "Payouts" },

@@ -148,6 +148,7 @@ export const PROVIDER_DEMO_FIXTURES: Record<string, unknown> = PROVIDER_DEMO_ENA
 /** Keyed fixtures whose value depends on the second queryKey element. */
 export function providerDemoKeyed(queryKey: readonly unknown[]): unknown | undefined {
   if (!PROVIDER_DEMO_ENABLED) return undefined;
+  if (queryKey[0] === 'provider-badges') return [{ workspace_id: String(queryKey[1]), level: String(queryKey[1]).includes('incoming') ? 'semi' : 'gold', legacy_verified: false, paused_reason: null }];
   if (queryKey[0] === "day-reservations") return scheduleDemoTrips(String(queryKey[1]));
   if(queryKey[0] === "schedule-day-roster") return [];
   if (queryKey[0] === 'range-reservations') return scheduleRangeDemoTrips(String(queryKey[1]));

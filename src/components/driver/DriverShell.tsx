@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, LogOut, Menu, Wallet, X, ArrowLeft, Settings } from 'lucide-react';
+import { CalendarDays, LogOut, Menu, Wallet, X, ArrowLeft, Settings, Network, MessageSquare } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { BrandName } from '@/components/brand/BrandName';
 import { cn } from '@/lib/utils';
 import { DesktopSidebarToggle, useDesktopSidebar } from '@/components/portal/DesktopSidebarToggle';
 
-export type DriverTab = 'schedule' | 'earnings' | 'settings';
-export const useDriverTab = (): DriverTab => useRouterState({ select: s => ((s.location.search as Record<string, unknown>)['tab'] === 'settings' ? 'settings' : (s.location.search as Record<string, unknown>)['tab'] === 'earnings' ? 'earnings' : 'schedule') });
+export type DriverTab = 'schedule' | 'earnings' | 'connections' | 'messaging' | 'settings';
+export const useDriverTab = (): DriverTab => useRouterState({ select: s => { const tab = (s.location.search as Record<string, unknown>)['tab']; return tab === 'settings' || tab === 'earnings' || tab === 'connections' || tab === 'messaging' ? tab : 'schedule'; } });
 
 const linkCls = 'ds-button-text flex items-center gap-2.5 rounded-ds-sm px-3 py-2.5 uppercase ds-transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus';
 
@@ -21,9 +21,9 @@ export function DriverShell({ providerName, preview, children }: { providerName?
   const qc = useQueryClient(); const navigate = useNavigate();
   useEffect(() => setOpen(false), [tab, pathname]);
   async function signOut() { await qc.cancelQueries(); qc.clear(); await supabase.auth.signOut(); navigate({ to: '/login', replace: true }); }
-  const items: { v: DriverTab; label: string; Icon: typeof CalendarDays }[] = [{ v: 'schedule', label: 'Schedule', Icon: CalendarDays }, { v: 'earnings', label: 'Earnings', Icon: Wallet }, { v: 'settings', label: 'Settings', Icon: Settings }];
+  const items: { v: DriverTab; label: string; Icon: typeof CalendarDays; disabled?: boolean }[] = [{ v: 'schedule', label: 'Schedule', Icon: CalendarDays }, { v: 'earnings', label: 'Earnings', Icon: Wallet }, { v: 'connections', label: 'Connections', Icon: Network }, { v: 'messaging', label: 'Messaging', Icon: MessageSquare, disabled: true }, { v: 'settings', label: 'Settings', Icon: Settings }];
   const links = <nav aria-label="Driver navigation" className="flex flex-col gap-1 px-3">
-    {items.map(({ v, label, Icon }) => <Link key={v} to={pathname as '/driver'} search={{ tab: v } as never} aria-current={tab === v ? 'page' : undefined}
+    {items.map(({ v, label, Icon, disabled }) => disabled ? <button key={v} type="button" disabled title="Driver-specific messaging is scheduled for pass 2" className={cn(linkCls, 'cursor-not-allowed text-ds-on-primary/50')}><Icon className="size-4 shrink-0" aria-hidden />{label}</button> : <Link key={v} to={pathname as '/driver'} search={{ tab: v } as never} aria-current={tab === v ? 'page' : undefined}
       className={cn(linkCls, tab === v ? 'bg-ds-action text-ds-on-action' : 'text-ds-on-primary/85 hover:bg-ds-primary-hover hover:text-ds-on-primary')}><Icon className="size-4 shrink-0" aria-hidden />{label}</Link>)}
   </nav>;
   const footer = <div className="mx-3 flex flex-col gap-1 border-t border-ds-on-primary/15 pt-3">

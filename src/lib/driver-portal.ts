@@ -4,6 +4,7 @@ export type DriverLeg = { id: string; trip_id: string; leg_key: string; leg_date
   patient: string | null; patient_first_name?: string | null; patient_last_name?: string | null; provider_name: string | null; driver_id: string;
   offer_id?: string | null; response_required?: boolean; response_status?: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'fulfilled' | null };
 export type DriverProfile = { driver_id: string; provider_name: string | null; availability: any; vacation_start: string | null; vacation_end: string | null; employment_type: string | null; link_id: string };
+export type DriverConnection = { driver_id: string; provider_workspace_id: string; provider_name: string | null; employment_type: string | null; link_id: string; status: 'active' | 'connection_required'; basis: string; contractor_workspace_id: string | null };
 export type Period = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type CalendarView = 'day' | 'week' | 'month';
 export type DriverEarning = Pick<DriverLeg, 'id' | 'leg_date' | 'status' | 'completed_at' | 'payout_cents' | 'provider_name' | 'driver_id'>;

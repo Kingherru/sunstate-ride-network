@@ -11,7 +11,7 @@ describe('Pass 4R boundaries',()=>{
  it('uses one stable accepted event per recipient',()=>expect(connectionEventKey('relationship','recipient')).toBe('accepted-connection:relationship:recipient'));
  it('isolates accepted event recipient keys',()=>expect(connectionEventKey('r','a')).not.toBe(connectionEventKey('r','b')));
  it('adds medical delivery role without removing existing subtype choices',()=>expect(serviceRoles).toEqual(['nemt_business','independent_contractor','medical_delivery_driver']));
- it('provider People is never a customer-only blocked page',()=>expect(isPortalPathBlocked('/portal/contacts',{portalKind:'provider',restricted:false,canMessageForWorkspace:true,canUploadCsvRequests:false})).toBe(false));
- it('provider primary navigation retains fleet Network and People',()=>expect(portalNavigation({portalKind:'provider',restricted:false,canMessageForWorkspace:true,canUploadCsvRequests:false}).map(n=>n.to)).toEqual(expect.arrayContaining(['/portal/contacts','/portal/network','/portal/fleet','/portal/trips','/portal/schedule','/portal/training','/portal/messaging'])));
+ it('provider People is never a customer-only blocked page',()=>expect(isPortalPathBlocked('/portal/contacts',{portalKind:'provider',restricted:false,canMessageForWorkspace:true,canManageConnections:true,canUploadCsvRequests:false})).toBe(false));
+ it('provider primary navigation retains fleet Network and People',()=>expect(portalNavigation({portalKind:'provider',restricted:false,canMessageForWorkspace:true,canManageConnections:true,canUploadCsvRequests:false}).map(n=>n.to)).toEqual(expect.arrayContaining(['/portal/contacts','/portal/network','/portal/fleet','/portal/trips','/portal/schedule','/portal/training','/portal/messaging'])));
  it('removes redundant admin main Training entry',()=>expect(ADMIN_NAV.some(n=>n.to==='/admin/training')).toBe(false));
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccessState } from '../src/lib/access.functions';
 import { signInPageOptions, signInTarget, validatedSignInPage } from '../src/lib/sign-in-preference-rules';
 
-const patient: AccessState = { isAdmin: false, isMasterAdmin: false, profileSuspended: false, restricted: false, mfnId: null, displayName: null, workspaces: [], primary: null, portalKind: 'customer', canMessageForWorkspace: false, canUploadCsvRequests: false, setupIssue: null, destination: '/portal' };
+const patient: AccessState = { isAdmin: false, isMasterAdmin: false, profileSuspended: false, restricted: false, mfnId: null, displayName: null, workspaces: [], primary: null, portalKind: 'customer', canMessageForWorkspace: false, canManageConnections: false, canUploadCsvRequests: false, setupIssue: null, destination: '/portal' };
 describe('personal sign-in destination boundaries', () => {
   it('Default opens the existing role overview', () => { expect(signInTarget(patient, null)).toBe('/portal'); expect(signInTarget({ ...patient, isAdmin: true, destination: '/admin' }, null)).toBe('/admin'); });
   it('only authorized pages are offered, never from an admin title alone', () => { const paths = signInPageOptions({ ...patient, isAdmin: true, destination: '/admin' }, { master: false, sections: { messaging: 'read' }, scope: 'none' }).map(p => p.to); expect(paths).toContain('/admin/messaging'); expect(paths).not.toContain('/admin/payouts'); expect(paths).not.toContain('/admin/people'); });

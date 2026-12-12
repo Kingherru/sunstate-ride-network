@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning } from './driver-portal';
+import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning, DriverConnection } from './driver-portal';
 import { readDriverPages } from './driver-read';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), id = z.object({ id: z.string().uuid() }).strict();
 const rpc = async (c: any, fn: string, args?: Record<string, unknown>) => { const { data, error } = await c.supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
@@ -18,6 +18,10 @@ export const getMyDriverPortal = createServerFn({ method: 'GET' }).middleware([r
     const [invites, profiles, legs, settings] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule_responses', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings')]);
     return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: (legs ?? []) as DriverLeg[], settings: settings as DriverSettings };
   });
+export const getMyDriverConnections = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => ((await rpc(context, 'my_driver_connections')) ?? []) as DriverConnection[]);
+export const getMyDriverConnectionInvitations = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => ((await rpc(context, 'my_driver_connection_invitations')) ?? []) as { id: string; provider_workspace_id: string; provider_name: string | null; driver_name: string; invited_at: string; employment_type: string | null }[]);
 export const getMyDriverEarnings = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .handler(async ({ context }) => paged<DriverEarning>(context, 'my_driver_earnings', 'completed_at'));
 export const respondToDriverLeg = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

@@ -35,11 +35,9 @@ import { SignInPreference } from './SignInPreference';
 import { ScheduleClockPreference } from './ScheduleClockPreference';
 import { InterfaceSize } from './InterfaceSize';
 import { BusinessContactSettings } from '@/components/onboarding/BusinessContactSettings';
-import { AccountConnections } from './AccountConnections';
 import { TripDispatchSettings } from './TripCommunicationSettings';
 import { SecureEmailChange } from './SecureEmailChange';
 import {ProviderClassification} from './ProviderClassification';
-import {ConnectedProviders} from './ConnectedProviders';
 import {NearbySettings} from '@/components/network/NearbySettings';
 import {RegionalServiceAreas} from '@/components/network/RegionalServiceAreas';
 
@@ -47,11 +45,11 @@ const sections = [
   { value: 'business', label: 'Profile & Business', icon: Building2 },
   { value: 'pricing', label: 'Services, Areas & Pricing', icon: MapPin },
   { value: 'credentials', label: 'Credentials & Documents', icon: ShieldCheck },
-  { value: 'team', label: 'Connections & Operations', icon: Bell },
+  { value: 'team', label: 'Team & Operations', icon: Bell },
   { value: 'accessibility', label: 'Accessibility', icon: Accessibility },
   { value: 'account', label: 'Account & Security', icon: LockKeyhole },
 ];
-const legacySections: Record<string, string> = { connections: 'team', contact: 'business', services: 'pricing', areas: 'pricing', documents: 'credentials', verification: 'credentials', membership: 'team', billing:'team', payouts: 'team', notifications: 'account', requests: 'account', integrations: 'team', security: 'account', profile: 'business' };
+const legacySections: Record<string, string> = { contact: 'business', services: 'pricing', areas: 'pricing', documents: 'credentials', verification: 'credentials', membership: 'team', billing:'team', payouts: 'team', notifications: 'account', requests: 'account', integrations: 'team', security: 'account', profile: 'business' };
 /** Legacy person-owned documents/integrations remain owner-only, not implicitly shared. */
 export function ProviderSettings({ workspaceId, role, email, initialSection = 'business', accountDetails, setupAction, teamMessaging, financialTools }: { workspaceId: string; role: string; email?: string | null; initialSection?: string; accountDetails?: React.ReactNode; setupAction?: React.ReactNode; teamMessaging?: React.ReactNode; financialTools?: React.ReactNode }) {
   const [tab, setTab] = useState(legacySections[initialSection] ?? (sections.some(s => s.value === initialSection) ? initialSection : 'business')); const preview = usePortalPreview(); const owner = role === 'owner'; const canManage = owner || role === 'admin';
@@ -59,7 +57,7 @@ export function ProviderSettings({ workspaceId, role, email, initialSection = 'b
   return <div className="portal-settings-modules"><PortalTabbedLayout label="Provider settings sections" queryKey="section" aliases={legacySections} value={tab} onChange={setTab} options={sections}>
     <div className="portal-business-form min-w-0 space-y-5">
     {tab === 'business' && <>{setupAction}<ProviderClassification workspaceId={workspaceId}/>{contractor&&<><ContractorEligibility workspaceId={workspaceId}/><Link to="/onboarding" className="ds-label text-ds-link underline">Continue contractor intake</Link></>}<PersonalSettings section="profile" />{accountDetails && <details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Advanced account details</summary><div className="portal-business-body">{accountDetails}</div></details>}</>}
-    {tab === 'team' && <><NearbySettings workspaceId={workspaceId}/><W2PaySettings workspaceId={workspaceId} canEdit={canManage}/><ConnectedProviders workspaceId={workspaceId} contractor={contractor}/><ProviderSetup workspaceId={workspaceId} delay/><TripDispatchSettings workspaceId={workspaceId} canEdit={canManage}/><AccountConnections workspaceId={workspaceId} provider showVisibility={false} /></>}
+    {tab === 'team' && <><NearbySettings workspaceId={workspaceId}/><W2PaySettings workspaceId={workspaceId} canEdit={canManage}/><ProviderSetup workspaceId={workspaceId} delay/><TripDispatchSettings workspaceId={workspaceId} canEdit={canManage}/></>}
     {tab === 'business' && <div className="space-y-5"><BusinessContactSettings workspaceId={workspaceId} canEdit={canManage} /><section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Business identity & service confirmation</h2><div className="portal-business-body"><p className="ds-caption">Verification identity and service-base attestation remain separate from workspace contact details; existing values are retained.</p>{preview.active ? <p className="ds-support mt-3">Preview only. Business attestations cannot be saved.</p> : <BusinessEvidenceEditor workspaceId={workspaceId} />}</div></section><details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Previous application & privacy acknowledgment</summary><div className="portal-business-body"><BusinessInfoPanel /></div></details></div>}
     {tab === 'pricing' && <div className="space-y-5"><RegionalServiceAreas workspaceId={workspaceId} canEdit={canManage}/><section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Service capabilities & operating information</h2><div className="portal-business-body"><NetworkProfileForm workspaceId={workspaceId} section="operations" canEdit={canManage} /></div></section><ContractorListing workspaceId={workspaceId} contractor={contractor}/>{contractor?<ContractorEligibility workspaceId={workspaceId}/>:<><BusinessVisibility workspaceId={workspaceId} /><CustomerPricing workspaceId={workspaceId} canEdit={canManage} /><details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Existing provider operating rules</summary><div className="portal-business-body"><RulesPanel /></div></details></>}</div>}
     {tab === 'credentials' && <div className="space-y-5">{preview.active ? <p className="ds-support">Preview only. Document uploads are unavailable.</p> : owner ? <ProviderCredentialsPanel /> : <p className="ds-support">Legacy documents are available to their owner only.</p>}

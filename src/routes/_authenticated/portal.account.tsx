@@ -2,7 +2,7 @@ import { SettingsShell } from '@/components/portal/SettingsShell';
 import { PatientRelationship } from '@/components/portal/PatientRelationship';
 import { SecureEmailChange } from '@/components/portal/SecureEmailChange';
 import { useState } from "react";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { getPortalSummary } from "@/lib/portal-requests.functions";
@@ -35,15 +35,15 @@ import { InterfaceSize } from '@/components/portal/InterfaceSize';
 import { Link } from '@tanstack/react-router';
 import { DsButton } from '@/components/ds/controls';
 import { BusinessContactSettings } from '@/components/onboarding/BusinessContactSettings';
-import { AccountConnections } from '@/components/portal/AccountConnections';
 import { CustomerSettings } from '@/components/portal/CustomerSettings';
 
 const ROLE: Record<string, string> = { owner: "Owner", admin: "Workspace admin", member: "Member" };
-type Tab = "accessibility" | "profile" | "business" | "pricing" | "integrations" | "payouts" | "network" | "membership" | "requests" | "security" | "patients" | "billing" | "notifications" | "connections";
+type Tab = "accessibility" | "profile" | "business" | "pricing" | "integrations" | "payouts" | "network" | "membership" | "requests" | "security" | "patients" | "billing" | "notifications";
 
 export const Route = createFileRoute("/_authenticated/portal/account")({
   head: () => ({ meta: [{ title: "Account — MY FLORIDA NEMT Portal" }, { name: 'description', content: 'Manage your account and authorized business permissions.' }, { property: 'og:title', content: 'Account — MY FLORIDA NEMT Portal' }, { property: 'og:description', content: 'Manage your account and authorized business permissions.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: "robots", content: "noindex, nofollow" }] }),
   validateSearch: (search: Record<string, unknown>): { section?: string } => ({ section: typeof search.section === 'string' ? search.section : typeof search.tab === 'string' ? search.tab : undefined }),
+  beforeLoad: ({ location }) => { const section = (location.search as { section?: string }).section; if (section === 'connections') throw redirect({ to: '/portal/connections', search: { view: 'connections' } }); },
   loader: () => getPortalSummary(),
   component: Account,
 });
@@ -55,7 +55,7 @@ function Account() {
   const provider = access.portalKind === "provider";
   const ws = access.primary;
   const canEditNetwork = provider && !!ws && (ws.role === "owner" || ws.role === "admin");
-  const [tab, setTab] = useState<Tab>(search.section === 'connections' ? 'connections' : 'profile');
+  const [tab, setTab] = useState<Tab>('profile');
   const setupLink = ws?.role === 'owner' && !ws.is_contractor ? <div className="mb-5 border-b border-ds-border pb-4"><Link to="/onboarding" className="ds-label text-ds-link underline">{access.onboardingPending ? 'Continue account setup' : 'Review account setup'}</Link><p className="ds-caption mt-1">Update missing information without changing your portal access.</p></div> : null;
   if (!provider) return <><PageHead title="Settings" /><CustomerSettings patient={ws?.type === 'private_pay'} workspaceId={ws?.id} canManage={!!ws && ['owner','admin'].includes(ws.role)} email={s.email} /></>;
   if (provider && !access.restricted && canEditNetwork && ws) return <><PageHead title="Settings" /><ProviderSettings workspaceId={ws.id} role={ws.role} email={s.email} initialSection={search.section} setupAction={setupLink} teamMessaging={<TeamMessaging workspaceId={ws.id} />} financialTools={ws.role === 'owner' ? <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Payout preferences</h2><div className="portal-business-body space-y-8"><ProviderBalancePanel /><PayoutsPanel userId={user.id} /></div></section> : null} /></>;
@@ -67,7 +67,6 @@ function Account() {
     : [{ value: "profile", label: "Profile" }, { value: "security", label: "Security" },
        ...(!provider && ws && !access.restricted ? [{ value: "patients" as Tab, label: "Patients" }] : []),
        ...(!provider && ws ? [{ value: "billing" as Tab, label: "Billing" }] : []),
-       ...(!provider && ws && !ws.is_contractor && ['owner','admin'].includes(ws.role) ? [{ value: "connections" as Tab, label: "Connections" }] : []),
        { value: "notifications", label: "Notifications" }];
 
   return (
@@ -87,7 +86,6 @@ function Account() {
         {tab === "security" && <Security />}
         {tab === "patients" && <PatientManagement />}
         {tab === "billing" && <CustomerBilling />}
-        {tab === 'connections' && ws && !ws.is_contractor && ['owner','admin'].includes(ws.role) && <AccountConnections workspaceId={ws.id} provider={provider} />}
         {tab === "notifications" && <div className="space-y-4"><PersonalSettings section="notifications" /><Link to="/portal/notifications" className="ds-support font-semibold text-ds-link underline">Open notifications inbox</Link></div>}
       </SettingsShell>
     </>

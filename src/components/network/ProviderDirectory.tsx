@@ -175,12 +175,10 @@ export function ProviderDirectory({ savedOnly = false, onSelect, providerOperati
             <button type="button" onClick={() => setSelectedId(r.workspace_id)}
               aria-current={selectedId === r.workspace_id ? "true" : undefined}
               className={cn("block w-full px-3 py-3 text-left hover:bg-muted/60", selectedId === r.workspace_id && "bg-muted")}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-extrabold">{r.business_name}</span>
-                <span className="flex shrink-0 items-center gap-1.5">
-                  {r.provider_subtype==='independent_contractor'?<span className="ds-caption text-ds-primary">Independent Contractor</span>:<ProviderVerificationBadge workspaceId={r.workspace_id} legacyVerified />}
-                  {r.is_saved && <BookmarkCheck className="size-4 text-accent" aria-label="Saved" />}
-                </span>
+              <div className="flex min-w-0 items-center gap-2">
+                {r.provider_subtype==='independent_contractor'?<span className="ds-caption shrink-0 text-ds-primary">Independent Contractor</span>:<ProviderVerificationBadge workspaceId={r.workspace_id} legacyVerified earnedOnly />}
+                <span className="min-w-0 truncate text-sm font-extrabold">{r.business_name}</span>
+                {r.is_saved && <BookmarkCheck className="ml-auto size-4 shrink-0 text-accent" aria-label="Saved" />}
               </div>
               {(r.cities.length > 0 || r.counties.length > 0) && (
                 <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
@@ -250,12 +248,11 @@ function ProviderProfile({ row, canMessage, onMessage, onToggleSave, onBack, onS
       </button>
       <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
-          <h3 className="ds-subheading break-words text-ds-primary">{row.business_name}</h3>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">{row.provider_subtype==='independent_contractor'?<span className="ds-caption text-ds-primary">Independent Contractor · Current platform evidence, not legal sufficiency</span>:<ProviderVerificationBadge workspaceId={row.workspace_id} legacyVerified earnedOnly />}<h3 className="ds-subheading break-words text-ds-primary">{row.business_name}</h3></div>
           {row.mfn_id && (
             <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted-foreground"><IdCard className="size-3.5" /> {row.mfn_id}</p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {row.provider_subtype==='independent_contractor'?<span className="ds-caption text-ds-primary">Independent Contractor · Current platform evidence, not legal sufficiency</span>:<ProviderVerificationBadge workspaceId={row.workspace_id} legacyVerified />}
             {row.medical_delivery && (
               <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground">
                 <Truck className="size-3" /> Medical delivery

@@ -18,7 +18,7 @@ test("providers can reach the shared request form and created request history", 
   expect(under("/portal/requests", CUSTOMER_ONLY)).toBe(false);
 });
 
-const customerMember = { portalKind: 'customer' as const, restricted: true, canMessageForWorkspace: false, canUploadCsvRequests: false };
+const customerMember = { portalKind: 'customer' as const, restricted: true, canMessageForWorkspace: false, canManageConnections: false, canUploadCsvRequests: false };
 const workspace = { type: 'facility', status: 'active', role: 'member', is_contractor: false, can_create_requests: true };
 
 test('authorized trip import remains accessible after removing its redundant sidebar entry', () => {
@@ -56,6 +56,17 @@ test('messaging visibility matches direct page access for customer and provider 
         expect(portalNavigation(access).every((n) => !isPortalPathBlocked(n.to, access))).toBe(true);
       }
     }
+  }
+});
+
+test('Connections sits immediately before Messaging and requires owner/admin connection access', () => {
+  for (const portalKind of ['customer', 'provider'] as const) {
+    const access = { ...customerMember, portalKind, restricted: false, canMessageForWorkspace: true, canManageConnections: true };
+    const nav = portalNavigation(access);
+    expect(nav[nav.findIndex(n => n.to === '/portal/connections') + 1]?.to).toBe('/portal/messaging');
+    expect(isPortalPathBlocked('/portal/connections', access)).toBe(false);
+    expect(isPortalPathBlocked('/portal/connections', { ...access, canManageConnections: false })).toBe(true);
+    expect(portalNavigation({ ...access, canManageConnections: false }).some(n => n.to === '/portal/connections')).toBe(false);
   }
 });
 

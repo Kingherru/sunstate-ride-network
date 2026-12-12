@@ -22,6 +22,8 @@ export type AccessState = {
    *  member explicitly flagged can_message_for_workspace. Additive — never
    *  used to grant anything beyond showing/blocking the Messaging nav item. */
   canMessageForWorkspace: boolean;
+  /** Active non-contractor owner/admin; the connection RPCs re-check this. */
+  canManageConnections: boolean;
   canUploadCsvRequests: boolean;
   setupIssue: string | null;
   onboardingPending?: boolean;
@@ -81,6 +83,7 @@ export const getAccessState = createServerFn({ method: "POST" })
       mfnId: s.mfn_id ?? null, displayName: s.display_name || null,
       workspaces, primary: portalKind === "provider" ? usableList.find((w) => w.type === "provider") ?? primary : primary,
       portalKind, setupIssue, destination, canMessageForWorkspace, driverPortal,
+      canManageConnections: usableList.some(w => w.status === 'active' && !w.is_contractor && (w.role === 'owner' || w.role === 'admin')),
       onboardingPending: onboarding?.onboarding_step != null && !onboarding.onboarding_completed_at,
       canUploadCsvRequests: canUploadCsvRequests(workspaces.flatMap((w) => {
         const membership = businessMemberships?.find((m) => m.workspace_id === w.id);

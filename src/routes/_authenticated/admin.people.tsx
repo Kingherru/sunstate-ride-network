@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { classifyAccount, sendPeoplePasswordReset, getNeedsReviewCounts } from "@/lib/admin-management.functions";
 import { ORGANIZATION_TYPES } from "@/lib/account-types";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { listPeopleAndAccounts, type PersonRow } from "@/lib/portal-account.functions";
 import { organizationLabel } from "@/lib/account-types";
 import { PageHead, panelCls } from "@/components/portal/PortalShell";
@@ -21,13 +21,13 @@ import { DsButton, DsField, DsInput, DsSelect } from '@/components/ds/controls';
 import { matchesPeopleFilters } from '@/lib/people-filters';
 import { ProviderBadgeControl } from '@/components/admin/ProviderBadgeControl';
 import {RecordTable} from '@/components/portal/RecordTable';
-import {NewConnections} from '@/components/portal/NewConnections';
 
-type View = "all" | "providers" | "private_pay" | "organizations" | "learners" | "review" | "connections";
+type View = "all" | "providers" | "private_pay" | "organizations" | "learners" | "review";
 const ORG_TYPES = new Set(["facility", "hospital"]);
 
 export const Route = createFileRoute("/_authenticated/admin/people")({
   head: () => ({ meta: [{ title: "People & Accounts — MY FLORIDA NEMT Admin" }, { name: 'description', content: 'Scoped people, account details and login access management.' }, { property: 'og:title', content: 'People & Accounts — MY FLORIDA NEMT' }, { property: 'og:description', content: 'Scoped people, account details and login access management.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: "robots", content: "noindex, nofollow" }] }),
+  beforeLoad: ({ location }) => { if ((location.search as { view?: string }).view === 'connections') throw redirect({ to: '/admin/connections' }); },
   loader: () => listPeopleAndAccounts(),
   component: People,
 });
@@ -132,10 +132,8 @@ function People() {
         { value: "organizations", label: "Facilities & orgs", badge: counts("organizations") },
         { value: "learners", label: "Training only", badge: counts("learners") },
         { value: "review", label: "Needs review", badge: counts("review") },
-        {value:'connections',label:'New Connections'},
       ]}>
-      {view==='connections'&&<NewConnections/>}
-      {view !== 'connections' && <>
+      <>
       {reviewCounts.data && (
         <p className="ds-support mb-4 text-ds-text-2">
           <span className="font-semibold">People needing review:</span> {reviewCounts.data.peopleNeedingReview}
@@ -186,7 +184,7 @@ function People() {
         )}
       </section>
       <details className="mt-6"><summary className="ds-label cursor-pointer">Membership transitions</summary><div className="pt-4"><MembershipTransitionsList /></div></details>
-      <details className="mt-6"><summary className="ds-label cursor-pointer">Existing membership terms</summary><div className="pt-4"><GrandfatheringList /></div></details></>}
+      <details className="mt-6"><summary className="ds-label cursor-pointer">Existing membership terms</summary><div className="pt-4"><GrandfatheringList /></div></details></>
       </PortalTabbedLayout>
       {selected && <PersonDetails person={selected} canManage={canManagePeople} onClose={() => setSelected(null)} />}
     </>

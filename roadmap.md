@@ -1,3 +1,13 @@
+# Approved #20 pass 1 — centralized Connections
+- [x] Shared compact Connections above Messaging for Provider, Patient/Facility, Driver and Admin; active relationships, Incoming/Outgoing requests, inline directory, sharing boundaries, disconnect and authorized Message links.
+- [x] Legacy Network/Settings/People connection destinations redirect to the shared page; contractor relationships remain available from Provider Connections without changing referral workflows.
+- [x] Earned Semi-Verified/Verified/Super Verified badges precede provider names with hover/focus/tap explanations; Connected remains separate.
+- [x] Authoritative membership evidence uses configured $20 Base and approved $15 legacy Base only; rejected $10 and other amounts. No hosted subscription rows existed to validate payment evidence.
+- [x] Synthetic desktop/phone checks passed for Provider, Patient, Facility, Driver and Admin: navigation order, tabs, requests, directory match/no-match, badge placement/explanation and no overflow/page errors.
+- [x] Forty-eight focused tests passed, including W-2 automatic links, per-provider W-9 acceptance, verified driver invitations, Admin scope/audit/denial and amount/tier access rules.
+- [x] Staged only: docs/unapplied-migrations/20261212_connections_pass20_v1.sql for Admin/driver RPCs, connected tier visibility and exact payment evidence. No hosted writes/config/publication or real messages.
+- [ ] Pass 2: driver chat/category notices. Live Admin/driver/badge flows require the staged migration; driver Message remains explicitly deferred.
+
 # Optional driver and vehicle upload slots
 - [x] One optional Driver’s license slot per saved driver and independent optional Vehicle insurance / Photo 1 / Photo 2 / Photo 3 slots per saved vehicle.
 - [x] Reused CompactUploadRow and private Media Library references; existing linked insurance credentials and uploads remain untouched.

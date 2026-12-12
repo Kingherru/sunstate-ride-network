@@ -47,6 +47,8 @@ const NAV_ICONS: [string, React.ComponentType<{ className?: string }>][] = [
   ["/portal/find-providers", Search],
   ["/portal/saved-providers", Star],
   ["/portal/network", Network],
+  ["/portal/connections", Network],
+  ["/admin/connections", Network],
   ["/portal/contacts", Contact2],
   ["/portal/media", FileText],
   ["/portal/payers", Wallet],

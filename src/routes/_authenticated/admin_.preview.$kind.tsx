@@ -23,7 +23,7 @@ import { EarningsPayments } from "@/components/portal/EarningsPayments";
 import { SampleConversations } from "@/components/messaging/SampleConversations";
 import { ProviderNetworkPage } from '@/components/portal/ProviderNetworkPage';
 import { ProviderSettings } from '@/components/portal/ProviderSettings';
-import { AccountConnections } from '@/components/portal/AccountConnections';
+import { ConnectionsPanel } from '@/components/portal/ConnectionsPanel';
 import { PersonalSecurity } from '@/components/portal/PersonalSecurity';
 import { OnboardingDemo } from '@/components/onboarding/OnboardingDemo';
 import { DsButton } from '@/components/ds/controls';
@@ -37,7 +37,7 @@ import { PortalUploads } from './portal.upload-csv';
 import { CustomerSettings } from '@/components/portal/CustomerSettings';
 import { DEMO_TRIP_DRAFTS } from '@/components/portal/demo-fixtures/trip-drafts';
 import { MediaLibrary } from '@/components/portal/MediaLibrary';
-function PreviewPeople({patient=false}:{patient?:boolean}){const [tab,setTab]=useState<'patients'|'contacts'|'payers'|'connections'|'accepted'>('contacts');return <Panel><ContactsPayersPanel tab={tab} onTab={setTab} patient={patient} workspaceId="preview-ws"/></Panel>;}
+function PreviewPeople({patient=false}:{patient?:boolean}){const [tab,setTab]=useState<'patients'|'contacts'|'payers'>('contacts');return <Panel><ContactsPayersPanel tab={tab} onTab={setTab} patient={patient} workspaceId="preview-ws"/></Panel>;}
 
 type Kind = "provider" | "customer";
 
@@ -153,6 +153,7 @@ function realPage(kind: Kind, page: string, accountType: string, draftId?: strin
       case "schedule": return <Panel><div className="space-y-5"><ScheduleViews /></div></Panel>;
       case "fleet": return <FleetDrivers />;
       case "media": return <MediaLibrary workspaceId="preview-ws" />;
+      case "connections": return <Panel><ConnectionsPanel workspaceId="preview-ws" provider /></Panel>;
       case "earnings": return <EarningsPayments userId={PREVIEW_USER} />;
       case "requests/new": return <NewTripWorkspace workspaceId="preview-ws" provider initialDraft={draft}/>;
       case "notifications": return <Panel><NotificationsPanel /></Panel>;
@@ -180,6 +181,7 @@ function realPage(kind: Kind, page: string, accountType: string, draftId?: strin
     case "payers": return <Panel><PayersPanel /></Panel>;
     case "notifications": return <Panel><NotificationsPanel /></Panel>;
     case "messaging": return <Panel><WorkspaceMessaging mode="portal" /></Panel>;
+    case "connections": return <Panel><ConnectionsPanel workspaceId="preview-ws" provider={false} /></Panel>;
     default: return <Panel><PatientTrips overview/></Panel>;
   }
 }
