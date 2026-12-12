@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDriverTab } from './DriverShell';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { WorkspaceMessaging } from '@/components/messaging/WorkspaceMessaging';
+import { NotificationsPanel } from '@/components/dashboard/NotificationsPanel';
 import { DriverSettingsView } from './DriverSettingsView';
 import { DriverLegResponse } from './DriverLegResponse';
 import { DsButton, DsInput } from '@/components/ds/controls';
@@ -28,7 +31,8 @@ export function DriverPortalView({ data, readOnly, busy, loading, earningsLoadin
   onRespond?: (offerId: string, accept: boolean) => void;
   onAccept?: (id: string) => void; onLeave?: (id: string) => void; onRangeChange?: (range: { from: string; to: string }) => void; onSave?: (data: DriverSettingsInput) => Promise<void>;
 }) {
-  const tab = useDriverTab();
+  const tab = useDriverTab(), navigate = useNavigate();
+  const messageTarget = useRouterState({ select: s => { const q = s.location.search as Record<string, unknown>; return { provider: typeof q.provider === 'string' ? q.provider : undefined, driver: typeof q.driver === 'string' ? q.driver : undefined }; } });
   const [day, setDay] = useState(todayLocal), [view, setView] = useState<CalendarView>('day'), [period, setPeriod] = useState<Period>('weekly');
   const range = calendarRange(day, view);
   useEffect(() => { onRangeChange?.(range); }, [range.from, range.to, onRangeChange]);
@@ -36,8 +40,9 @@ export function DriverPortalView({ data, readOnly, busy, loading, earningsLoadin
   const showsPay = legs.some(l => l.response_required || l.payout_kind === 'referral' || data.profiles.some(p => p.driver_id === l.driver_id && p.employment_type === 'independent_contractor'));
   const buckets = payBuckets(driverPayEntries((data.earnings ?? data.legs) as PayLeg[], data.w2?.terms ?? [], data.w2?.shifts ?? [], l => localDay(l.completed_at!)), period), clock = data.settings?.clock ?? '12';
   return <div className="space-y-4 min-w-0">
-    {tab === 'connections' && <DriverConnectionsView profiles={data.profiles} connections={data.connections} invites={data.invites} readOnly={readOnly} busy={busy} onAccept={onAccept} onLeave={onLeave} />}
-    {tab === 'messaging' && <section aria-label="Driver messaging" className="portal-business-section p-4 sm:p-5"><h2 className="ds-subheading uppercase">Messaging</h2><p className="ds-support mt-3">Driver-specific conversations are scheduled for pass 2. No business inbox is available or impersonated here.</p></section>}
+    {tab === 'connections' && <DriverConnectionsView profiles={data.profiles} connections={data.connections} invites={data.invites} readOnly={readOnly} busy={busy} onAccept={onAccept} onLeave={onLeave} onMessage={(provider, driver) => void navigate({ to: '/driver', search: { tab: 'messaging', provider, driver } })} />}
+    {tab === 'messaging' && <section aria-label="Driver messaging" className="min-w-0"><WorkspaceMessaging mode="portal" driverMode readOnly={readOnly} initialTargetWorkspaceId={messageTarget.provider} initialDriverId={messageTarget.driver} /></section>}
+    {tab === 'notifications' && <section aria-label="Driver notifications" className="portal-business-section p-4 sm:p-5">{readOnly ? <div className="space-y-2"><h2 className="ds-subheading">Notifications</h2><div className="rounded-ds-sm border border-ds-border p-3"><p className="ds-label">New connection accepted</p><p className="ds-support">Gulf Coast Transport (Demo)</p><DsButton size="sm" variant="secondary" disabled>Open conversation</DsButton></div></div> : <NotificationsPanel />}</section>}
     {tab === 'schedule' && <section aria-label="My legs" className="portal-business-section p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap justify-between items-center gap-3 border-b border-ds-border pb-3"><h2 className="ds-subheading uppercase">Assigned legs</h2><div className="flex gap-1" role="group" aria-label="Schedule view">{(['day', 'week', 'month'] as const).map(v => <DsButton size="sm" key={v} variant={v === view ? 'primary' : 'ghost'} aria-pressed={v === view} onClick={() => setView(v)}>{v === 'day' ? 'Day' : v === 'week' ? 'Week' : 'Month'}</DsButton>)}</div></div>
       <div className="flex flex-wrap items-center gap-2"><DsButton size="sm" variant="ghost" aria-label="Previous period" onClick={() => setDay(navigateCalendar(day, view, -1))}><ChevronLeft className="size-4" /></DsButton><p className="ds-label flex-1 min-w-0" aria-live="polite">{fullDate(day)}</p><DsButton size="sm" variant="ghost" aria-label="Next period" onClick={() => setDay(navigateCalendar(day, view, 1))}><ChevronRight className="size-4" /></DsButton><DsButton size="sm" variant="ghost" onClick={() => setDay(todayLocal())}>Today</DsButton><DsInput type="date" aria-label="Schedule date" className="w-auto max-w-full" value={day} onChange={e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) setDay(e.target.value); }} /></div>

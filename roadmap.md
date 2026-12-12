@@ -1,3 +1,16 @@
+# Approved #20 pass 2 — categorized messaging and driver chat
+- [x] Shared category-filtered inbox with active recipients even before a first message; Providers, Contractors, Employees W2, Facilities and Patients as applicable.
+- [x] Verified driver-owned W-2/W-9 private chats, current-relationship send gates and retained participant-only history; dual-role sender perspective is explicit.
+- [x] Existing active connections, New connection notices, category rows and Connections Message resolve to the same deduplicated chat; retries dedupe chats, driver messages and notices.
+- [x] Sixty-one focused tests passed, including actual isolated server send/reload, W-2/W-9 gates, stale/revoked direct calls, cross-provider denial, both-side business revocation and notification dedupe/deep links.
+- [x] Synthetic desktop/phone Provider, Driver, Facility and Patient previews passed category counts, no-message recipients, mobile navigation, ended read-only history and overflow/page-error checks.
+- [x] Staged only: docs/unapplied-migrations/20261212_connections_pass20_messaging_v2.sql after pass20_v1. No real messages, hosted writes/config or publication.
+- [ ] Live activation remains unverified until both staged #20 migrations are applied; Admin/support implementation is preserved but was not separately browser-tested, and no hosted send/reload or real notification click was exercised.
+
+# Backlog only
+- [ ] #21 Postlaunch provider AI.
+- [ ] #22 Prelaunch existing credentials/Fleet regression: support the currently deployed schema safely without requiring unapplied migrations; no live migration approval.
+
 # Approved #20 pass 1 — centralized Connections
 - [x] Shared compact Connections above Messaging for Provider, Patient/Facility, Driver and Admin; active relationships, Incoming/Outgoing requests, inline directory, sharing boundaries, disconnect and authorized Message links.
 - [x] Legacy Network/Settings/People connection destinations redirect to the shared page; contractor relationships remain available from Provider Connections without changing referral workflows.
@@ -6,7 +19,7 @@
 - [x] Synthetic desktop/phone checks passed for Provider, Patient, Facility, Driver and Admin: navigation order, tabs, requests, directory match/no-match, badge placement/explanation and no overflow/page errors.
 - [x] Forty-eight focused tests passed, including W-2 automatic links, per-provider W-9 acceptance, verified driver invitations, Admin scope/audit/denial and amount/tier access rules.
 - [x] Staged only: docs/unapplied-migrations/20261212_connections_pass20_v1.sql for Admin/driver RPCs, connected tier visibility and exact payment evidence. No hosted writes/config/publication or real messages.
-- [ ] Pass 2: driver chat/category notices. Live Admin/driver/badge flows require the staged migration; driver Message remains explicitly deferred.
+- [x] Pass 2 completed above. Live Admin/driver/badge flows still require the staged migrations.
 
 # Optional driver and vehicle upload slots
 - [x] One optional Driver’s license slot per saved driver and independent optional Vehicle insurance / Photo 1 / Photo 2 / Photo 3 slots per saved vehicle.

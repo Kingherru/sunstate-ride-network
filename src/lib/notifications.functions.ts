@@ -11,6 +11,7 @@ export type NotificationRow = {
   ride_request_id: string | null;
   read_at: string | null;
   created_at: string;
+  communication?: { workspaceId?: string; otherWorkspaceId?: string; driverId?: string } | null;
 };
 
 const ListInput = z.object({
@@ -26,9 +27,9 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     let q = supabase
       .from("notifications")
-      .select("id, type, title, body, link, ride_request_id, read_at, created_at", { count: "exact" })
+      .select("id, type, title, body, link, ride_request_id, read_at, created_at, communication", { count: "exact" })
       .eq("user_id", userId)
-      .or('communication.is.null,type.eq.accepted_connection')
+      .or('communication.is.null,type.eq.accepted_connection,type.eq.driver_connection')
       .is('dismissed_at',null)
       .order("created_at", { ascending: false })
       .range(data.offset, data.offset + data.limit - 1);
@@ -50,7 +51,7 @@ export const markNotificationsRead = createServerFn({ method: "POST" })
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
       .eq("user_id", userId)
-      .or('communication.is.null,type.eq.accepted_connection')
+      .or('communication.is.null,type.eq.accepted_connection,type.eq.driver_connection')
       .in("id", data.ids)
       .is("read_at", null);
     if (error) throw new Error(error.message);
@@ -65,7 +66,7 @@ export const markAllNotificationsRead = createServerFn({ method: "POST" })
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
       .eq("user_id", userId)
-      .or('communication.is.null,type.eq.accepted_connection')
+      .or('communication.is.null,type.eq.accepted_connection,type.eq.driver_connection')
       .is("read_at", null);
     if (error) throw new Error(error.message);
     return { ok: true as const };

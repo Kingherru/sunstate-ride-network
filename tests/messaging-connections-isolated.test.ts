@@ -66,8 +66,10 @@ it('direct-ID start is refused for revoked, unrelated, inactive and self', async
   await expect(startConnected(admin, me, me, U(1))).rejects.toThrow('itself');
   await expect(sendInConversation(admin, unrelated, convo, U(5), 'x')).rejects.toThrow("isn't available");
 });
-it('after revocation, new starts are refused; the existing authorized thread is preserved', async () => {
+it('after revocation, new starts and both-side sends are refused while existing history remains readable', async () => {
   await db.exec(`UPDATE account_business_connections SET active=false WHERE workspace_b='${conn}'`);
   await expect(startConnected(admin, me, conn, U(1))).rejects.toThrow('active connection');
-  await expect(sendInConversation(admin, me, convo, U(1), 'still allowed')).resolves.toEqual({ ok: true });
+  await expect(sendInConversation(admin, me, convo, U(1), 'blocked after revocation')).rejects.toThrow('ended');
+  await expect(sendInConversation(admin, conn, convo, U(2), 'blocked both ways')).rejects.toThrow('ended');
+  expect((await db.query('SELECT body FROM workspace_messages WHERE conversation_id=$1', [convo])).rows).toEqual([{ body: 'Synthetic hello' }]);
 });

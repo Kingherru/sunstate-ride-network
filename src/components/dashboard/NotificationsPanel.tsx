@@ -42,6 +42,7 @@ function categoryFor(type: string): string {
   if (t.includes("compliance") || t.includes("document") || t.includes("credential") || t.includes("expire")) return "Compliance";
   if (t.includes("referral") || t.includes("offer")) return "Referrals";
   if (t.includes("member") || t.includes("subscription")) return "Membership";
+  if (t.includes("connection")) return "Connections";
   return "Other";
 }
 

@@ -6,9 +6,12 @@ import { PortalTabbedLayout } from '@/components/portal/PortalTabbedLayout';
 
 export const Route = createFileRoute("/_authenticated/portal/messaging")({
   head: () => ({ meta: [{ title: "Messaging — MY FLORIDA NEMT Portal" }, { name: "description", content: "Secure account and business conversations in your MY FLORIDA NEMT portal." }, { property: "og:title", content: "Messaging — MY FLORIDA NEMT Portal" }, { property: "og:description", content: "Secure account and business conversations." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex, nofollow" }] }),
-  validateSearch: (s: Record<string, unknown>): { c?: string; tab?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { c?: string; tab?: string; to?: string; provider?: string; driver?: string } => ({
     tab: typeof s.tab === 'string' ? s.tab : 'business',
     c: typeof s.c === "string" ? s.c : undefined,
+    to: typeof s.to === 'string' ? s.to : undefined,
+    provider: typeof s.provider === 'string' ? s.provider : undefined,
+    driver: typeof s.driver === 'string' ? s.driver : undefined,
   }),
   component: PortalMessaging,
 });
@@ -25,6 +28,8 @@ function PortalMessaging() {
         <WorkspaceMessaging
           mode="portal"
           initialConversationId={search.c ?? null}
+          initialTargetWorkspaceId={search.to ?? search.provider}
+          initialDriverId={search.driver}
           onConversationChange={(id) => navigate({ search: (prev) => ({ ...prev, c: id ?? undefined }), replace: true })}
         />
       </section>

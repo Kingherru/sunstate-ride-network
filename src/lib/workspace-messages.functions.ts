@@ -17,6 +17,7 @@ export type MessagingWorkspace = { id: string; name: string; mfnId: string | nul
 export type ConversationRow = {
   id: string; otherWorkspaceId: string; otherName: string; otherMfnId: string | null;
   lastSenderName?: string | null; lastMessage: string | null; lastMessageAt: string | null; unreadCount: number; archived: boolean; isTest: boolean;
+  category?: 'providers' | 'contractors' | 'employees_w2' | 'facilities' | 'patients'; canSend?: boolean; driverId?: string; pending?: boolean;
 };
 export type MessageRow = {
   id: string; senderWorkspaceId: string; recipientWorkspaceId: string; senderFirstName: string | null;
@@ -99,8 +100,10 @@ export const listConversations = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const otherIds = Array.from(new Set(rows.map((c) => (c.workspace_a_id === data.workspaceId ? c.workspace_b_id : c.workspace_a_id))));
-    const { data: others } = await supabaseAdmin.from("workspaces").select("id, display_name, mfn_id").in("id", otherIds);
+    const { data: others } = await supabaseAdmin.from("workspaces").select("id, display_name, mfn_id, account_type, provider_subtype").in("id", otherIds);
     const otherMap = new Map((others ?? []).map((w: any) => [w.id, w]));
+    const { data: relationships } = await supabaseAdmin.from('account_business_connections').select('workspace_a,workspace_b,active,relationship_kind').or(`workspace_a.eq.${data.workspaceId},workspace_b.eq.${data.workspaceId}`);
+    const { businessMessageCategory } = await import('./categorized-messaging');
 
     const results: ConversationRow[] = [];
     for (const c of rows) {
@@ -112,9 +115,11 @@ export const listConversations = createServerFn({ method: "POST" })
       const { data: mark } = await context.supabase.from('tab_view_marks').select('last_viewed_at').eq('user_id',context.userId).eq('tab_key',`convo:${c.id}`).maybeSingle();
       const { data: unread } = await context.supabase.from('workspace_messages').select('created_at,read_at').eq('conversation_id',c.id).eq('recipient_workspace_id',data.workspaceId);
       const count = (unread??[]).filter(m=>unreadAfter(m.created_at,mark?.last_viewed_at??m.read_at)).length;
+      const related = (relationships ?? []).filter((r: any) => (r.workspace_a === data.workspaceId && r.workspace_b === otherId) || (r.workspace_b === data.workspaceId && r.workspace_a === otherId));
       results.push({
         id: c.id, otherWorkspaceId: otherId, otherName: other?.display_name ?? "Unknown business", otherMfnId: other?.mfn_id ?? null,
         lastSenderName: sender ? sender.display_name : null, lastMessage: lastMsg?.body ?? null, lastMessageAt: c.last_message_at, unreadCount: count ?? 0, archived: !!c.archived_at, isTest: !!c.is_test,
+        category: businessMessageCategory(other?.account_type, other?.provider_subtype, related[0]?.relationship_kind), canSend: !related.length || related.some((r: any) => r.active),
       });
     }
     return results;
@@ -211,7 +216,9 @@ export const getMessagingUnreadCount = createServerFn({ method: "GET" })
     if(!admin){if(!permitted.length)return 0;query=query.in('recipient_workspace_id',permitted);}
     const {data:messages,error}=await query;
     if(error)throw new Error('Unread messages unavailable.');
-    return (messages??[]).filter(m=>unreadAfter(m.created_at,readMap.get(`convo:${m.conversation_id}`)??m.read_at)).length;
+    let total=(messages??[]).filter(m=>unreadAfter(m.created_at,readMap.get(`convo:${m.conversation_id}`)??m.read_at)).length;
+    if(!admin)for(const ws of permitted){const {data:rows,error:driverError}=await (context.supabase as any).rpc('driver_messaging_inbox',{_ws:ws});if(driverError)throw new Error('Driver unread messages unavailable.');total+=(rows??[]).reduce((n:number,r:any)=>n+(r.unread_count??0),0);}
+    return total;
 
   });
 
