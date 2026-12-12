@@ -2,7 +2,7 @@ import {usePayerSpecialRate} from '@/components/portal/PayerSpecialRate';
 import {savePayerSpecialRate} from '@/lib/payer-special-rate.functions';
 import {submitPayer} from '@/lib/payer-save-flow';
 import {useServerFn} from '@tanstack/react-start';
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { usePortalMutation, usePortalQuery,usePortalPreview } from "@/components/portal/preview-data";
@@ -107,7 +107,7 @@ export function PayersPanel({ contacts = [] }: { contacts?: ContactOption[] }) {
   );
 }
 
-export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { payer: Partial<Payer>; contacts: ContactOption[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
+export function PayerDialog({ payer, contacts, onClose, onSaved, inline, children }: { payer: Partial<Payer>; contacts: ContactOption[]; onClose: () => void; onSaved: () => void; inline?: boolean; children?: ReactNode }) {
   const special=usePayerSpecialRate(payer.id),saveRate=useServerFn(savePayerSpecialRate);
   const [savedPayerId,setSavedPayerId]=useState(payer.id);
   const [form, setForm] = useState<any>({
@@ -174,11 +174,12 @@ export function PayerDialog({ payer, contacts, onClose, onSaved, inline }: { pay
         <div className="sm:col-span-2"><RegionalAddressFields value={{pickupState:form.billing_state,pickupZip:form.billing_zip,pickupCounty:form.billing_county,pickupTimezone:form.billing_timezone}} side="pickup" onChange={v=>setForm({...form,billing_state:v.pickupState??form.billing_state,billing_zip:v.pickupZip??form.billing_zip,billing_county:v.pickupCounty??form.billing_county,billing_timezone:v.pickupTimezone??form.billing_timezone})}/></div>
         <label className={lbl}><span className={cap}>EIN (where applicable)</span>
           <input value={form.ein} onChange={(e) => set("ein", e.target.value)} className={inp} placeholder="Only last 4 digits are shown later" /></label>
-        <label className={lbl}><span className={cap}>Linked contact</span>
-          <select value={form.linked_contact_id} onChange={(e) => set("linked_contact_id", e.target.value)} className={inp}>
+        <label htmlFor="payer-linked-contact" className={lbl}><span className={cap}>Linked contact</span>
+          <select id="payer-linked-contact" value={form.linked_contact_id} onChange={(e) => set("linked_contact_id", e.target.value)} className={inp}>
             <option value="">None</option>
             {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
+        {children}
 
         <label className={lbl}><span className={cap}>Vehicle preference</span>
           <select value={form.vehicle_preference} onChange={(e) => set("vehicle_preference", e.target.value)} className={inp}>

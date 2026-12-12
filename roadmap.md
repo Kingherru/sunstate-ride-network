@@ -1,3 +1,10 @@
+# Approved final cleanup pass 1/3 — Connections and People
+- [x] Shared actual/preview Connections: two content tabs, Add Connection button, four compact columns and preserved contractor/Admin workflows.
+- [x] Shared actual/preview People: individual creation, four columns, standalone records and reciprocal linking/unlinking through existing authorized handlers.
+- [x] Removed duplicate Provider/Customer Notifications sidebar entries while preserving bell access and deep links; Driver remains unchanged because its shell has no notification bell.
+- [x] Fourteen focused tests passed; synthetic desktop/phone Provider, phone Facility and desktop Admin previews passed Add forms, link controls, requests, sharing and navigation with no overflow/page errors.
+- [x] No new migration or staged dependency. Hosted save persistence was not exercised; no hosted writes/config, real messages or publication.
+
 # Approved #20 pass 2 — categorized messaging and driver chat
 - [x] Shared category-filtered inbox with active recipients even before a first message; Providers, Contractors, Employees W2, Facilities and Patients as applicable.
 - [x] Verified driver-owned W-2/W-9 private chats, current-relationship send gates and retained participant-only history; dual-role sender perspective is explicit.

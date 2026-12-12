@@ -12,7 +12,6 @@ export const PROVIDER_NAV: NavItem[] = [
   { to: '/portal/contacts', label: 'People' },
   { to: '/portal/media', label: 'Media Library' },
   { to: "/portal/training", label: "Training & Resources" },
-  { to: "/portal/notifications", label: "Notifications" },
   { to: "/portal/connections", label: "Connections" },
   { to: "/portal/messaging", label: "Messaging" },
 ];
@@ -29,7 +28,6 @@ export const CUSTOMER_NAV: NavItem[] = [
   { to: "/portal/requests", label: "Trip history", exact: true },
   { to: "/portal/find-providers", label: "Providers" },
   { to: "/portal/contacts", label: "People" },
-  { to: "/portal/notifications", label: "Notifications" },
   { to: "/portal/connections", label: "Connections" },
   { to: "/portal/messaging", label: "Messaging" },
 ];

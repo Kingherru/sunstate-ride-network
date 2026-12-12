@@ -1,27 +1,38 @@
-/** Pure People-table builder: patients beside linked contacts and payers, standalone rows, unassigned payers. */
-export type PPatient = { id: string; first_name?: string | null; last_name?: string | null; phone?: string | null; email?: string | null; active?: boolean | null; kind?: string | null; default_payer_id?: string | null; relationship_links?: { contactIds?: string[] } | null };
+/** One row per saved record, with reciprocal relationship labels and no duplicates. */
+export type PPatient = { id: string; first_name?: string | null; last_name?: string | null; phone?: string | null; email?: string | null; active?: boolean | null; kind?: string | null; default_payer_id?: string | null; relationship_links?: { contactIds?: string[]; businessIds?: string[] } | null; family_update_preparation?: Record<string, unknown> | null };
 export type PContact = { id: string; first_name?: string | null; last_name?: string | null; company_name?: string | null; phone?: string | null; email?: string | null; active?: boolean | null; payer_id?: string | null };
-export type PPayer = { id: string; name: string; active?: boolean | null; linked_contact_id?: string | null };
-export type PeopleRow = { key: string; patient: PPatient | null; patientPayer: PPayer | null; contact: PContact | null; contactPayer: PPayer | null; span: number; first: boolean };
+export type PPayer = { id: string; name: string; phone?: string | null; email?: string | null; active?: boolean | null; linked_contact_id?: string | null };
+export type PeopleKind = 'patient' | 'contact' | 'payer';
+export type PeopleLink = { kind: PeopleKind; id: string; name: string };
+export type PeopleRecord = { key: string; kind: PeopleKind; id: string; name: string; patient: PPatient | null; contact: PContact | null; payer: PPayer | null; links: PeopleLink[] };
 export const contactName = (c: PContact) => c.company_name || `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim() || 'Unnamed contact';
 export const patientName = (p: PPatient) => `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || 'Unnamed patient';
+const kindLabel = (kind: PeopleKind) => kind === 'patient' ? 'Patient' : kind === 'contact' ? 'Contact' : 'Payer';
+const link = (kind: PeopleKind, id: string, name: string): PeopleLink => ({ kind, id, name });
 
+/** Patients, contacts and payers each remain standalone, including unlinked payers. */
 export function buildPeople(patients: PPatient[], contacts: PContact[], payers: PPayer[]) {
-  const pay = new Map(payers.filter(p => p.active !== false).map(p => [p.id, p]));
-  const act = contacts.filter(c => c.active !== false); const cById = new Map(act.map(c => [c.id, c]));
-  const contactPayer = (c: PContact) => (c.payer_id && pay.get(c.payer_id)) || payers.find(p => p.active !== false && p.linked_contact_id === c.id) || null;
   const pts = patients.filter(p => (p.kind ?? 'patient') === 'patient' && p.active !== false);
-  const linked = new Set<string>(); const rows: PeopleRow[] = [];
-  for (const p of pts) {
-    const cs = (p.relationship_links?.contactIds ?? []).map(id => cById.get(id)).filter((c): c is PContact => !!c);
-    const pp = (p.default_payer_id && pay.get(p.default_payer_id)) || null;
-    if (!cs.length) rows.push({ key: p.id, patient: p, patientPayer: pp, contact: null, contactPayer: null, span: 1, first: true });
-    cs.forEach((c, i) => { linked.add(c.id); rows.push({ key: `${p.id}:${c.id}`, patient: p, patientPayer: pp, contact: c, contactPayer: contactPayer(c), span: cs.length, first: i === 0 }); });
-  }
-  for (const c of act) if (!linked.has(c.id)) rows.push({ key: `c:${c.id}`, patient: null, patientPayer: null, contact: c, contactPayer: contactPayer(c), span: 1, first: true });
-  const used = new Set<string>();
-  pts.forEach(p => p.default_payer_id && used.add(p.default_payer_id));
-  act.forEach(c => { const x = contactPayer(c); if (x) used.add(x.id); });
-  const unassigned = [...pay.values()].filter(p => !used.has(p.id));
-  return { rows, unassigned };
+  const act = contacts.filter(c => c.active !== false);
+  const pay = payers.filter(p => p.active !== false);
+  const payById = new Map(pay.map(p => [p.id, p]));
+  const contactPayer = (c: PContact) => (c.payer_id && payById.get(c.payer_id)) || pay.find(p => p.linked_contact_id === c.id) || null;
+  const patientContacts = (p: PPatient) => (p.relationship_links?.contactIds ?? []).map(id => act.find(c => c.id === id)).filter((c): c is PContact => !!c);
+  const rows: PeopleRecord[] = [
+    ...pts.map(p => {
+      const payer = p.default_payer_id ? payById.get(p.default_payer_id) : null;
+      return { key: `patient:${p.id}`, kind: 'patient' as const, id: p.id, name: patientName(p), patient: p, contact: null, payer: null,
+        links: [...patientContacts(p).map(c => link('contact', c.id, contactName(c))), ...(payer ? [link('payer', payer.id, payer.name)] : [])] };
+    }),
+    ...act.map(c => {
+      const payer = contactPayer(c);
+      return { key: `contact:${c.id}`, kind: 'contact' as const, id: c.id, name: contactName(c), patient: null, contact: c, payer: null,
+        links: [...pts.filter(p => p.relationship_links?.contactIds?.includes(c.id)).map(p => link('patient', p.id, patientName(p))), ...(payer ? [link('payer', payer.id, payer.name)] : [])] };
+    }),
+    ...pay.map(p => ({ key: `payer:${p.id}`, kind: 'payer' as const, id: p.id, name: p.name, patient: null, contact: null, payer: p,
+      links: [...pts.filter(x => x.default_payer_id === p.id).map(x => link('patient', x.id, patientName(x))), ...act.filter(c => contactPayer(c)?.id === p.id).map(c => link('contact', c.id, contactName(c)))] })),
+  ];
+  return { rows };
 }
+
+export function formatPeopleLink(item: PeopleLink) { return `${kindLabel(item.kind)}: ${item.name}`; }

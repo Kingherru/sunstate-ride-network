@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Search } from "lucide-react";
@@ -90,7 +90,7 @@ export function ContactsPanel({ payers = [] }: { payers?: PayerOption[] }) {
   );
 }
 
-export function ContactDialog({ contact, payers, onClose, onSaved, inline }: { contact: Partial<Contact>; payers: PayerOption[]; onClose: () => void; onSaved: () => void; inline?: boolean }) {
+export function ContactDialog({ contact, payers, onClose, onSaved, inline, children }: { contact: Partial<Contact>; payers: PayerOption[]; onClose: () => void; onSaved: () => void; inline?: boolean; children?: ReactNode }) {
   const [form, setForm] = useState<any>({
     address:contact.address??'',city:contact.city??'',state:contact.state??'',zip:contact.zip??'',county_equivalent:contact.county_equivalent??'',timezone:contact.timezone??'',
     contact_type: contact.contact_type ?? "personal",
@@ -132,15 +132,16 @@ export function ContactDialog({ contact, payers, onClose, onSaved, inline }: { c
         <Inp l="Email" v={form.email} on={(v) => setForm({ ...form, email: v })} type="email" />
         <Inp l="Relationship" v={form.relationship} on={v=>setForm({...form,relationship:v})} cs={2}/>
         <div className="grid gap-2 text-sm sm:col-span-2"><label><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Active</label><label><input type="checkbox" checked={form.billing_allowed} onChange={e=>setForm({...form,billing_allowed:e.target.checked})}/> Authorized for billing coordination</label><label><input type="checkbox" checked={form.coordination_allowed} onChange={e=>setForm({...form,coordination_allowed:e.target.checked})}/> Authorized for trip coordination</label></div>
-        <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+        <label htmlFor="contact-linked-payer" className="flex flex-col gap-1 text-sm sm:col-span-2">
           <span className="font-bold">Linked payer</span>
-          <select value={form.payer_id} onChange={(e) => setForm({ ...form, payer_id: e.target.value })}
+          <select id="contact-linked-payer" value={form.payer_id} onChange={(e) => setForm({ ...form, payer_id: e.target.value })}
                   className="rounded-sm border border-border bg-background px-3 py-2">
             <option value="">None</option>
             {payers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <span className="text-xs text-muted-foreground">A linked contact also appears on the Payers tab without duplicating the record.</span>
         </label>
+        {children}
         <Inp l="Address" v={form.address} on={v=>setForm({...form,address:v})} cs={2}/><Inp l="City / locality" v={form.city} on={v=>setForm({...form,city:v})}/>
         <div className="sm:col-span-2"><RegionalAddressFields value={{pickupState:form.state,pickupZip:form.zip,pickupCounty:form.county_equivalent,pickupTimezone:form.timezone}} side="pickup" onChange={v=>setForm({...form,state:v.pickupState??form.state,zip:v.pickupZip??form.zip,county_equivalent:v.pickupCounty??form.county_equivalent,timezone:v.pickupTimezone??form.timezone})}/></div>
         <Area l="Mobility notes" v={form.mobility_notes} on={(v) => setForm({ ...form, mobility_notes: v })} />

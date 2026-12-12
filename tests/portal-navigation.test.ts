@@ -2,8 +2,12 @@ import { test, expect } from "bun:test";
 import { CUSTOMER_ONLY, RESTRICTED_BLOCK, under, isPortalPathBlocked, portalNavigation } from "../src/components/portal/portal-nav";
 import { canUploadCsvRequests } from '../src/lib/csv-access';
 
-test("provider notifications are not blocked as a patient-only page", () => {
+test("notification deep links remain available without duplicate sidebar entries", () => {
   expect(under("/portal/notifications", CUSTOMER_ONLY)).toBe(false);
+  const access = { portalKind: 'provider' as const, restricted: false, canMessageForWorkspace: true, canManageConnections: true, canUploadCsvRequests: false };
+  expect(portalNavigation(access).some(n => n.to === '/portal/notifications')).toBe(false);
+  expect(isPortalPathBlocked('/portal/notifications', access)).toBe(false);
+  expect(portalNavigation({ ...access, portalKind: 'customer' }).some(n => n.to === '/portal/notifications')).toBe(false);
 });
 
 test("restricted provider members still cannot access fleet management", () => {

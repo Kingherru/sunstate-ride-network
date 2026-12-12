@@ -6,3 +6,15 @@ export type ConnectionsData = {
   connections: ConnectionRecord[]; sent: ConnectionInvitation[]; incoming: ConnectionInvitation[];
   names: ConnectionName[]; accountType: string;
 };
+
+/** Display classification only; account and relationship permissions are unchanged. */
+export function connectionCategory(accountType: string | null | undefined): string {
+  if (accountType === 'provider' || accountType === 'transportation_provider') return 'Provider';
+  if (accountType === 'private_pay' || accountType === 'private_pay_patient' || accountType === 'patient') return 'Patient';
+  if (accountType === 'hospital') return 'Hospital';
+  if (['general_facility', 'medical_facility', 'facility', 'group_home', 'nursing_home'].includes(accountType ?? '')) return 'Facility';
+  if (accountType === 'broker') return 'Broker';
+  if (accountType === 'insurance_company') return 'Insurance Company';
+  if (accountType === 'medical_courier') return 'Medical Courier';
+  return 'Business';
+}
