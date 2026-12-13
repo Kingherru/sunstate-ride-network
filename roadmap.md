@@ -1,3 +1,10 @@
+# Approved direct multi-leg provider referrals — Pass 1
+- [ ] Trace and correct authoritative booking-leg selection through directed distribution, offers, acceptance, schedule and settlement.
+- [ ] Add structured per-leg route/address projections with prospective privacy and honest legacy fallbacks.
+- [ ] Build Received/Sent tables, scoped Completed Referrals and shared referral detail/actions in actual and preview Network UI.
+- [ ] Apply only required backward-compatible changes through the supported migration flow and verify hosted function presence.
+- [ ] Run isolated synthetic lifecycle/privacy/retry tests, responsive previews and compilation; report hosted versus isolated coverage.
+
 # Approved final cleanup pass 3/3 — Media Library and Training
 - [x] Media Gallery/List views share one authorized private dataset with thumbnails/document tiles, filters, expiry/status and opening.
 - [x] Verified current schema lacks media_access/media_expiry_sweep/vehicle_media_access, provider_media/vehicle_media, provider_credentials.document_name and driver document updated_at; library opening remains dependent on #22 staged updates.
