@@ -25,6 +25,14 @@ export function representativeOffer(activity: NetworkActivity): NetworkOffer | n
     pickup_date: activity.pickup_date,
     pickup_time: activity.pickup_time,
     capability: activity.capability,
+    trip_type: activity.trip_type ?? offer.trip_type,
+    transport_type: activity.transport_type ?? offer.transport_type,
+    estimated_miles: activity.estimated_miles ?? offer.estimated_miles,
+    original_offer_cents: activity.amount_cents,
+    receiver_business: activity.receiver_business ?? offer.receiver_business,
+    receiver_mfn_id: activity.receiver_mfn_id ?? offer.receiver_mfn_id,
+    referral_mode: activity.referral_mode ?? offer.referral_mode,
+    referral_legs: activity.referral_legs ?? offer.referral_legs,
   };
 }
 

@@ -7406,6 +7406,7 @@ export type Database = {
           funding_required: boolean
           funding_versions: NonNullable<Json>
           id: string
+          intended_receiver_workspace_id: string | null
           leg_ids: string[] | null
           mfn_id: string
           network_completed_at: string | null
@@ -7431,6 +7432,7 @@ export type Database = {
           pickup_time: string
           pickup_timezone: string | null
           pilot_wave: boolean
+          referral_mode: string
           represented_person_id: string | null
           request_id: string | null
           selected_offer_id: string | null
@@ -7467,6 +7469,7 @@ export type Database = {
           funding_required?: boolean
           funding_versions?: NonNullable<Json>
           id?: string
+          intended_receiver_workspace_id?: string | null
           leg_ids?: string[] | null
           mfn_id?: string
           network_completed_at?: string | null
@@ -7492,6 +7495,7 @@ export type Database = {
           pickup_time: string
           pickup_timezone?: string | null
           pilot_wave?: boolean
+          referral_mode?: string
           represented_person_id?: string | null
           request_id?: string | null
           selected_offer_id?: string | null
@@ -7527,6 +7531,7 @@ export type Database = {
           funding_required?: boolean
           funding_versions?: NonNullable<Json>
           id?: string
+          intended_receiver_workspace_id?: string | null
           leg_ids?: string[] | null
           mfn_id?: string
           network_completed_at?: string | null
@@ -7552,6 +7557,7 @@ export type Database = {
           pickup_time?: string
           pickup_timezone?: string | null
           pilot_wave?: boolean
+          referral_mode?: string
           represented_person_id?: string | null
           request_id?: string | null
           selected_offer_id?: string | null
@@ -7571,6 +7577,13 @@ export type Database = {
             columns: ["customer_invoice_document_id"]
             isOneToOne: false
             referencedRelation: "trip_invoice_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_distributions_intended_receiver_workspace_id_fkey"
+            columns: ["intended_receiver_workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
           {
@@ -10628,6 +10641,11 @@ export type Database = {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
       }
+      directed_offer_access: { Args: { _offer: string }; Returns: boolean }
+      directed_partner_current: {
+        Args: { _distribution: string }
+        Returns: boolean
+      }
       dispatch_county_stats: {
         Args: { _region_id?: string }
         Returns: {
@@ -11495,6 +11513,27 @@ export type Database = {
         }
         Returns: undefined
       }
+      network_referral_address: {
+        Args: {
+          _access: string
+          _building: string
+          _city: string
+          _private: boolean
+          _state: string
+          _street: string
+          _unit: string
+          _zip: string
+        }
+        Returns: Json
+      }
+      network_referral_legs: {
+        Args: { _distribution: string; _private: boolean }
+        Returns: Json
+      }
+      network_referral_transportation: {
+        Args: { _distribution: string }
+        Returns: string
+      }
       network_regional_service_areas: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -11714,6 +11753,18 @@ export type Database = {
         }
         Returns: Json
       }
+      prepare_directed_leg_referral: {
+        Args: {
+          _amount: number
+          _expires: string
+          _legs: string[]
+          _receiver: string
+          _refund: string
+          _terms: string
+          _trip: string
+        }
+        Returns: string
+      }
       prepare_leg_referral: {
         Args: {
           _amount: number
@@ -11895,6 +11946,10 @@ export type Database = {
         Returns: string
       }
       referral_legs_available: { Args: { _d: string }; Returns: boolean }
+      referral_target_matches: {
+        Args: { _distribution: string; _receiver: string }
+        Returns: boolean
+      }
       regional_boundary_contains: {
         Args: {
           _areas: Json

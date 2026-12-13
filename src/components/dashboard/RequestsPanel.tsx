@@ -554,6 +554,7 @@ export function ReservationsPanel({
                     </div>
                     <div className="flex flex-wrap justify-end gap-1.5">
                       {(scope === 'provider' || scope === 'ops') && (state === 'unconfirmed' || state === 'booked') && <button type="button" onClick={() => setReviewing(r)} className="trip-compact-action">{state === 'unconfirmed' ? 'Review' : 'Manage'}</button>}
+                      {scope === 'provider' && r.can_share_network && <ShareTripControl tripId={r.id} />}
                       {workspaceId && state !== 'unconfirmed' && <CopyProviderTrip workspaceId={workspaceId} tripId={r.id}/>}
                     </div>
                   </div>);

@@ -95,8 +95,8 @@ export const listTripReferralLegs = createServerFn({ method: 'GET' }).middleware
   .inputValidator((i: unknown) => z.object({ tripId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await (context.supabase as any).rpc('trip_referral_legs', { _trip: data.tripId });
-    if (error) return [] as { id: string; key: string; from: string; to: string; date: string; start: string | null; status: string; held: boolean }[];
-    return (rows ?? []).map((r: any) => ({ id: String(r.id), key: String(r.leg_key), from: r.from_city ?? '', to: r.to_city ?? '', date: String(r.leg_date), start: r.start_time ? String(r.start_time).slice(0, 5) : null, status: String(r.status), held: !!r.held }));
+    if (error) return [] as { id: string; key: string; seq: number; from: string; to: string; date: string; start: string | null; status: string; held: boolean }[];
+    return (rows ?? []).map((r: any) => ({ id: String(r.id), key: String(r.leg_key), seq: Number(r.seq ?? 0), from: r.from_city ?? '', to: r.to_city ?? '', date: String(r.leg_date), start: r.start_time ? String(r.start_time).slice(0, 5) : null, status: String(r.status), held: !!r.held }));
   });
 
 /** Legs referred to this provider on their own (only those legs). */

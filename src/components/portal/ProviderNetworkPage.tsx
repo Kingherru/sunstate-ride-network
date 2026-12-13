@@ -43,9 +43,8 @@ export function ProviderNetworkPage() {
       {readError && <p role="alert" className="text-ds-error">{readError}</p>}
       <section className="min-w-0 py-2">
         {top === 'overview' ? <NetworkOverview onOpen={goRef} /> : standardReferrals ? <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-          <ReferralPanel title="Referrals Received"><ReferralTable mode="received" /></ReferralPanel>
-          <ReferralPanel title="Referrals Sent"><ReferralTable mode="sent" /></ReferralPanel>
-          <div className="min-w-0 lg:col-span-2"><ReferralPanel title="Completed"><ReferralTable mode="completed" /></ReferralPanel></div>
+          <ReferralPanel title="Referrals Received"><ReferralTable mode="received" /><div className="mt-6 border-t border-ds-border pt-4"><h3 className="ds-label mb-3 uppercase text-ds-primary">Completed Referrals Received</h3><ReferralTable mode="completed_received" /></div></ReferralPanel>
+          <ReferralPanel title="Referrals Sent"><ReferralTable mode="sent" /><div className="mt-6 border-t border-ds-border pt-4"><h3 className="ds-label mb-3 uppercase text-ds-primary">Completed Referrals Sent</h3><ReferralTable mode="completed_sent" /></div></ReferralPanel>
         </div> : view === 'patients' ? <TargetedPatientRequests /> : view === 'payments' ? <div className="space-y-3"><p className="ds-support">Settlement records, holds, disputes and payout state for accepted referrals are in <Link to="/portal/earnings" search={{ view: 'provider' }} className="font-semibold text-ds-link underline">Earnings &amp; Payments → Provider Earnings &amp; Payments</Link>.</p><NetworkPayments operationalOnly /></div> : <p className="ds-support">Settlements moved to <Link to="/portal/earnings" search={{ view: 'provider' }} className="font-semibold text-ds-link underline">Earnings &amp; Payments → Provider Earnings &amp; Payments</Link>.</p>}
       </section>
     </PortalTabbedLayout>

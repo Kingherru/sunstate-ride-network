@@ -18,8 +18,10 @@ async function requireNetworkAddon(supabase: any, userId: string) {
   if (!e.admin && e.ids.size === 0) throw new Error('The Referral Network add-on is required for Network referrals. Activate it under Settings → Membership.');
 }
 
-export type NetworkOffer = { id: string; mfn_id: string; wave_id?: string; distribution_id: string; source_mfn_id: string; service_type: string; pickup_area: string; destination_area: string; pickup_date: string; pickup_time: string; trip_type: string; estimated_miles: number | null; amount_cents: number; capability: string; expires_at: string; status: string; provider_workspace_id: string };
-export type NetworkActivity = { id: string; request_id?: string; trip_id?: string; mfn_id: string; source_mfn_id: string; source_business: string | null; pickup_area: string; destination_area: string; pickup_date: string; pickup_time: string; capability: string; amount_cents: number; expires_at: string; status: string; current_radius: number | null; can_manage: boolean; offers: NetworkOffer[]; waves: { id: string; radius_miles: number; sent_at: string }[]; negotiations: { id: string; offer_id: string; side: string; action: string; amount_cents: number | null; business_note: string | null; created_at: string }[]; events: { id: string; event_type: string; created_at: string; actor_mfn_id: string | null }[] };
+export type ReferralAddress = { street: string | null; city: string | null; state: string | null; zip: string | null; unit: string | null; building: string | null; accessCode: string | null };
+export type ReferralLeg = { id: string; key: string; sequence: number; number: number; legCount: number; date: string; pickupTime: string | null; appointmentTime: string | null; estimatedDropoffTime: string | null; estimatedMiles: number | null; pickup: ReferralAddress; dropoff: ReferralAddress };
+export type NetworkOffer = { id: string; mfn_id: string; wave_id?: string; distribution_id: string; source_mfn_id: string; sender_mfn_id?: string | null; receiver_business?: string | null; receiver_mfn_id?: string | null; service_type: string; transport_type?: string; pickup_area: string; destination_area: string; pickup_date: string; pickup_time: string; trip_type: string; estimated_miles: number | null; amount_cents: number; original_offer_cents?: number; capability: string; expires_at: string; status: string; provider_workspace_id: string; referral_mode?: 'broad' | 'directed'; referral_legs?: ReferralLeg[] };
+export type NetworkActivity = { id: string; request_id?: string; trip_id?: string; mfn_id: string; source_mfn_id: string; source_business: string | null; receiver_business?: string | null; receiver_mfn_id?: string | null; service_type?: string; transport_type?: string; trip_type?: string; estimated_miles?: number | null; referral_mode?: 'broad' | 'directed'; intended_receiver_workspace_id?: string | null; referral_legs?: ReferralLeg[]; pickup_area: string; destination_area: string; pickup_date: string; pickup_time: string; capability: string; amount_cents: number; expires_at: string; status: string; current_radius: number | null; can_manage: boolean; offers: NetworkOffer[]; waves: { id: string; radius_miles: number; sent_at: string }[]; negotiations: { id: string; offer_id: string; side: string; action: string; amount_cents: number | null; business_note: string | null; created_at: string }[]; events: { id: string; event_type: string; created_at: string; actor_mfn_id: string | null }[] };
 export const listNetworkOffers = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.rpc('network_list_offers');
   if (error) throw new Error('Could not load offers.');
@@ -67,7 +69,7 @@ export const acceptNetworkOffer = createServerFn({ method: 'POST' }).middleware(
     return r;
   });
 export const respondNetworkOffer = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ offer_id: z.string().uuid(), action: z.enum(['counter','decline','revise','reject_counter']), amount_cents: z.number().int().positive().optional(), business_note: z.string().trim().max(300).optional(), expires_at: z.string().datetime().optional(), reason: z.enum(['no_driver','no_vehicle','schedule','distance','rate','other']).optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ offer_id: z.string().uuid(), action: z.enum(['counter','decline','revise','reject_counter']), amount_cents: z.number().int().positive().optional(), business_note: z.string().trim().max(300).optional(), expires_at: z.string().datetime().optional(), reason: z.enum(['no_driver','no_vehicle','schedule','distance','rate','other','no_availability','outside_service_area','payment_too_low']).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await requireNetworkAddon(context.supabase, context.userId);
     const { data: result, error } = await context.supabase.rpc('network_respond_offer', { _offer: data.offer_id, _action: data.action, _amount: data.amount_cents, _note: data.business_note, _expires: data.expires_at, _reason: data.reason });
@@ -111,10 +113,16 @@ export const getDistributionReadiness = createServerFn({ method: 'POST' }).middl
 export const markNetworkAttention = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
   const {data,error}=await context.supabase.rpc('network_mark_attention'); if(error) throw new Error(error.message); return data;
 });
+export const removeNetworkDistribution = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+ .inputValidator((i:unknown)=>z.object({distributionId:z.string().uuid()}).strict().parse(i)).handler(async({data,context})=>{
+  await requireNetworkAddon(context.supabase,context.userId);
+  const {error}=await context.supabase.rpc('withdraw_nearby_distribution',{_distribution:data.distributionId});
+  if(error)throw new Error('This referral cannot be removed after it is awarded or completed.');return {ok:true};
+ });
 export const getOfferHistory = createServerFn({method:'GET'}).middleware([requireSupabaseAuth])
  .inputValidator((i:unknown)=>z.object({offer_id:z.string().uuid()}).parse(i)).handler(async({data,context})=>{
   const {data:history,error}=await context.supabase.rpc('network_offer_safe_history',{_offer:data.offer_id});
-  if(error) throw new Error('Could not load history.'); return (history??[]) as unknown as {id:string;side:string;action:string;amount_cents:number|null;business_note:string|null;created_at:string}[];
+  if(error) throw new Error('Could not load history.'); return (history??[]) as unknown as {id:string;side:string;action:string;amount_cents:number|null;business_note:string|null;created_at:string;actor_mfn_id?:string|null;actor_business?:string|null;reason?:string|null}[];
  });
 export const listNetworkEligibility = createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const {data,error}=await context.supabase.rpc('network_list_eligibility'); if(error)throw new Error('Master Admin required.');
@@ -125,7 +133,7 @@ export const verifyNetworkBase = createServerFn({method:'POST'}).middleware([req
  .handler(async({data,context})=>{const {error}=await context.supabase.rpc('network_set_service_base',{_workspace:data.workspace_id,_address:data.address,_lat:data.lat,_lng:data.lng,_services:data.services});if(error)throw new Error(error.message);return {ok:true};});
 export type OfferSafeDetail = {
   offer_version?:string;pilot_reason?:string;match_explanation?:string[];sender_business?:string;sender_mfn_id?:string|null;activity_revision?:number;can_message?:boolean;pickup_timezone?:string;
-  offer_mfn_id: string; status: string; viewer: 'sender' | 'receiver'; distribution_stage_miles: number | null; distribution_status: string;
+  offer_mfn_id: string; status: string; viewer: 'sender' | 'receiver'; distribution_stage_miles: number | null; distribution_status: string; referral_mode?: 'broad' | 'directed'; trip_type?: string; transport_type?: string; original_offer_cents?: number; decline_reason?: string | null; receiver_business?: string | null; receiver_mfn_id?: string | null; referral_legs?: ReferralLeg[];
   stages: { radius_miles: number; sent_at: string }[]; versions: { side: string; action: string; amount_cents: number | null; created_at: string }[];
   events: { event_type: string; created_at: string }[]; latest_negotiation: { side: string; action: string; amount_cents: number | null; created_at: string } | null;
   verification_tier: string | null; receiver_payout_cents: number; network_fee_cents: number; processing_fee_rule: string; sender_total_before_processing_cents: number;

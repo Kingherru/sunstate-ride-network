@@ -9,7 +9,7 @@
  */
 import { scheduleDemoTrips, scheduleRangeDemoTrips, scheduleRangeDemoLegs } from "./schedule-demo";
 import type { SettlementRow } from "@/lib/network-settlements.functions";
-import type { NetworkOffer, NetworkActivity, OfferSafeDetail } from "@/lib/trip-network.functions";
+import type { NetworkOffer, NetworkActivity, OfferSafeDetail, ReferralLeg } from "@/lib/trip-network.functions";
 import type { LedgerRow } from "@/lib/provider-ops.functions";
 import type { NetworkPaymentRow } from "@/lib/network-payments.functions";
 
@@ -89,11 +89,18 @@ export const DEMO_NETWORK_PAYMENTS: NetworkPaymentRow[] = [
 ];
 
 /* ---------- Network offers & distributions ---------- */
-const OFFER_IN: NetworkOffer = { id: uuid(21), mfn_id: "MFN-O-DEMO21", distribution_id: uuid(31), source_mfn_id: "MFN-A-DEMO11", service_type: "passenger_transportation", pickup_area: "Clearwater, Pinellas", destination_area: "St. Petersburg, Pinellas", pickup_date: day(2), pickup_time: "09:30:00", trip_type: "round_trip", estimated_miles: 14, amount_cents: 9500, capability: "Wheelchair", expires_at: iso(6 * H), status: "pending", provider_workspace_id: "preview-ws" };
-const OFFER_COUNTER: NetworkOffer = { ...OFFER_IN, id: uuid(22), mfn_id: "MFN-O-DEMO22", pickup_area: "Tampa, Hillsborough", destination_area: "Brandon, Hillsborough", trip_type: "one_way", estimated_miles: 11, amount_cents: 7200, capability: "Ambulatory", status: "countered" };
+const demoAddress = (street: string | null, city: string, zip: string | null = null, unit: string | null = null, accessCode: string | null = null) => ({ street, city, state: 'FL', zip, unit, building: null, accessCode });
+const DEMO_RETURN_GENERAL: ReferralLeg = { id: 'demo-return-leg', key: 'return', sequence: 1, number: 2, legCount: 2, date: day(2), pickupTime: '15:30:00', appointmentTime: null, estimatedDropoffTime: '16:20:00', estimatedMiles: null, pickup: demoAddress(null, 'St. Petersburg'), dropoff: demoAddress(null, 'Clearwater') };
+const DEMO_RETURN_PRIVATE: ReferralLeg = { ...DEMO_RETURN_GENERAL, pickup: demoAddress('200 Synthetic Clinic', 'St. Petersburg', '33701', 'Suite 4', 'DEMO-ACCESS'), dropoff: demoAddress('100 Synthetic Home', 'Clearwater', '33755') };
+const DEMO_MULTI_PRIVATE: ReferralLeg[] = [
+  { id: 'demo-multi-leg-2', key: 'stop-0', sequence: 1, number: 2, legCount: 4, date: day(3), pickupTime: '13:00:00', appointmentTime: null, estimatedDropoffTime: '13:45:00', estimatedMiles: null, pickup: demoAddress('300 Synthetic Appointment', 'Tampa', '33602'), dropoff: demoAddress('400 Synthetic Stop', 'Brandon', '33511', 'Suite B') },
+  { id: 'demo-multi-leg-4', key: 'stop-2', sequence: 3, number: 4, legCount: 4, date: day(3), pickupTime: '15:10:00', appointmentTime: null, estimatedDropoffTime: '16:00:00', estimatedMiles: null, pickup: demoAddress('500 Synthetic Stop', 'Riverview', '33578'), dropoff: demoAddress('600 Synthetic Destination', 'Lithia', '33547') },
+];
+const OFFER_IN: NetworkOffer = { id: uuid(21), mfn_id: "MFN-O-DEMO21", distribution_id: uuid(31), source_mfn_id: "MFN-A-DEMO11", service_type: "passenger_transportation", pickup_area: "Clearwater, Pinellas", destination_area: "St. Petersburg, Pinellas", pickup_date: day(2), pickup_time: "09:30:00", trip_type: "round_trip", estimated_miles: 14, amount_cents: 9500, capability: "Wheelchair", expires_at: iso(6 * H), status: "pending", provider_workspace_id: "preview-ws", referral_mode: 'directed', referral_legs: [DEMO_RETURN_GENERAL], original_offer_cents: 9500, transport_type: 'wheelchair' };
+const OFFER_COUNTER: NetworkOffer = { ...OFFER_IN, id: uuid(22), mfn_id: "MFN-O-DEMO22", pickup_area: "Tampa, Hillsborough", destination_area: "Brandon, Hillsborough", trip_type: "one_way", estimated_miles: 11, amount_cents: 7200, original_offer_cents: 7200, capability: "Ambulatory", status: "countered", referral_legs: [{ ...DEMO_RETURN_GENERAL, id: 'demo-one-way', key: 'outbound', sequence: 0, number: 1, legCount: 1, date: day(2), pickupTime: '09:30:00', appointmentTime: '10:15:00', pickup: demoAddress(null, 'Tampa'), dropoff: demoAddress(null, 'Brandon') }] };
 export const DEMO_OFFERS: NetworkOffer[] = [OFFER_IN, OFFER_COUNTER,
  {...OFFER_IN,id:uuid(23),mfn_id:'MFN-O-DEMO23',expires_at:iso(5*60000)},
- {...OFFER_IN,id:uuid(24),mfn_id:'MFN-O-DEMO24',status:'accepted'},
+ {...OFFER_IN,id:uuid(24),mfn_id:'MFN-O-DEMO24',status:'accepted',referral_legs:[DEMO_RETURN_PRIVATE]},
  {...OFFER_IN,id:uuid(25),mfn_id:'MFN-O-DEMO25',status:'unavailable'},
  {...OFFER_IN,id:uuid(26),mfn_id:'MFN-O-DEMO26',status:'expired',expires_at:iso(-H)},
  {...OFFER_IN,id:uuid(28),mfn_id:'MFN-O-DEMO28',status:'declined',expires_at:iso(-H)},
@@ -101,12 +108,12 @@ export const DEMO_OFFERS: NetworkOffer[] = [OFFER_IN, OFFER_COUNTER,
 ];
 
 export const DEMO_ACTIVITY: NetworkActivity[] = [
-  { id: uuid(31), mfn_id: "MFN-D-DEMO31", source_mfn_id: "MFN-A-DEMO00", source_business: "Bayshore Mobility Co. (Demo)", pickup_area: "Largo, Pinellas", destination_area: "Tampa, Hillsborough", pickup_date: day(3), pickup_time: "13:00", capability: "Wheelchair", amount_cents: 11000, expires_at: iso(20 * H), status: "negotiating", current_radius: 20, can_manage: true,
+  { id: uuid(31), mfn_id: "MFN-D-DEMO31", source_mfn_id: "MFN-A-DEMO00", source_business: "Bayshore Mobility Co. (Demo)", receiver_business: 'Gulfside Rides (Demo)', receiver_mfn_id: 'MFN-A-DEMO01', referral_mode: 'directed', trip_type: 'multi_trip', transport_type: 'wheelchair', referral_legs: DEMO_MULTI_PRIVATE, pickup_area: "Largo, Pinellas", destination_area: "Tampa, Hillsborough", pickup_date: day(3), pickup_time: "13:00", capability: "Wheelchair", amount_cents: 11000, expires_at: iso(20 * H), status: "negotiating", current_radius: 20, can_manage: true,
     offers: [{ ...OFFER_COUNTER, id: uuid(32), mfn_id: "MFN-O-DEMO32", wave_id: "w1", status: "countered", amount_cents: 12500, provider_workspace_id: "demo-ws-a" }, { ...OFFER_IN, id: uuid(33), mfn_id: "MFN-O-DEMO33", wave_id: "w1", status: "declined", amount_cents: 11000, provider_workspace_id: "demo-ws-b" }],
     waves: [{ id: "w1", radius_miles: 20, sent_at: iso(-4 * H) }],
     negotiations: [{ id: "n1", offer_id: uuid(32), side: "sender", action: "offered", amount_cents: 11000, business_note: "Weekday afternoon pickup", created_at: iso(-4 * H) }, { id: "n2", offer_id: uuid(32), side: "receiver", action: "countered", amount_cents: 12500, business_note: "Longer wait expected", created_at: iso(-2 * H) }],
     events: [{ id: "e1", event_type: "distribution_created", created_at: iso(-5 * H), actor_mfn_id: "MFN-P-DEMO01" }, { id: "e2", event_type: "wave_sent", created_at: iso(-4 * H), actor_mfn_id: "MFN-P-DEMO01" }] },
-  { id: uuid(34), mfn_id: "MFN-D-DEMO34", source_mfn_id: "MFN-A-DEMO00", source_business: "Bayshore Mobility Co. (Demo)", pickup_area: "Dunedin, Pinellas", destination_area: "Clearwater, Pinellas", pickup_date: day(1), pickup_time: "08:00", capability: "Ambulatory", amount_cents: 6800, expires_at: iso(-1 * H), status: "provider_selected", current_radius: 20, can_manage: false,
+  { id: uuid(34), mfn_id: "MFN-D-DEMO34", source_mfn_id: "MFN-A-DEMO00", source_business: "Bayshore Mobility Co. (Demo)", receiver_business: 'Gulfside Rides (Demo)', receiver_mfn_id: 'MFN-A-DEMO01', referral_mode: 'directed', trip_type: 'round_trip', transport_type: 'ambulatory', referral_legs: [DEMO_RETURN_PRIVATE], pickup_area: "Dunedin, Pinellas", destination_area: "Clearwater, Pinellas", pickup_date: day(1), pickup_time: "08:00", capability: "Ambulatory", amount_cents: 6800, expires_at: iso(-1 * H), status: "provider_selected", current_radius: 20, can_manage: false,
     offers: [{ ...OFFER_IN, id: uuid(35), mfn_id: "MFN-O-DEMO35", wave_id: "w2", status: "accepted", amount_cents: 6800, provider_workspace_id: "demo-ws-a" }],
     waves: [{ id: "w2", radius_miles: 20, sent_at: iso(-30 * H) }],
     negotiations: [{ id: "n3", offer_id: uuid(35), side: "receiver", action: "accepted", amount_cents: 6800, business_note: null, created_at: iso(-26 * H) }],
@@ -115,14 +122,16 @@ export const DEMO_ACTIVITY: NetworkActivity[] = [
 
 export function demoOfferDetail(id: string): OfferSafeDetail {
   const o = [...DEMO_OFFERS, ...DEMO_ACTIVITY.flatMap((a) => a.offers)].find((x) => x.id === id) ?? OFFER_IN;
-  const open = ["pending", "countered", "revised"].includes(o.status);
+  const sourceActivity = DEMO_ACTIVITY.find(a => a.offers.some(x => x.id === o.id));
+  const source = !!sourceActivity, open = ["pending", "countered", "revised"].includes(o.status);
+  const referralLegs = sourceActivity?.referral_legs ?? o.referral_legs;
   return {
-    activity_revision:2,can_message:open||o.status==='accepted',pickup_timezone:id===uuid(22)?'America/Chicago':'America/New_York',offer_version:iso(-H),sender_mfn_id:'MFN-A-DEMO01',sender_business:'Bayshore Mobility Co. (Demo)',match_explanation:[id===uuid(22)?'Region service-area match':'County service-area match','Eligible vehicle and driver','Explicit operating time reviewed'],pilot_reason:id===uuid(27)?'Pilot emergency stop':id===uuid(25)?'Eligibility evidence unavailable':id===uuid(26)?'Assignment rolled back — offer unavailable':undefined,
-    offer_mfn_id: o.mfn_id, status: o.status, viewer: "receiver", distribution_stage_miles: 20, distribution_status: o.status === "accepted" ? "provider_selected" : "offers_sent",
+    activity_revision:2,can_message:open||o.status==='accepted',pickup_timezone:id===uuid(22)?'America/Chicago':'America/New_York',offer_version:iso(-H),sender_mfn_id:'MFN-A-DEMO01',sender_business:'Bayshore Mobility Co. (Demo)',receiver_business:sourceActivity?.receiver_business??'Sunshine Coast Transport (Demo)',receiver_mfn_id:sourceActivity?.receiver_mfn_id??'MFN-A-DEMO02',match_explanation:[id===uuid(22)?'Region service-area match':'County service-area match','Eligible vehicle and driver','Explicit operating time reviewed'],pilot_reason:id===uuid(27)?'Pilot emergency stop':id===uuid(25)?'Eligibility evidence unavailable':id===uuid(26)?'Assignment rolled back — offer unavailable':undefined,
+    offer_mfn_id: o.mfn_id, status: o.status, viewer: source ? 'sender' : 'receiver', distribution_stage_miles: 20, distribution_status: o.status === "accepted" ? "provider_selected" : "offers_sent", referral_mode: 'directed', trip_type: sourceActivity?.trip_type ?? o.trip_type, transport_type: sourceActivity?.transport_type ?? o.transport_type, original_offer_cents: sourceActivity?.amount_cents ?? o.original_offer_cents ?? o.amount_cents, referral_legs: referralLegs,
     stages: [{ radius_miles: 20, sent_at: iso(-4 * H) }],
-    versions: [{ side: "sender", action: "offered", amount_cents: o.amount_cents, created_at: iso(-4 * H) }, ...(o.status === "countered" ? [{ side: "receiver", action: "countered", amount_cents: o.amount_cents + 1300, created_at: iso(-2 * H) }] : [])],
+    versions: [{ side: "source", action: "offered", amount_cents: sourceActivity?.amount_cents ?? o.original_offer_cents ?? o.amount_cents, created_at: iso(-4 * H) }, ...(o.status === "countered" ? [{ side: "provider", action: "countered", amount_cents: o.amount_cents, created_at: iso(-2 * H) }] : [])],
     events: [{ event_type: "offer_sent", created_at: iso(-4 * H) },...(o.status==='accepted'?[{event_type:'provider_selected',created_at:iso(-H)},{event_type:'trip_assignment_reserved',created_at:iso(-H)}]:[])],
-    latest_negotiation: o.status === "countered" ? { side: "receiver", action: "countered", amount_cents: o.amount_cents + 1300, created_at: iso(-2 * H) } : null,
+    latest_negotiation: o.status === "countered" ? { side: "provider", action: "countered", amount_cents: o.amount_cents, created_at: iso(-2 * H) } : null,
     verification_tier: "super_verified", receiver_payout_cents: o.amount_cents, network_fee_cents: fee(o.amount_cents), processing_fee_rule: "sandbox_estimate_card",
     sender_total_before_processing_cents: o.amount_cents + fee(o.amount_cents), payment_ack_at: iso(-5 * H), accepted: o.status === "accepted",
     actions: { accept: open&&id!==uuid(27), counter: open&&id!==uuid(27), decline: open&&id!==uuid(27) },
@@ -146,6 +155,10 @@ export const PROVIDER_DEMO_FIXTURES: Record<string, unknown> = PROVIDER_DEMO_ENA
   "network-payments": DEMO_NETWORK_PAYMENTS,
   "network-offers": DEMO_OFFERS,
   "network-activity": DEMO_ACTIVITY,
+  "referred-legs": [
+    { id: 'demo-completed-received', trip_id: 'demo-received-trip', leg_key: 'return', leg_date: day(-1), start_time: '15:30', referral_distribution_id: uuid(31), status: 'completed', completed_at: iso(-D), referral_amount_cents: 9500, workspace_id: 'demo-ws-a', performing_workspace_id: 'preview-ws', retired_at: null },
+    { id: 'demo-completed-sent', trip_id: 'demo-sent-trip', leg_key: 'return', leg_date: day(-2), start_time: '15:30', referral_distribution_id: uuid(34), status: 'completed', completed_at: iso(-2 * D), referral_amount_cents: 6800, workspace_id: 'preview-ws', performing_workspace_id: 'demo-ws-a', retired_at: null },
+  ],
   "network-providers": DEMO_PROVIDERS,
   "offer-history": [],
   "provider-balance-detailed": { balance: { available_cents: 7800, pending_cents: 27000, lifetime_paid_out_cents: 11000 }, entries: [], cashouts: [] },
@@ -155,18 +168,20 @@ export const PROVIDER_DEMO_FIXTURES: Record<string, unknown> = PROVIDER_DEMO_ENA
 export function providerDemoKeyed(queryKey: readonly unknown[]): unknown | undefined {
   if (!PROVIDER_DEMO_ENABLED) return undefined;
   if (queryKey[0] === 'provider-badges') return [{ workspace_id: String(queryKey[1]), level: String(queryKey[1]).includes('incoming') ? 'semi' : 'gold', legacy_verified: false, paused_reason: null }];
+  if (queryKey[0] === 'reservations-by-state' && ['booked','unconfirmed','past','canceled'].includes(String(queryKey[1]))) return queryKey[1] === 'booked' ? [{ id: 'demo-owned-referral-trip', created_by: '00000000-0000-0000-0000-000000000000', requester_user_id: '00000000-0000-0000-0000-000000000000', assigned_provider_id: '00000000-0000-0000-0000-000000000000', source_workspace_id: 'preview-ws', network_distribution_id: null, network_provider_workspace_id: null, referral_target_id: null, can_share_network: true, status: 'confirmed', reservation_state: 'booked', patient_first_name: 'Pat', patient_last_name: 'Passenger (Demo)', pickup_date: day(2), pickup_time: '09:00', pickup_address: '100 Synthetic Pickup', pickup_city: 'Kissimmee', dropoff_address: '200 Synthetic Appointment', dropoff_city: 'Orlando', transport_type: 'ambulatory', round_trip: true }] : [];
   if (queryKey[0] === "day-reservations") return scheduleDemoTrips(String(queryKey[1]));
   if(queryKey[0] === "schedule-day-roster") return [];
   if (queryKey[0] === 'range-reservations') return scheduleRangeDemoTrips(String(queryKey[1]));
   if (queryKey[0] === 'schedule-legs') { if (queryKey[1] === 'partner-range') return [{id:'preview-partner-leg',trip_id:'preview-partner-only',leg_key:'return',seq:0,leg_count:1,leg_date:String(queryKey[2]),start_time:'15:17',end_time:'16:02',driver_id:'preview-driver-1',vehicle_id:'preview-vehicle-1',status:'scheduled',from_address:'100 Synthetic Partner Pickup',from_city:'Kissimmee',to_address:'200 Synthetic Partner Destination',to_city:'Orlando',payout_cents:2800,payout_kind:'w9',referral_amount_cents:5000,patient:'Partner P.',booking_ref:'MFN-T-PARTNER'}]; return queryKey[1] === 'range' ? scheduleRangeDemoLegs(String(queryKey[2])) : []; }
   if (queryKey[0] === 'operating-location') return { city: 'Orlando', state: 'FL', zip: '32801' };
   // Referral review prefill: synthetic route and the booking's two legs (ids match the Schedule preview leg ids).
-  if (queryKey[0] === 'network-readiness') return { source_id: 'MFN-R-DEMO-REF', service_type: 'ambulatory', pickup_area: 'Kissimmee', destination_area: 'Orlando', pickup_date: '2026-12-13', pickup_time: '15:00', trip_type: 'round_trip', estimated_miles: 18, missing: [] };
-  if (queryKey[0] === 'referral-legs') { const t = String(queryKey[1] ?? ''); return [{ id: `${t}:outbound`, key: 'outbound', from: 'Kissimmee', to: 'Orlando', date: '2026-12-13', start: '09:00', status: 'scheduled', held: false }, { id: `${t}:return`, key: 'return', from: 'Orlando', to: 'Kissimmee', date: '2026-12-13', start: '15:00', status: 'scheduled', held: false }]; }
+  if (queryKey[0] === 'network-readiness') return { source_id: 'MFN-R-DEMO-REF', source_workspace_id: 'preview-ws', service_type: 'ambulatory', pickup_area: 'Kissimmee', destination_area: 'Orlando', pickup_date: '2026-12-13', pickup_time: '15:00', trip_type: 'round_trip', estimated_miles: 18, missing: [] };
+  if (queryKey[0] === 'referral-legs') { const t = String(queryKey[1] ?? ''); return [{ id: `${t}:outbound`, key: 'outbound', seq: 0, from: 'Kissimmee', to: 'Orlando', date: '2026-12-13', start: '09:00', status: 'scheduled', held: false }, { id: `${t}:return`, key: 'return', seq: 1, from: 'Orlando', to: 'Kissimmee', date: '2026-12-13', start: '15:00', status: 'scheduled', held: false }]; }
+  if (queryKey[0] === 'driver-share-partners') return [{ partnerId: 'demo-ws-a', name: 'Gulfside Rides (Demo)', enabled: true }];
   if (queryKey[0] === 'shared-partner-drivers') return [{ driver_id: 'preview-partner-1', partner_workspace_id: '00000000-0000-4000-8000-0000000000b1', display_name: 'Riley P.', city: 'Kissimmee', state: 'FL', zip: '34741', day_start: '07:00', day_end: '18:00' }, { driver_id: 'preview-partner-2', partner_workspace_id: '00000000-0000-4000-8000-0000000000b2', display_name: 'Jordan Q.', city: 'Valdosta', state: 'GA', zip: '31601', day_start: null, day_end: null }];
   if (queryKey[0] === 'patient-driver-prefs') return { 'preview-patient-pat': 'preview-driver-4' };
   if (queryKey[0] === 'month-reservations') { const m = String(queryKey[1]).slice(0, 8); return [['05','d'],['05',null],['12',null],['25','d'],['25',null],['25',null]].map(([d,dr],i)=>({id:`demo-month-${i}`,pickup_date:`${m}${d}`,driver_id:dr})); }
-  if (queryKey[0] === 'offer-history') return demoOfferDetail(String(queryKey[1])).versions.map((v,i)=>({...v,id:`demo-history-${i}`,business_note:'Synthetic negotiation history'}));
+  if (queryKey[0] === 'offer-history') return demoOfferDetail(String(queryKey[1])).versions.map((v,i)=>({...v,id:`demo-history-${i}`,business_note:'Synthetic negotiation history',actor_business:v.side==='provider'?'Gulfside Rides (Demo)':'Bayshore Mobility Co. (Demo)',actor_mfn_id:v.side==='provider'?'MFN-P-DEMO02':'MFN-P-DEMO01'}));
   if (queryKey[0] === "offer-safe-detail") return demoOfferDetail(String(queryKey[1] ?? ""));
   if (queryKey[0] === "earnings-ledger") return demoLedger(queryKey[1] as never);
   if (queryKey[0] === "trip-earnings") return demoTripEarnings(queryKey[1] as never);

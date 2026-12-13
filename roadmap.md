@@ -1,9 +1,9 @@
 # Approved direct multi-leg provider referrals — Pass 1
-- [ ] Trace and correct authoritative booking-leg selection through directed distribution, offers, acceptance, schedule and settlement.
-- [ ] Add structured per-leg route/address projections with prospective privacy and honest legacy fallbacks.
-- [ ] Build Received/Sent tables, scoped Completed Referrals and shared referral detail/actions in actual and preview Network UI.
-- [ ] Apply only required backward-compatible changes through the supported migration flow and verify hosted function presence.
-- [ ] Run isolated synthetic lifecycle/privacy/retry tests, responsive previews and compilation; report hosted versus isolated coverage.
+- [x] Traced and corrected authoritative booking-leg selection through directed distribution, offers, acceptance, schedule and settlement; preserved the shared-driver one-leg path.
+- [x] Added structured per-leg route/address projections with prospective privacy and honest legacy/mileage fallbacks.
+- [x] Built Received/Sent tables, scoped Completed Referrals and shared referral detail/actions in actual and preview Network UI; compact booked trips expose the existing referral action.
+- [x] Applied `0178_directed_multi_leg_referrals` through the supported flow and verified the four new hosted functions and two directed columns; no historical bulk rewrite or reset.
+- [x] Twelve isolated directed lifecycle/privacy/retry tests plus related suites passed; populated desktop/phone Network and booked-trip form previews and compilation passed. No hosted referral writes, notifications, financial execution or publication.
 
 # Approved final cleanup pass 3/3 — Media Library and Training
 - [x] Media Gallery/List views share one authorized private dataset with thumbnails/document tiles, filters, expiry/status and opening.
