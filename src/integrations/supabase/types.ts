@@ -8579,6 +8579,9 @@ export type Database = {
           hipaa_ack_id: string | null
           id: string
           is_medicaid_patient: boolean
+          leg_miles: number[] | null
+          leg_miles_at: string | null
+          leg_miles_key: string | null
           manually_completed_at: string | null
           manually_completed_by: string | null
           medicaid_number: string | null
@@ -8777,6 +8780,9 @@ export type Database = {
           hipaa_ack_id?: string | null
           id?: string
           is_medicaid_patient?: boolean
+          leg_miles?: number[] | null
+          leg_miles_at?: string | null
+          leg_miles_key?: string | null
           manually_completed_at?: string | null
           manually_completed_by?: string | null
           medicaid_number?: string | null
@@ -8968,6 +8974,9 @@ export type Database = {
           hipaa_ack_id?: string | null
           id?: string
           is_medicaid_patient?: boolean
+          leg_miles?: number[] | null
+          leg_miles_at?: string | null
+          leg_miles_key?: string | null
           manually_completed_at?: string | null
           manually_completed_by?: string | null
           medicaid_number?: string | null

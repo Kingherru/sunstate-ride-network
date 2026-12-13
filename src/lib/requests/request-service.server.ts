@@ -134,6 +134,10 @@ async function finish(row: any, error: any, category: RequestCategory, email: st
   // Targeted intake is visible only in the chosen provider's Network inbox.
   // Do not fan out staff or provider emails from this path.
   if (!row.is_test && !own.skipNotify && own.submittedVia === "public_form" && !row.selected_provider_workspace_id && !row.provider_owned_operation) await notifyNewRequest({ id: row.id, category, requesterEmail: email, embedProviderId });
+  if (!row.is_test && row.provider_owned_operation) {
+    const { data: trip } = await supabaseAdmin.from("trips").select("id").eq("ride_request_id", row.id).maybeSingle();
+    if (trip) { const { ensureTripLegMiles } = await import("@/lib/leg-miles.server"); await ensureTripLegMiles(trip.id); }
+  }
   return { ok: true, id: row.id, mfnId: row.mfn_id ?? null, isTest: !!row.is_test, ownedOperation:row.provider_owned_operation===true };
 }
 

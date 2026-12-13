@@ -484,6 +484,7 @@ export const createTripsBulk = createServerFn({ method: "POST" })
 
     const { data: inserted, error } = await supabase.from("trips").insert(rows).select("id");
     if (error) throw error;
+    { const { ensureTripLegMiles } = await import("./leg-miles.server"); for (const r of (inserted ?? []).slice(0, 50)) await ensureTripLegMiles(r.id); }
     return { count: inserted?.length ?? 0 };
   });
 
@@ -704,6 +705,7 @@ export const updateTripDetails = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("trips").update(patch as never).eq("id", data.trip_id);
     if (error) throw error;
+    { const { ensureTripLegMiles } = await import("./leg-miles.server"); await ensureTripLegMiles(data.trip_id); }
     return { ok: true, updated: Object.keys(patch).length };
   });
 
