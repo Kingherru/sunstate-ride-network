@@ -1,3 +1,10 @@
+# Per-leg driving mileage
+- [x] Linked existing Google Maps connection; applied 0179 per-leg mileage storage/projection and 0180 locked service-only save guard.
+- [x] Calculated and saved 7 leg distances across 4 hosted bookings; the remaining synthetic test booking has unlocatable addresses and was left unchanged.
+- [x] Wired owned booking creation/retry, bulk booking save, detail update and authorized referral preparation; no map calculation on page reads and no fare/payment changes.
+- [x] 29 focused rule/isolated SQL tests passed; hosted readback confirmed 4 of 5 bookings and 7 routed legs, with saved-mileage referral projection present. Harness build OK.
+- [x] No hosted end-to-end booking-save UI or publication; the published website's save code remains its previous version. One unrelated preexisting overlap test fails when included; no overlap rule changed.
+
 # Approved direct multi-leg provider referrals — Pass 1
 - [x] Traced and corrected authoritative booking-leg selection through directed distribution, offers, acceptance, schedule and settlement; preserved the shared-driver one-leg path.
 - [x] Added structured per-leg route/address projections with prospective privacy and honest legacy/mileage fallbacks.

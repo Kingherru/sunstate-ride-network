@@ -12379,6 +12379,10 @@ export type Database = {
       }
       start_direct_thread: { Args: { _recipient: string }; Returns: string }
       start_staff_thread: { Args: Record<PropertyKey, never>; Returns: string }
+      store_trip_leg_miles: {
+        Args: { _key: string; _miles: number[]; _snapshot: Json; _trip: string }
+        Returns: boolean
+      }
       submit_feedback_message: {
         Args: { _body: string; _category?: string; _subject: string }
         Returns: string

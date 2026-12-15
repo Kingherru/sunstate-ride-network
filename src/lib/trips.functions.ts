@@ -342,11 +342,13 @@ export const createTrip = createServerFn({ method: "POST" })
         .select()
         .single();
       if (assignErr) throw assignErr;
+      { const { ensureTripLegMiles } = await import("./leg-miles.server"); await ensureTripLegMiles(row.id); }
       await sendTripConfirmationSafe(assignedRow);
       await notifyTripWorkflowSafe(assignedRow, userId);
       return assignedRow;
     }
 
+    { const { ensureTripLegMiles } = await import("./leg-miles.server"); await ensureTripLegMiles(row.id); }
     await sendTripConfirmationSafe(row);
     await notifyTripWorkflowSafe(row, userId);
     return row;
@@ -484,7 +486,12 @@ export const createTripsBulk = createServerFn({ method: "POST" })
 
     const { data: inserted, error } = await supabase.from("trips").insert(rows).select("id");
     if (error) throw error;
-    { const { ensureTripLegMiles } = await import("./leg-miles.server"); for (const r of (inserted ?? []).slice(0, 50)) await ensureTripLegMiles(r.id); }
+    {
+      const { ensureTripLegMiles } = await import("./leg-miles.server");
+      // Existing input caps bookings at 500; one request at a time, repeated routes reused only within this authorized save.
+      const routes = new Map<string, number>();
+      for (const r of inserted ?? []) await ensureTripLegMiles(r.id, false, routes);
+    }
     return { count: inserted?.length ?? 0 };
   });
 

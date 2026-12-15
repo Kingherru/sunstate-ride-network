@@ -16,5 +16,6 @@ export const submitProviderOwnedTrip=createServerFn({method:'POST'}).middleware(
  if(!id){const r=await svc.insertPassengerRequest(data.request,{requesterUserId:context.userId,actorUserId:context.userId,workspaceId:data.workspaceId,submittedVia:'portal',skipNotify:true,series:{id:data.operationId,index:0,fingerprint,evidence:{intent:'provider_owned_single',count:1}}});if(r.ok){id=r.id;mfnId=r.mfnId;}else{const {data:retry}=await read();id=retry?.id;mfnId=retry?.mfn_id;}}
  if(!id)throw new Error('Trip not saved. Review the request and retry.');
  const {data:trip}=await context.supabase.from('trips').select('id').eq('ride_request_id',id).maybeSingle();
+ if(trip){const {ensureTripLegMiles}=await import('./leg-miles.server');await ensureTripLegMiles(trip.id);}
  return {ok:true as const,id,mfnId,tripId:trip?.id??null,ownedOperation:true};
 });

@@ -44,3 +44,4 @@
 - Directed shared-driver referrals pass the partner workspace UUID to prepare_directed_leg_referral; the versioned change stays under docs/unapplied-migrations until approval, and isolated tests execute production RPC definitions without hosted writes. Why: one-leg receiver scope must never silently become a broad offer.
 
 - New Message lookup/start is server-limited to active accepted account_business_connections; email/phone match exactly; reuses find_or_create_workspace_conversation. Why: no enumeration.
+- Booking save/referral preparation computes ordered per-leg driving miles server-side via Google Maps, bounded to 12 legs with saved-route reuse; service-only store_trip_leg_miles compares locked address snapshots and never changes fares or historical mileage. Why: stale route results cannot overwrite edits or silently change financial evidence.
