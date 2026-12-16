@@ -43,22 +43,11 @@ export function useMarketplace(workspaceId: string | undefined) {
   };
 }
 
-function ListingDetail({ listing, onClose }: { listing: MarketplaceListing; onClose: () => void }) {
-  return <div className="rounded-ds bg-ds-surface-muted p-4" data-marketplace-detail role="region" aria-label={`Marketplace listing ${listing.listingCode}`}>
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2"><h3 className="ds-label text-ds-primary"><span className="font-mono">{listing.listingCode}</span> · {words(listing.tripType)} · {words(listing.transportType)}</h3><DsButton size="sm" variant="ghost" onClick={onClose}>Close</DsButton></div>
-    <p className="ds-support">Posted by {listing.postedBy || 'Provider unavailable'}{listing.postedByMfnId ? ` (${listing.postedByMfnId})` : ''}. Offer open until {day(listing.expiresAt)}.{listing.mine ? '' : ` From your operating base to the first offered pickup: ${distanceText(listing)}.`}</p>
-    <ul className="mt-2 divide-y divide-ds-border">{listing.legs.map(l => <li key={l.number} className="grid min-w-0 gap-0.5 py-2"><span className="ds-label">Pick Up {l.number} / Drop Off {l.number}</span><span className="ds-body" data-text-wrap>{l.pickupArea || 'Area not recorded'} → {l.dropoffArea || 'Area not recorded'}</span><span className="ds-caption">{day(l.date)} · Pickup {windowLabel(l.pickupWindow)}{l.appointmentWindow ? ` · Appointment ${windowLabel(l.appointmentWindow)}` : ''} · Estimated drop-off {windowLabel(l.dropoffWindow)} · {bandLabel(l.milesBand, 'Leg mileage not recorded')}</span></li>)}</ul>
-    <p className="ds-body mt-2"><strong>Original Offer: <span className="portal-money">{money(listing.amountCents)}</span> total</strong> for {legsText(listing)} ({legWord(listing.legCount)}). One negotiable price for the whole selection, not per leg.</p>
-    <p className="ds-caption mt-1">Only general areas, one-hour time windows and five-mile distance ranges are shown before assignment. Exact times, mileage, addresses and patient details are shared only after a referral is accepted. Responding to a Marketplace posting is not available yet.</p>
-  </div>;
-}
-
 /** Network Overview: open postings within the viewer's own radius of their own operating base. */
-export function MarketplaceTrips({ workspaceId }: { workspaceId: string | undefined }) {
+export function MarketplaceTrips({ workspaceId, onOpen }: { workspaceId: string | undefined; onOpen: (listingId: string) => void }) {
   const m = useMarketplace(workspaceId), feed = m.feed;
-  const [openId, setOpenId] = useState<string | null>(null);
-  const rows = feed?.listings ?? [], opened = [...rows, ...(feed?.mine ?? [])].find(l => l.id === openId) ?? null;
-  const open = (l: MarketplaceListing) => setOpenId(l.id);
+  const rows = feed?.listings ?? [];
+  const open = (l: MarketplaceListing) => onOpen(l.id);
   const columns: RecordColumn<MarketplaceListing>[] = [
     { id: 'listing', label: 'Listing ID', width: 110, minWidth: 95, sortValue: l => l.listingCode, render: l => <span className="font-mono">{l.listingCode}</span> },
     { id: 'provider', label: 'Posting provider', width: 150, minWidth: 120, wrap: true, sortValue: l => l.postedBy, render: l => <div><span className="block font-semibold">{l.postedBy || 'Provider unavailable'}</span><span className="ds-caption block font-mono">{l.postedByMfnId || 'Provider ID unavailable'}</span></div> },
@@ -82,7 +71,6 @@ export function MarketplaceTrips({ workspaceId }: { workspaceId: string | undefi
             <p className="ds-support" data-marketplace-scope>Open postings whose first offered pickup is within <strong>{feed.radiusMiles} miles</strong> of your operating base. Updates automatically.</p>
             {rows.length ? <RecordTable<MarketplaceListing> tableId="marketplace-trips" rows={rows} rowKey={l => l.id} onRowClick={open} rowLabel={l => `Open Marketplace listing ${l.listingCode}`} mobile={mobile} columns={columns} /> : <p className="ds-support">No open Marketplace trips within {feed.radiusMiles} miles of your operating base right now. New postings appear here on their own.</p>}
           </>}
-        {opened && <ListingDetail listing={opened} onClose={() => setOpenId(null)} />}
         {feed.mine.length > 0 && <div className="min-w-0" data-marketplace-mine><h3 className="ds-label text-ds-primary">Your open postings</h3><ul className="divide-y divide-ds-border">{feed.mine.map(l => <li key={l.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2"><div className="min-w-0"><span className="ds-body block" data-text-wrap><span className="font-mono">{l.listingCode}</span> · {legsText(l)} · <span className="portal-money">{money(l.amountCents)}</span> total</span><span className={`ds-caption block ${l.located === false ? 'text-ds-error' : ''}`} data-text-wrap>{l.located === false ? 'Not visible yet: the first offered pickup address could not be placed on the map. Correct that address on the booking, then post the same legs again.' : l.current === false ? 'Not visible right now: these legs are no longer available to offer.' : `Visible to eligible providers near ${first(l)?.pickupArea || 'the first pickup'} until ${day(l.expiresAt)}.`}</span></div><div className="flex gap-1"><DsButton size="sm" variant="ghost" onClick={() => open(l)}>Open</DsButton><DsButton size="sm" variant="secondary" disabled={m.busy} aria-label={`Withdraw Marketplace posting ${l.listingCode}`} onClick={() => void m.withdraw(l.id)}>Withdraw</DsButton></div></li>)}</ul></div>}
       </>}
     </div>

@@ -235,6 +235,8 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
   const market = !!tripId && !legIds && referralMode === 'marketplace';
   const preview = usePortalPreview(), queryClient = useQueryClient(), postMarket = useServerFn(postToMarketplace);
   const marketMissing = (q.data?.missing ?? []).filter(x => x !== 'Reliable pickup coordinates');
+  // Stays in place after posting: the confirmation and a same-tab way to the listing.
+  const [posted, setPosted] = useState<{ id: string; summary: string; warning: string | null } | null>(null);
   const marketPost = useMutation({
     mutationFn: async () => {
       const amountCents = Math.round(Number(amount) * 100), expiresAt = new Date(expires).toISOString();
@@ -244,7 +246,7 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
     onSuccess: r => {
       const summary = `${r.listingCode}: ${r.legNumbers.length === 1 ? 'Leg' : 'Legs'} ${r.legNumbers.join(', ')} for ${money(r.amountCents)} total`;
       if (r.message) toast.warning(`${summary}. ${r.message}`, { duration: 15000 }); else toast.success(preview.active ? `Preview only — demo posting ${summary}. Nothing was saved.` : r.existing ? `Already posted to the Marketplace as ${summary}.` : `Posted to the Marketplace as ${summary}.`);
-      void queryClient.invalidateQueries({ queryKey: ['marketplace-feed'] }); setOpen(false); setPaymentConfirmed(false);
+      void queryClient.invalidateQueries({ queryKey: ['marketplace-feed'] }); void queryClient.invalidateQueries({ queryKey: ['marketplace-activity'] }); setPosted({ id: r.id, summary, warning: r.message ?? null }); setPaymentConfirmed(false);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -259,7 +261,7 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
   });
   const invalidFixedLeg = !!legIds && !!legsQ.data && !legIds.every(id => legChoices.some(l => l.id === id));
   const submitDisabled = market ? (marketPost.isPending || !chosen.length || !paymentConfirmed || !(Number(amount) > 0) || !expires || marketMissing.length > 0) : m.isPending || invalidFixedLeg || (directed && (!receiver || !chosen.length || (!!legIds && chosen.length !== 1))) || !!q.data?.missing.length || (!!tripId && legChoices.length > 0 && !chosen.length) || (!!tripId && (!paymentConfirmed || !policyAccepted || !funding || funding.totalCents === null));
-  return <>{!defaultOpen && <DsButton variant="secondary" onClick={() => setOpen(true)}><Network className="size-4" />{requestId ? 'Send to provider network' : 'Share with network'}</DsButton>}{open && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Confirm network sharing" data-share-form className="theme-portal fixed inset-0 z-50 flex justify-center items-center bg-ds-primary/50 p-5" onClick={stopRowEvent} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false); }} onKeyUp={stopRowEvent} onPointerDown={stopRowEvent} onMouseDown={stopRowEvent} onDragStart={stopRowEvent}><form className="max-w-xl w-full max-h-[85vh] overflow-auto bg-ds-surface rounded-ds p-6 space-y-4" onSubmit={e => { e.preventDefault(); if (market) marketPost.mutate(); else m.mutate(); }}>
+  return <>{!defaultOpen && <DsButton variant="secondary" onClick={() => setOpen(true)}><Network className="size-4" />{requestId ? 'Send to provider network' : 'Share with network'}</DsButton>}{open && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Confirm network sharing" data-share-form className="theme-portal fixed inset-0 z-50 flex justify-center items-center bg-ds-primary/50 p-5" onClick={stopRowEvent} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false); }} onKeyUp={stopRowEvent} onPointerDown={stopRowEvent} onMouseDown={stopRowEvent} onDragStart={stopRowEvent}>{posted ? <div className="max-w-xl w-full max-h-[85vh] overflow-auto bg-ds-surface rounded-ds p-6 space-y-4" data-market-posted role="status"><h2 className="ds-subheading text-ds-primary">Posted to the Marketplace</h2><p className="ds-body" data-text-wrap>{posted.summary}.</p>{posted.warning ? <p className="ds-body text-ds-error" data-text-wrap>{posted.warning}</p> : <p className="ds-support" data-text-wrap>Eligible providers near the first offered pickup can now accept this total or send you a counteroffer. Nothing was sent, moved or charged. The unselected legs stay with you.</p>}<div className="flex flex-wrap items-center gap-3"><Link to="/portal/network" search={{ view: 'sent', listing: posted.id, from: 'trips' } as any} className="ds-btn-link font-semibold text-ds-link underline" onClick={() => { setPosted(null); setOpenState(false); onClosed?.(); }}>View listing</Link><DsButton type="button" variant="ghost" onClick={() => { setPosted(null); setOpen(false); }}>Done</DsButton></div></div> : <form className="max-w-xl w-full max-h-[85vh] overflow-auto bg-ds-surface rounded-ds p-6 space-y-4" onSubmit={e => { e.preventDefault(); if (market) marketPost.mutate(); else m.mutate(); }}>
     <div className="flex justify-between"><h2 className="ds-subheading text-ds-primary">Confirm distribution</h2><DsButton type="button" variant="ghost" aria-label="Close distribution" onClick={() => setOpen(false)}><X className="size-4" /></DsButton></div>
     {q.isLoading && <p>Checking readiness…</p>}{!!q.error && <p role="alert" className="text-ds-error">{q.error instanceof Error ? q.error.message : 'Could not check readiness.'}</p>}
     {q.data && <>
@@ -282,7 +284,7 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
       <DsButton disabled={submitDisabled} type="submit">{market ? (marketPost.isPending ? 'Posting…' : 'Post to Marketplace') : directed ? 'Confirm and send direct referral' : tripId ? 'Fund / share preparation' : 'Confirm ready for distribution'}</DsButton>
     </>}
     <DsButton type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</DsButton>
-  </form></div>, document.body)}</>;
+  </form>}</div>, document.body)}</>;
 }
 export function NetworkTimingSettings() {
   const get = useServerFn(getNetworkSettings), save = useServerFn(saveNetworkSettings);

@@ -2578,9 +2578,73 @@ export type Database = {
         }
         Relationships: []
       }
+      marketplace_events: {
+        Row: {
+          actor_id: string | null
+          actor_side: string
+          amount_cents: number | null
+          created_at: string
+          event_type: string
+          id: string
+          listing_id: string
+          response_id: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          actor_side: string
+          amount_cents?: number | null
+          created_at?: string
+          event_type: string
+          id?: string
+          listing_id: string
+          response_id?: string | null
+          workspace_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          actor_side?: string
+          amount_cents?: number | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          listing_id?: string
+          response_id?: string | null
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_events_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_events_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_responses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketplace_listings: {
         Row: {
           amount_cents: number
+          awarded_amount_cents: number | null
+          awarded_at: string | null
+          awarded_distribution_id: string | null
+          awarded_response_id: string | null
+          awarded_workspace_id: string | null
           created_at: string
           expires_at: string
           first_pickup_lat: number | null
@@ -2602,6 +2666,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_cents: number
+          awarded_amount_cents?: number | null
+          awarded_at?: string | null
+          awarded_distribution_id?: string | null
+          awarded_response_id?: string | null
+          awarded_workspace_id?: string | null
           created_at?: string
           expires_at: string
           first_pickup_lat?: number | null
@@ -2622,6 +2691,11 @@ export type Database = {
         }
         Update: {
           amount_cents?: number
+          awarded_amount_cents?: number | null
+          awarded_at?: string | null
+          awarded_distribution_id?: string | null
+          awarded_response_id?: string | null
+          awarded_workspace_id?: string | null
           created_at?: string
           expires_at?: string
           first_pickup_lat?: number | null
@@ -2641,6 +2715,20 @@ export type Database = {
           withdrawn_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "marketplace_listings_awarded_distribution_id_fkey"
+            columns: ["awarded_distribution_id"]
+            isOneToOne: false
+            referencedRelation: "trip_distributions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_awarded_workspace_id_fkey"
+            columns: ["awarded_workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "marketplace_listings_source_workspace_id_fkey"
             columns: ["source_workspace_id"]
@@ -2696,6 +2784,61 @@ export type Database = {
             foreignKeyName: "marketplace_preferences_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_responses: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          kind: string
+          listing_id: string
+          provider_workspace_id: string
+          status: string
+          submitted_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          kind: string
+          listing_id: string
+          provider_workspace_id: string
+          status?: string
+          submitted_by: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          kind?: string
+          listing_id?: string
+          provider_workspace_id?: string
+          status?: string
+          submitted_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_responses_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_responses_provider_workspace_id_fkey"
+            columns: ["provider_workspace_id"]
+            isOneToOne: false
             referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
@@ -11492,6 +11635,34 @@ export type Database = {
         Returns: undefined
       }
       mark_offers_read: { Args: { _items: Json }; Returns: undefined }
+      marketplace_activity: { Args: { _ws: string }; Returns: Json }
+      marketplace_award: {
+        Args: { _listing: string; _response: string }
+        Returns: string
+      }
+      marketplace_closed_result: {
+        Args: { _listing: string; _ws: string }
+        Returns: Json
+      }
+      marketplace_connection_state: {
+        Args: { _me: string; _other: string }
+        Returns: string
+      }
+      marketplace_decide: {
+        Args: { _action: string; _amount: number; _response: string }
+        Returns: Json
+      }
+      marketplace_event: {
+        Args: {
+          _amount: number
+          _listing: string
+          _response: string
+          _side: string
+          _type: string
+          _ws: string
+        }
+        Returns: undefined
+      }
       marketplace_feed: { Args: { _ws: string }; Returns: Json }
       marketplace_first_pickup: {
         Args: { _listing: string }
@@ -11523,10 +11694,39 @@ export type Database = {
         Args: { _listing: string }
         Returns: boolean
       }
+      marketplace_listing_state: {
+        Args: { _listing: string; _ws: string }
+        Returns: string
+      }
+      marketplace_listing_view: {
+        Args: { _listing: string; _ws: string }
+        Returns: Json
+      }
       marketplace_miles_band: { Args: { _m: number }; Returns: Json }
+      marketplace_request_connection: {
+        Args: { _listing: string; _response: string; _ws: string }
+        Returns: Json
+      }
+      marketplace_respond: {
+        Args: {
+          _action: string
+          _amount: number
+          _listing: string
+          _ws: string
+        }
+        Returns: Json
+      }
       marketplace_time_window: {
         Args: { _after: string; _t: string }
         Returns: Json
+      }
+      marketplace_viewer_eligible: {
+        Args: { _listing: string; _ws: string }
+        Returns: boolean
+      }
+      marketplace_viewer_miles: {
+        Args: { _listing: string; _ws: string }
+        Returns: number
       }
       matching_pilot_config: { Args: Record<PropertyKey, never>; Returns: Json }
       media_access: {

@@ -48,7 +48,9 @@ export const Route = createFileRoute("/_authenticated/admin_/preview/$kind")({
     const access = await getAccessState();
     if (!access.isMasterAdmin) throw redirect({ to: "/admin/settings" });
   },
-  validateSearch: (s: Record<string, unknown>): { page?: string; accountType?: string; view?: string; section?: string; training?: string; securityView?: string; draft?: string; patientView?: string; provider?: string; ref?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { page?: string; accountType?: string; view?: string; section?: string; training?: string; securityView?: string; draft?: string; patientView?: string; provider?: string; ref?: string; listing?: string; from?: string } => ({
+    listing: typeof s['listing'] === 'string' ? s['listing'] : undefined,
+    from: typeof s['from'] === 'string' ? s['from'] : undefined,
     provider: typeof s['provider'] === 'string' && /^MFN-[A-Z]-/.test(s['provider']) ? s['provider'] : undefined,
     patientView: typeof s.patientView === 'string' ? s.patientView : undefined,
     draft: typeof s.draft === 'string' ? s.draft : undefined,
@@ -101,7 +103,7 @@ function PortalPreview() {
       const url = new URL(target.href, window.location.origin);
       if (url.origin !== window.location.origin || !/^\/portal(?:\/|$)/.test(url.pathname)) return;
       event.preventDefault(); event.stopPropagation();
-      void navigate({ search: prev => ({ ...prev, page: pageKeyOf(url.pathname), accountType, draft: url.searchParams.get('draft') ?? undefined, section: url.searchParams.get('section') ?? undefined, view: url.searchParams.get('view') ?? undefined, provider: url.searchParams.get('provider') ?? undefined }) });
+      void navigate({ search: prev => ({ ...prev, page: pageKeyOf(url.pathname), accountType, draft: url.searchParams.get('draft') ?? undefined, section: url.searchParams.get('section') ?? undefined, view: url.searchParams.get('view') ?? undefined, provider: url.searchParams.get('provider') ?? undefined, listing: url.searchParams.get('listing') ?? undefined, from: url.searchParams.get('from') ?? undefined }) });
     }}>
     <PortalShell nav={nav} area={isProvider ? "Provider portal" : "Patient portal"} identity={identity} changelogTo="/portal/changelog" title={pageTitle} settingsTo="/portal/account" notificationsTo="/portal/notifications">
       <div className="portal-preview-toolbar mb-5 flex flex-wrap items-center gap-2 border-b border-ds-border pb-3">
