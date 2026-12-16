@@ -28,8 +28,13 @@ Passes 2A–5 are recorded for later approval only: no implementation, migration
 - [ ] Not exercised: a real signed-in upload against hosted storage (would create production test rows/files); Dropbox (not configured, no external calls); browser click-through with real files.
 - [ ] Known limits: owners cannot delete files in the shared credentials storage folder, so a replaced or removed credential file stays stored privately (unreachable from the credential) — needs a separately approved owner-delete rule. The Media Library page and vehicle file slots still depend on staged changes.
 
-## Pass 3 — Marketplace posting (not started; needs approval)
-- [ ] Post selected legs at a negotiable price; list auto-refreshes; 100 mi default and 200 mi maximum measured from the viewer's operating base to the first offered pickup.
+## Pass 3 — Marketplace posting (built, unpublished; preview click-through still to run)
+- [x] Journaled migration `0185_marketplace_listings` applied: postings (stable `MKT-` listing ID, original leg numbers in booking order, one total Original Offer in cents), per-provider search radius (default 100, max 200), feed measured from the viewer's own verified operating base to the first offered pickup.
+- [x] Share with network offers Connection / Marketplace; direct referral and the one-leg shared-driver flow unchanged.
+- [x] Network Overview: Marketplace Trips table below the referral summaries (auto-refresh every 20 s and on focus), contact-sharing controls kept. Settings → Team & Operations: Marketplace search radius.
+- [x] 7 isolated tests through the real server methods and the journaled SQL (`tests/marketplace-isolated.test.ts`): return-only, reversed nonconsecutive Multi Trip, retry/duplicate, 99.9/100.2/199.5/200.4 mile boundaries, missing pickup location, missing/unverified base, privacy of the prospective-provider response.
+- [ ] Not yet done: desktop/phone preview click-through of the Share form, table, Settings save and open-page refresh (the check was written but the sandbox browser was signed out when credits ran out); read-only confirmation of hosted function grants; index on the listing's provider column.
+- Limits: no hosted booking has stored coordinates and no provider has a verified operating base yet, so hosted postings rely on address lookup and the hosted list stays empty until a base is verified. Posting does not create a referral; accepting/countering is Pass 4.
 
 ## Pass 4 — Marketplace counters and connection requests (not started; needs approval)
 - [ ] Counters and connection requests flow into both referral tabs, Schedule and settlement history.

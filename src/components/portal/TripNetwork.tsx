@@ -8,7 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DetailPresentation } from './DetailPresentation';
 import { useServerFn } from '@tanstack/react-start';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, useMutation } from '@tanstack/react-query';
+import { postToMarketplace } from '@/lib/marketplace.functions';
+import { addPreviewPosting } from './marketplace-preview';
 import { toast } from 'sonner';
 import { Check, Network, Send, X, MessageSquare, AlertTriangle } from 'lucide-react';
 import { DsButton, DsCheckbox, DsField, DsInput, DsSelect, DsTextarea } from '@/components/ds/controls';
@@ -211,7 +213,7 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
   const [amount, setAmount] = useState(''), [expires, setExpires] = useState('');
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [policyAccepted, setPolicyAccepted] = useState(false);
-  const [referralMode, setReferralMode] = useState<'directed' | 'broad'>(legIds ? 'directed' : 'directed');
+  const [referralMode, setReferralMode] = useState<'directed' | 'marketplace' | 'broad'>('directed');
   const [receiver, setReceiver] = useState(partnerWorkspaceId ?? '');
   const feeReview = useServerFn(getReferralFundingPreparation);
   const [funding, setFunding] = useState<Awaited<ReturnType<typeof getReferralFundingPreparation>> | null>(null);
@@ -228,6 +230,23 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
   const partnersQ = usePortalQuery({ queryKey: ['driver-share-partners', q.data?.source_workspace_id], queryFn: () => partnersFn({ data: { workspaceId: q.data!.source_workspace_id! } }), enabled: open && !!tripId && !!q.data?.source_workspace_id && !partnerWorkspaceId });
   const partners = ((partnersQ.data ?? []) as { partnerId: string; name: string; enabled: boolean }[]).filter(p => p.enabled);
   const directed = !!tripId && referralMode === 'directed';
+  // Marketplace posts the selected legs at one total price; it creates no referral, moves no leg and charges nothing.
+  const market = !!tripId && !legIds && referralMode === 'marketplace';
+  const preview = usePortalPreview(), queryClient = useQueryClient(), postMarket = useServerFn(postToMarketplace);
+  const marketMissing = (q.data?.missing ?? []).filter(x => x !== 'Reliable pickup coordinates');
+  const marketPost = useMutation({
+    mutationFn: async () => {
+      const amountCents = Math.round(Number(amount) * 100), expiresAt = new Date(expires).toISOString();
+      if (preview.active) return { ...addPreviewPosting({ amountCents, expiresAt, bookingLegCount: ((legsQ.data ?? []) as RefLeg[]).length, tripType: q.data?.trip_type ?? 'one_way', transportType: q.data?.service_type ?? null, legs: selectedLegs.map(l => ({ number: l.seq + 1, pickupArea: l.from, dropoffArea: l.to, date: l.date, pickupTime: l.start, appointmentTime: null, estimatedDropoffTime: null, estimatedMiles: null })) }), message: undefined as string | undefined };
+      return postMarket({ data: { tripId: tripId!, legIds: chosen, amountCents, expiresAt, acknowledged: true } });
+    },
+    onSuccess: r => {
+      const summary = `${r.listingCode}: ${r.legNumbers.length === 1 ? 'Leg' : 'Legs'} ${r.legNumbers.join(', ')} for ${money(r.amountCents)} total`;
+      if (r.message) toast.warning(`${summary}. ${r.message}`, { duration: 15000 }); else toast.success(preview.active ? `Preview only — demo posting ${summary}. Nothing was saved.` : r.existing ? `Already posted to the Marketplace as ${summary}.` : `Posted to the Marketplace as ${summary}.`);
+      void queryClient.invalidateQueries({ queryKey: ['marketplace-feed'] }); setOpen(false); setPaymentConfirmed(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const m = usePortalMutation({
     mutationFn: async () => {
       const prepared = await create({ data: { request_id: requestId, trip_id: tripId, amount_cents: Math.round(Number(amount) * 100), expires_at: new Date(expires).toISOString(), payment_responsibility_confirmed: paymentConfirmed, policyConsent: currentCheckoutConsent(policyAccepted), referral_mode: directed ? 'directed' : 'broad', intended_receiver_workspace_id: directed ? receiver : undefined, leg_ids: tripId && legChoices.length ? chosen : undefined } });
@@ -238,27 +257,28 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
     onError: (e: Error) => toast.error(e.message),
   });
   const invalidFixedLeg = !!legIds && !!legsQ.data && !legIds.every(id => legChoices.some(l => l.id === id));
-  const submitDisabled = m.isPending || invalidFixedLeg || (directed && (!receiver || !chosen.length || (!!legIds && chosen.length !== 1))) || !!q.data?.missing.length || (!!tripId && legChoices.length > 0 && !chosen.length) || (!!tripId && (!paymentConfirmed || !policyAccepted || !funding || funding.totalCents === null));
-  return <>{!defaultOpen && <DsButton variant="secondary" onClick={() => setOpen(true)}><Network className="size-4" />{requestId ? 'Send to provider network' : 'Share with network'}</DsButton>}{open && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Confirm network sharing" data-share-form className="theme-portal fixed inset-0 z-50 flex justify-center items-center bg-ds-primary/50 p-5" onClick={stopRowEvent} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false); }} onKeyUp={stopRowEvent} onPointerDown={stopRowEvent} onMouseDown={stopRowEvent} onDragStart={stopRowEvent}><form className="max-w-xl w-full max-h-[85vh] overflow-auto bg-ds-surface rounded-ds p-6 space-y-4" onSubmit={e => { e.preventDefault(); m.mutate(); }}>
+  const submitDisabled = market ? (marketPost.isPending || !chosen.length || !paymentConfirmed || !(Number(amount) > 0) || !expires || marketMissing.length > 0) : m.isPending || invalidFixedLeg || (directed && (!receiver || !chosen.length || (!!legIds && chosen.length !== 1))) || !!q.data?.missing.length || (!!tripId && legChoices.length > 0 && !chosen.length) || (!!tripId && (!paymentConfirmed || !policyAccepted || !funding || funding.totalCents === null));
+  return <>{!defaultOpen && <DsButton variant="secondary" onClick={() => setOpen(true)}><Network className="size-4" />{requestId ? 'Send to provider network' : 'Share with network'}</DsButton>}{open && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Confirm network sharing" data-share-form className="theme-portal fixed inset-0 z-50 flex justify-center items-center bg-ds-primary/50 p-5" onClick={stopRowEvent} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false); }} onKeyUp={stopRowEvent} onPointerDown={stopRowEvent} onMouseDown={stopRowEvent} onDragStart={stopRowEvent}><form className="max-w-xl w-full max-h-[85vh] overflow-auto bg-ds-surface rounded-ds p-6 space-y-4" onSubmit={e => { e.preventDefault(); if (market) marketPost.mutate(); else m.mutate(); }}>
     <div className="flex justify-between"><h2 className="ds-subheading text-ds-primary">Confirm distribution</h2><DsButton type="button" variant="ghost" aria-label="Close distribution" onClick={() => setOpen(false)}><X className="size-4" /></DsButton></div>
     {q.isLoading && <p>Checking readiness…</p>}{!!q.error && <p role="alert" className="text-ds-error">{q.error instanceof Error ? q.error.message : 'Could not check readiness.'}</p>}
     {q.data && <>
       <p className="font-mono">{q.data.source_id}</p>
       <p className="ds-body">{label(q.data.service_type)} · {label(q.data.trip_type)}{q.data.estimated_miles ? ` · Booking mileage ${q.data.estimated_miles} miles (not a leg split)` : ''}</p>
-      {q.data.missing.length > 0 && <p className="text-ds-error ds-body">Missing: {q.data.missing.join(', ')}</p>}
-      {tripId && !legIds && <DsField label="Referral method">{p => <DsSelect {...p} value={referralMode} onChange={e => setReferralMode(e.target.value as 'directed' | 'broad')}><option value="directed">Direct to one connected provider</option><option value="broad">Controlled distance waves</option></DsSelect>}</DsField>}
+      {(market ? marketMissing : q.data.missing).length > 0 && <p className="text-ds-error ds-body">Missing: {(market ? marketMissing : q.data.missing).join(', ')}</p>}
+      {tripId && !legIds && <DsField label="Share with">{p => <DsSelect {...p} value={referralMode} onChange={e => setReferralMode(e.target.value as 'directed' | 'marketplace' | 'broad')}><option value="directed">Connection — direct to one connected provider</option><option value="marketplace">Marketplace — post to eligible nearby providers</option><option value="broad">Controlled distance waves</option></DsSelect>}</DsField>}
       {directed && !partnerWorkspaceId && <DsField label="Receiving provider" hint="Only active connections with availability sharing enabled are eligible.">{p => <DsSelect {...p} value={receiver} onChange={e => setReceiver(e.target.value)}><option value="">Select a provider</option>{partners.map(partner => <option key={partner.partnerId} value={partner.partnerId}>{partner.name}</option>)}</DsSelect>}</DsField>}
       {directed && !partnerWorkspaceId && partnersQ.data && !partners.length && <p className="ds-support">No eligible connected providers are available. You can use controlled distance waves instead.</p>}
       {partnerName && <p className="ds-body"><strong>Partner you chose:</strong> {partnerName}. The partner assigns their own driver and vehicle after accepting; eligibility is checked again on acceptance.</p>}
       {invalidFixedLeg && <p role="alert" className="text-ds-error ds-body">This leg can’t be referred: it is already referred, held or not scheduled.</p>}
       {tripId && legChoices.length > 0 && <fieldset className="space-y-1"><legend className="ds-label">Legs to refer</legend>{legChoices.map(l => <DsCheckbox key={l.id} label={`Pick Up ${l.seq + 1} / Drop Off ${l.seq + 1} · ${l.from} → ${l.to} · ${l.date}${l.start ? ` ${l.start}` : ''}`} checked={chosen.includes(l.id)} onChange={e => setPicked(e.target.checked ? [...new Set([...chosen, l.id])] : chosen.filter(x => x !== l.id))} />)}<p className="ds-caption">Choose one, several or all eligible legs. Original booking numbering and times stay unchanged; unselected legs stay with you.</p></fieldset>}
       {directed && selectedLegs.length > 0 && <p className="ds-support">Sending only {selectedLegs.map(l => `Leg ${l.seq + 1}`).join(', ')} to one provider. This will not create a broadcast.</p>}
-      <DsField label="Provider compensation ($)">{p => <DsInput {...p} type="number" min="0.01" step="0.01" required value={amount} onChange={e => { setAmount(e.target.value); setFunding(null); setPolicyAccepted(false); setPaymentConfirmed(false); }} />}</DsField>
+      {market && <p className="ds-support" data-market-summary>{selectedLegs.length ? `Posting ${selectedLegs.length === 1 ? 'Leg' : 'Legs'} ${selectedLegs.map(l => l.seq + 1).join(', ')} to the Marketplace. The Original Offer below is one negotiable total covering ${selectedLegs.length} ${selectedLegs.length === 1 ? 'leg' : 'legs'}, not a price per leg.` : 'Choose at least one leg to post.'} Eligible Network providers near the first offered pickup can find it even if you are not connected. Nothing is sent, moved or charged by posting.</p>}
+      <DsField label={market ? `Original Offer ($) — total for ${selectedLegs.length} ${selectedLegs.length === 1 ? 'leg' : 'legs'}` : 'Provider compensation ($)'}>{p => <DsInput {...p} type="number" min="0.01" step="0.01" required value={amount} onChange={e => { setAmount(e.target.value); setFunding(null); setPolicyAccepted(false); setPaymentConfirmed(false); }} />}</DsField>
       <DsField label="Offer expiration">{p => <DsInput {...p} type="datetime-local" required value={expires} onChange={e => setExpires(e.target.value)} />}</DsField>
       <p className="ds-support text-ds-muted">Prospective providers receive only general selected-leg routes, service, times and compensation. Exact addresses remain protected until assignment.</p>
       {tripId && <div className="space-y-3 rounded-ds bg-ds-surface-muted p-4"><p className="ds-body rounded-ds-sm ds-status-yellow px-3 py-2 font-semibold">{PAYMENT_RESPONSIBILITY_WARNING}</p><DsCheckbox label="I acknowledge responsibility for paying the receiving provider" checked={paymentConfirmed} onChange={e => setPaymentConfirmed(e.target.checked)} required /></div>}
-      {tripId && <div className="space-y-3"><DsButton type="button" variant="secondary" disabled={!amount} onClick={async () => { try { setFunding(await feeReview({ data: { workspaceId: q.data.source_workspace_id ?? '', receiverCents: Math.round(Number(amount) * 100), environment: 'sandbox', tripId } })); } catch { toast.error('Funding review unavailable.'); } }}>Review sender funding</DsButton>{funding && <>{funding.regionalLines.map((line, i) => <p key={i} className="ds-support break-words">{line}</p>)}<p className="ds-body">Receiver compensation: {money(funding.receiverCents)} · Sender 2% fee: {money(funding.networkFeeCents)} · Processing estimate: {funding.processingCents === null ? 'Configuration required' : money(funding.processingCents)} · Sender total: {funding.totalCents === null ? 'Unavailable' : money(funding.totalCents)}</p><p className="ds-support">Receiver compensation is not reduced by platform fees. Standard hold 10 days; Super/Gold 4 days; dispute window 24 hours. {funding.blocker}</p></>}<CheckoutAcknowledgment accepted={policyAccepted} onChange={setPolicyAccepted} /></div>}
-      <DsButton disabled={submitDisabled} type="submit">{directed ? 'Confirm and send direct referral' : tripId ? 'Fund / share preparation' : 'Confirm ready for distribution'}</DsButton>
+      {tripId && !market && <div className="space-y-3"><DsButton type="button" variant="secondary" disabled={!amount} onClick={async () => { try { setFunding(await feeReview({ data: { workspaceId: q.data.source_workspace_id ?? '', receiverCents: Math.round(Number(amount) * 100), environment: 'sandbox', tripId } })); } catch { toast.error('Funding review unavailable.'); } }}>Review sender funding</DsButton>{funding && <>{funding.regionalLines.map((line, i) => <p key={i} className="ds-support break-words">{line}</p>)}<p className="ds-body">Receiver compensation: {money(funding.receiverCents)} · Sender 2% fee: {money(funding.networkFeeCents)} · Processing estimate: {funding.processingCents === null ? 'Configuration required' : money(funding.processingCents)} · Sender total: {funding.totalCents === null ? 'Unavailable' : money(funding.totalCents)}</p><p className="ds-support">Receiver compensation is not reduced by platform fees. Standard hold 10 days; Super/Gold 4 days; dispute window 24 hours. {funding.blocker}</p></>}<CheckoutAcknowledgment accepted={policyAccepted} onChange={setPolicyAccepted} /></div>}
+      <DsButton disabled={submitDisabled} type="submit">{market ? (marketPost.isPending ? 'Posting…' : 'Post to Marketplace') : directed ? 'Confirm and send direct referral' : tripId ? 'Fund / share preparation' : 'Confirm ready for distribution'}</DsButton>
     </>}
     <DsButton type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</DsButton>
   </form></div>, document.body)}</>;

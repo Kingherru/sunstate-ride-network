@@ -2578,6 +2578,129 @@ export type Database = {
         }
         Relationships: []
       }
+      marketplace_listings: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          expires_at: string
+          first_pickup_lat: number | null
+          first_pickup_lng: number | null
+          id: string
+          leg_ids: string[]
+          leg_numbers: number[]
+          listing_code: string
+          location_key: string | null
+          payment_ack_at: string
+          posted_by: string
+          source_workspace_id: string
+          status: string
+          trip_id: string
+          updated_at: string
+          withdrawn_at: string | null
+          withdrawn_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          expires_at: string
+          first_pickup_lat?: number | null
+          first_pickup_lng?: number | null
+          id?: string
+          leg_ids: string[]
+          leg_numbers: number[]
+          listing_code?: string
+          location_key?: string | null
+          payment_ack_at: string
+          posted_by: string
+          source_workspace_id: string
+          status?: string
+          trip_id: string
+          updated_at?: string
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          expires_at?: string
+          first_pickup_lat?: number | null
+          first_pickup_lng?: number | null
+          id?: string
+          leg_ids?: string[]
+          leg_numbers?: number[]
+          listing_code?: string
+          location_key?: string | null
+          payment_ack_at?: string
+          posted_by?: string
+          source_workspace_id?: string
+          status?: string
+          trip_id?: string
+          updated_at?: string
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_listings_source_workspace_id_fkey"
+            columns: ["source_workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "admin_fin_ledger"
+            referencedColumns: ["trip_id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips_admin_metadata"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_preferences: {
+        Row: {
+          radius_miles: number
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          radius_miles?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          radius_miles?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_preferences_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       medicaid_contacts: {
         Row: {
           contact_name: string
@@ -11369,6 +11492,37 @@ export type Database = {
         Returns: undefined
       }
       mark_offers_read: { Args: { _items: Json }; Returns: undefined }
+      marketplace_feed: { Args: { _ws: string }; Returns: Json }
+      marketplace_first_pickup: {
+        Args: { _listing: string }
+        Returns: {
+          address: string
+          lat: number
+          lng: number
+        }[]
+      }
+      marketplace_leg_place: {
+        Args: { _leg: string }
+        Returns: {
+          address: string
+          from_state: string
+          lat: number
+          lng: number
+          to_state: string
+        }[]
+      }
+      marketplace_legs_available: {
+        Args: { _legs: string[]; _trip: string; _ws: string }
+        Returns: number
+      }
+      marketplace_listing_card: {
+        Args: { _listing: string; _miles: number }
+        Returns: Json
+      }
+      marketplace_listing_current: {
+        Args: { _listing: string }
+        Returns: boolean
+      }
       matching_pilot_config: { Args: Record<PropertyKey, never>; Returns: Json }
       media_access: {
         Args: { _driver?: string; _ws: string }
@@ -11986,6 +12140,16 @@ export type Database = {
         Args: { _distribution: string; _timezone: string }
         Returns: undefined
       }
+      post_marketplace_listing: {
+        Args: {
+          _ack: boolean
+          _amount: number
+          _expires: string
+          _legs: string[]
+          _trip: string
+        }
+        Returns: Json
+      }
       prepare_customer_invoice_payment: {
         Args: {
           _account: string
@@ -12562,6 +12726,10 @@ export type Database = {
         Args: { _id: string; _kind: string; _reason: string; _status: string }
         Returns: Json
       }
+      set_marketplace_radius: {
+        Args: { _miles: number; _ws: string }
+        Returns: number
+      }
       set_patient_trip_contact: {
         Args: {
           _driver: string
@@ -12634,6 +12802,10 @@ export type Database = {
       }
       start_direct_thread: { Args: { _recipient: string }; Returns: string }
       start_staff_thread: { Args: Record<PropertyKey, never>; Returns: string }
+      store_marketplace_pickup_location: {
+        Args: { _key: string; _lat: number; _listing: string; _lng: number }
+        Returns: boolean
+      }
       store_trip_leg_miles: {
         Args: { _key: string; _miles: number[]; _snapshot: Json; _trip: string }
         Returns: boolean
@@ -12723,6 +12895,10 @@ export type Database = {
           issued_at: string
           valid: boolean
         }[]
+      }
+      withdraw_marketplace_listing: {
+        Args: { _listing: string }
+        Returns: boolean
       }
       withdraw_nearby_distribution: {
         Args: { _distribution: string }
