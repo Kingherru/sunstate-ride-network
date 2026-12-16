@@ -488,9 +488,14 @@ export const createTripsBulk = createServerFn({ method: "POST" })
     if (error) throw error;
     {
       const { ensureTripLegMiles } = await import("./leg-miles.server");
-      // Existing input caps bookings at 500; one request at a time, repeated routes reused only within this authorized save.
+      // Bookings are already saved, so mileage lookups get a fixed time budget and never fail the upload;
+      // rows not reached keep empty mileage and are filled when the booking is next saved or shared.
       const routes = new Map<string, number>();
-      for (const r of inserted ?? []) await ensureTripLegMiles(r.id, false, routes);
+      const deadline = Date.now() + 20_000;
+      for (const r of inserted ?? []) {
+        if (Date.now() >= deadline) break;
+        await ensureTripLegMiles(r.id, false, routes);
+      }
     }
     return { count: inserted?.length ?? 0 };
   });
