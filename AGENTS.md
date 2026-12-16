@@ -41,7 +41,6 @@
 - New Trip uses basic allowlisted authorized defaults and immutable patient/contact/payer references with database guards; inline CRM forms reuse the existing models and payment-method mutations stay disabled. Why: no PII browser persistence, cross-workspace billing or automatic Network sharing.
 - New Trip estimate refresh is read-only through the existing server calculator; quote attachment compares the full trip and reviewed pricing inputs, and patient detail display uses a second safe allowlist. Why: stale prices cannot silently attach and worksheet presentation never exposes internal fields.
 - Large neutral canvases explicitly opt into one CSS texture token; children never inherit background images and accessibility/print modes suppress it. Why: shared intensity cannot texture controls, colored statuses or private Notes surfaces.
-- Marketplace responses/history are RPC-only tables; marketplace_award (trip lock, then listing) writes the existing distribution/offer/negotiation rows, apply_referral_legs and settlement trigger, so existing referral guards stay authoritative; one listing page by `?listing=` serves every entry point. Why: one award path, no parallel referral or settlement system.
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
