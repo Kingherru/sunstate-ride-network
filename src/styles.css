@@ -1258,3 +1258,10 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .portal-tabs .portal-tab[aria-selected="true"] { background: var(--ds-primary); border: 1px solid var(--ds-primary); color: var(--ds-on-primary); }
 .theme-portal .portal-tabs .portal-tab:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; box-shadow: 0 0 0 1px #fff inset; }
 .theme-portal .portal-tabs .portal-tab { min-height: 2.75rem; }
+
+/* Opt-in RecordTable sorting and column rearrangement. */
+.portal-column-sort { display: inline-flex; max-width: calc(100% - 12px); align-items: center; gap: .15rem; font: inherit; color: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.portal-column-sort:hover { text-decoration: underline; }
+.portal-column-move { min-width: 1.5rem; min-height: 1.5rem; border: 1px solid var(--ds-border); border-radius: 3px; background: var(--ds-surface); color: var(--ds-primary); line-height: 1; cursor: pointer; }
+.portal-column-move:hover { background: var(--ds-sky); }
+.theme-portal :is(.portal-column-sort, .portal-column-move):focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }

@@ -5,6 +5,8 @@ import {currentCheckoutConsent} from '@/lib/payment-policy';
 import {getReferralFundingPreparation} from '@/lib/trip-invoices.functions';
 import { StatusPill } from "@/components/ds/status";
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { DetailPresentation } from './DetailPresentation';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -51,7 +53,7 @@ function useRefreshNetwork() {
   const qc = useQueryClient();
   return () => ['network-offers', 'network-activity', 'reservations-by-state', 'day-reservations', 'schedule-board', 'request-overlay'].forEach(key => qc.invalidateQueries({ queryKey: [key] }));
 }
-export function OfferResponse({ offer, source = false, onClose, actionsDisabled = false }: { offer: NetworkOffer; source?: boolean; onClose: () => void; actionsDisabled?: boolean }) {
+export function OfferResponse({ offer, source = false, onClose, actionsDisabled = false, inline = false, backLabel = 'Back to referrals' }: { offer: NetworkOffer; source?: boolean; onClose: () => void; actionsDisabled?: boolean; inline?: boolean; backLabel?: string }) {
   const accept = useServerFn(acceptNetworkOffer), respond = useServerFn(respondNetworkOffer), remove = useServerFn(removeNetworkDistribution);
   const refresh = useRefreshNetwork();
   const historyFn=useServerFn(getOfferHistory);
@@ -82,15 +84,13 @@ export function OfferResponse({ offer, source = false, onClose, actionsDisabled 
     finally { setRemoveBusy(false); }
   };
   const providerId = source ? sd?.receiver_mfn_id ?? offer.receiver_mfn_id : sd?.sender_mfn_id ?? offer.sender_mfn_id ?? offer.source_mfn_id;
-  return <DetailOverlayFrame title="Direct referral" idLabel={providerId} onClose={onClose}>
-    <div className="space-y-5">
-      <DsButton variant="ghost" size="sm" onClick={onClose}>← Back to referrals</DsButton>
+  const body = <div className="space-y-5">
+      <DsButton variant="ghost" size="sm" onClick={onClose}>← {backLabel}</DsButton>
       <DetailSection title="Provider and referral"><dl className="grid gap-3 grid-cols-1 sm:grid-cols-2 ds-body [&_dt]:font-bold [&_dt]:text-ds-primary"><dt>Provider ID</dt><dd className="font-mono">{providerId || 'Not Available'}</dd><dt>Sending provider</dt><dd>{sd?.sender_business ? <BusinessDirectoryLink name={sd.sender_business} mfn={sd.sender_mfn_id} /> : offer.source_mfn_id}</dd><dt>Receiving provider</dt><dd>{sd?.receiver_business ?? offer.receiver_business ?? (preview.active ? 'Sunshine Coast Transport (Demo)' : source ? 'Selected provider' : 'Your provider workspace')}</dd><dt>Current status</dt><dd>{label(sd?.status ?? offer.status)}</dd><dt>Trip type</dt><dd>{label(sd?.trip_type ?? offer.trip_type)}</dd><dt>Transportation Type</dt><dd>{label(sd?.transport_type ?? offer.transport_type ?? (offer.service_type || offer.capability))}</dd></dl></DetailSection>
       <DetailSection tone="trip" title="Selected booking legs"><ReferralLegList legs={sd?.referral_legs ?? offer.referral_legs} /><p className="ds-support mt-3">Local timezone: {sd?.pickup_timezone ?? 'Timezone review required'} · Capability: {offer.capability}</p></DetailSection>
-      <DetailSection tone="payment" title="Negotiated Payment"><dl className="grid gap-3 grid-cols-1 sm:grid-cols-2 ds-body [&_dt]:font-bold [&_dt]:text-ds-primary"><dt>Current negotiated payment</dt><dd className="ds-money"><span className="portal-money">{money(offer.amount_cents)}</span></dd><dt>Original Offer</dt><dd className="portal-money">{money(sd?.original_offer_cents ?? offer.original_offer_cents ?? offer.amount_cents)}</dd>{sd && <><dt>2% Network fee (sender)</dt><dd className="portal-money">{money(sd.network_fee_cents)}</dd><dt>Processing fee</dt><dd>{sd.processing_fee_rule}</dd><dt>Sender total before processing</dt><dd className="portal-money">{money(sd.sender_total_before_processing_cents)}</dd></>}<dt>Expires</dt><dd className="font-bold">{new Date(offer.expires_at).toLocaleString()}</dd></dl></DetailSection>
-      {sd && <DetailSection tone="trip" title="Distribution"><dl className="grid gap-3 grid-cols-1 sm:grid-cols-2 ds-body [&_dt]:font-bold [&_dt]:text-ds-primary"><dt>Current stage</dt><dd>{stageLabel(sd.distribution_stage_miles)}</dd><dt>Status</dt><dd>{label(sd.status)}</dd><dt>Verification</dt><dd>{tierLabel(sd.verification_tier)}</dd>{sd.viewer === 'sender' && <><dt>Payment responsibility</dt><dd>{sd.payment_ack_at ? `Acknowledged ${new Date(sd.payment_ack_at).toLocaleString()}` : 'Not Provided'}</dd></>}</dl>{sd.stages.map(w => <p key={w.sent_at} className="ds-support">{w.radius_miles} miles · {new Date(w.sent_at).toLocaleString()}</p>)}</DetailSection>}
+      <DetailSection tone="payment" title="Negotiated Payment"><dl className="grid gap-3 grid-cols-1 sm:grid-cols-2 ds-body [&_dt]:font-bold [&_dt]:text-ds-primary"><dt>Current negotiated payment</dt><dd className="ds-money"><span className="portal-money">{money(offer.amount_cents)}</span></dd><dt>Original Offer</dt><dd className="portal-money">{money(sd?.original_offer_cents ?? offer.original_offer_cents ?? offer.amount_cents)}</dd>{sd && <><dt>2% Network fee (sender)</dt><dd className="portal-money">{money(sd.network_fee_cents)}</dd><dt>Processing fee</dt><dd>{sd.processing_fee_rule}</dd><dt>Sender total before processing</dt><dd className="portal-money">{money(sd.sender_total_before_processing_cents)}</dd></>}<dt>Expires</dt><dd className="font-bold">{new Date(offer.expires_at).toLocaleString()}</dd>{sd?.viewer === 'sender' && <><dt>Payment responsibility</dt><dd>{sd.payment_ack_at ? `Acknowledged ${new Date(sd.payment_ack_at).toLocaleString()}` : 'Not Provided'}</dd></>}</dl></DetailSection>
       <p className="ds-body rounded-ds-sm ds-status-yellow px-3 py-2 font-semibold">{PAYMENT_RESPONSIBILITY_WARNING}</p>
-      {sd&&<DetailSection title="Matching & pilot"><p className="ds-body">{sd.sender_business??'Sender business unavailable'}</p><p className="ds-support">{sd.match_explanation?.join(' · ')||'Service area match'} · {sd.pickup_timezone??'Timezone review required'}</p>{sd.pilot_reason&&<p className="ds-status-yellow p-2">{sd.pilot_reason}</p>}<DsButton variant="secondary" disabled={!sd.can_message||messageBusy} title={!sd.can_message?'Workspace messaging permission required':undefined} onClick={async()=>{if(preview.active){setConversation({conversationId:'demo-p1',workspaceId:'preview-ws'});return;}setMessageBusy(true);try{setConversation(await openConversation({data:{offerId:offer.id}}));}catch(e){toast.error(e instanceof Error?e.message:'Conversation unavailable.');}finally{setMessageBusy(false);}}}>Message {source?'Provider':'Sender'}</DsButton>{conversation&&<WorkspaceMessaging mode="portal" workspaceId={conversation.workspaceId} initialConversationId={conversation.conversationId}/>}<p className="ds-support mt-3">{recoveryAction(sd.events.at(-1)?.event_type??sd.status)}</p></DetailSection>}
+      {sd&&<DetailSection title={`Message ${source?'receiving':'sending'} provider`}>{sd.pilot_reason&&<p className="ds-status-yellow p-2">{sd.pilot_reason}</p>}<DsButton variant="secondary" disabled={!sd.can_message||messageBusy} title={!sd.can_message?'Workspace messaging permission required':undefined} onClick={async()=>{if(preview.active){setConversation({conversationId:'demo-p1',workspaceId:'preview-ws'});return;}setMessageBusy(true);try{setConversation(await openConversation({data:{offerId:offer.id}}));}catch(e){toast.error(e instanceof Error?e.message:'Conversation unavailable.');}finally{setMessageBusy(false);}}}>Message {source?'Provider':'Sender'}</DsButton>{conversation&&<WorkspaceMessaging mode="portal" workspaceId={conversation.workspaceId} initialConversationId={conversation.conversationId}/>}<p className="ds-support mt-3">{recoveryAction(sd.events.at(-1)?.event_type??sd.status)}</p></DetailSection>}
       <p className="ds-support text-ds-muted">Passenger identity and exact trip details remain protected until assignment.</p>
       <DetailSection tone="notes" title="Negotiation History"><div className="space-y-2">{(history.data??[]).length ? (history.data??[]).map(h=><div className="border-b border-ds-border pb-2 ds-support" key={h.id}><p><strong>{h.actor_business ?? (h.side === 'provider' ? 'Receiving provider' : 'Sending provider')}</strong>{h.actor_mfn_id ? ` · ${h.actor_mfn_id}` : ''}</p><p>{label(h.action)}{h.amount_cents ? <> · <span className="portal-money">{money(h.amount_cents)}</span></> : ''} · {new Date(h.created_at).toLocaleString()}</p>{h.reason && <p>Decline reason: {label(h.reason)}</p>}<p>{h.business_note || 'No business note.'}</p></div>) : <p className="ds-support">No negotiation events recorded.</p>}</div></DetailSection>
       {mode === 'review' ? <div className="flex flex-wrap gap-2 border-t-2 border-ds-primary/20 pt-4">
@@ -104,8 +104,9 @@ export function OfferResponse({ offer, source = false, onClose, actionsDisabled 
         <DsField label="Business note (optional)" hint="Do not include passenger, medical or payer information.">{p => <DsTextarea {...p} maxLength={300} value={note} onChange={e => setNote(e.target.value)} />}</DsField>
         <div className="flex flex-wrap gap-2"><DsButton disabled={preview.active || m.isPending} type="submit"><Send className="size-4" />{preview.active ? "Response unavailable in preview" : "Submit response"}</DsButton><DsButton variant="ghost" type="button" onClick={()=>setMode('review')}>Back to offer</DsButton></div>
       </form>}
-    </div>
-  </DetailOverlayFrame>;
+    </div>;
+  if (inline) return <section className="portal-business-section min-w-0" data-referral-detail aria-label="Direct referral details"><div className="portal-business-heading"><h2 className="ds-label uppercase text-ds-primary">Direct referral</h2><p className="ds-support">Provider ID <span className="font-mono font-semibold text-ds-primary">{providerId || 'Not Available'}</span></p></div><div className="portal-business-body min-w-0"><DetailPresentation>{body}</DetailPresentation></div></section>;
+  return <DetailOverlayFrame title="Direct referral" idLabel={providerId} onClose={onClose}>{body}</DetailOverlayFrame>;
 }
 export function ProviderNetworkOffers({actionsDisabled = false,pendingOnly=false,compact=false}: {actionsDisabled?: boolean;pendingOnly?:boolean;compact?:boolean} = {}) {
   const list = useServerFn(listNetworkOffers);
@@ -201,6 +202,8 @@ export function DistributionActivity({ admin = false,pendingOnly=false,compact=f
     {review && <OfferResponse source offer={review} onClose={() => setReview(null)} />}
   </div>;
 }
+/** React events bubble through portals, so the form is an explicit boundary: a clickable trip row never sees its clicks or keys. */
+const stopRowEvent = (e: { stopPropagation: () => void }) => e.stopPropagation();
 /** `legIds`/`partnerName` prefill the same reviewed referral for one Schedule leg; sending still needs the manual confirmation below. */
 export function ShareTripControl({ requestId, tripId, legIds, partnerName, partnerWorkspaceId, defaultOpen = false, onClosed }: { requestId?: string; tripId?: string; legIds?: string[]; partnerName?: string; partnerWorkspaceId?: string; defaultOpen?: boolean; onClosed?: () => void }) {
   const [open, setOpenState] = useState(defaultOpen);
@@ -236,7 +239,7 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
   });
   const invalidFixedLeg = !!legIds && !!legsQ.data && !legIds.every(id => legChoices.some(l => l.id === id));
   const submitDisabled = m.isPending || invalidFixedLeg || (directed && (!receiver || !chosen.length || (!!legIds && chosen.length !== 1))) || !!q.data?.missing.length || (!!tripId && legChoices.length > 0 && !chosen.length) || (!!tripId && (!paymentConfirmed || !policyAccepted || !funding || funding.totalCents === null));
-  return <>{!defaultOpen && <DsButton variant="secondary" onClick={() => setOpen(true)}><Network className="size-4" />{requestId ? 'Send to provider network' : 'Share with network'}</DsButton>}{open && <div role="dialog" aria-modal="true" aria-label="Confirm network sharing" className="fixed inset-0 z-50 flex justify-center items-center bg-ds-primary/50 p-5"><form className="max-w-xl w-full max-h-[85vh] overflow-auto bg-ds-surface rounded-ds p-6 space-y-4" onSubmit={e => { e.preventDefault(); m.mutate(); }}>
+  return <>{!defaultOpen && <DsButton variant="secondary" onClick={() => setOpen(true)}><Network className="size-4" />{requestId ? 'Send to provider network' : 'Share with network'}</DsButton>}{open && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label="Confirm network sharing" data-share-form className="theme-portal fixed inset-0 z-50 flex justify-center items-center bg-ds-primary/50 p-5" onClick={stopRowEvent} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false); }} onKeyUp={stopRowEvent} onPointerDown={stopRowEvent} onMouseDown={stopRowEvent} onDragStart={stopRowEvent}><form className="max-w-xl w-full max-h-[85vh] overflow-auto bg-ds-surface rounded-ds p-6 space-y-4" onSubmit={e => { e.preventDefault(); m.mutate(); }}>
     <div className="flex justify-between"><h2 className="ds-subheading text-ds-primary">Confirm distribution</h2><DsButton type="button" variant="ghost" aria-label="Close distribution" onClick={() => setOpen(false)}><X className="size-4" /></DsButton></div>
     {q.isLoading && <p>Checking readiness…</p>}{!!q.error && <p role="alert" className="text-ds-error">{q.error instanceof Error ? q.error.message : 'Could not check readiness.'}</p>}
     {q.data && <>
@@ -257,7 +260,8 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
       {tripId && <div className="space-y-3"><DsButton type="button" variant="secondary" disabled={!amount} onClick={async () => { try { setFunding(await feeReview({ data: { workspaceId: q.data.source_workspace_id ?? '', receiverCents: Math.round(Number(amount) * 100), environment: 'sandbox', tripId } })); } catch { toast.error('Funding review unavailable.'); } }}>Review sender funding</DsButton>{funding && <>{funding.regionalLines.map((line, i) => <p key={i} className="ds-support break-words">{line}</p>)}<p className="ds-body">Receiver compensation: {money(funding.receiverCents)} · Sender 2% fee: {money(funding.networkFeeCents)} · Processing estimate: {funding.processingCents === null ? 'Configuration required' : money(funding.processingCents)} · Sender total: {funding.totalCents === null ? 'Unavailable' : money(funding.totalCents)}</p><p className="ds-support">Receiver compensation is not reduced by platform fees. Standard hold 10 days; Super/Gold 4 days; dispute window 24 hours. {funding.blocker}</p></>}<CheckoutAcknowledgment accepted={policyAccepted} onChange={setPolicyAccepted} /></div>}
       <DsButton disabled={submitDisabled} type="submit">{directed ? 'Confirm and send direct referral' : tripId ? 'Fund / share preparation' : 'Confirm ready for distribution'}</DsButton>
     </>}
-  </form></div>}</>;
+    <DsButton type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</DsButton>
+  </form></div>, document.body)}</>;
 }
 export function NetworkTimingSettings() {
   const get = useServerFn(getNetworkSettings), save = useServerFn(saveNetworkSettings);

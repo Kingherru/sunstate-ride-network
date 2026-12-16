@@ -5,13 +5,14 @@ import { toast } from 'sonner';
 import { DsButton, DsField, DsSelect } from '@/components/ds/controls';
 import { StatusPill } from '@/components/ds/status';
 import { SegTabs } from './SegTabs';
-import { RecordTable } from './RecordTable';
+import { RecordTable, type RecordColumn } from './RecordTable';
 import { usePortalPreview, usePortalQuery } from './preview-data';
 import { useRequestDetails } from './request-detail-context';
 import { listReferredLegs } from '@/lib/schedule-legs.functions';
 import { completedReferrals, networkReferralRows, tripTypeLabel, todaysReferredLegs, localDateKey, type NetworkReferralRow } from '@/lib/network-referrals';
 import { listNetworkOffers, listNetworkActivity, type NetworkOffer, type NetworkActivity } from '@/lib/trip-network.functions';
 import { OfferResponse, BusinessDirectoryLink } from './TripNetwork';
+import { referralLegColumns } from './referral-columns';
 import { legAddressLine, shortTime } from './ReferralLegs';
 import { getAccountConnections, manageConnectionInvitation } from '@/lib/account-connections.functions';
 
@@ -57,20 +58,21 @@ export function NetworkConnections() {
   </div>;
 }
 
-/** Route-focused referral worksheets; completed history stays in the matching Received or Sent panel. */
-export function ReferralTable({ mode, limit }: { mode: 'received' | 'sent' | 'completed' | 'completed_received' | 'completed_sent'; limit?: number }) {
+type Direction = 'received' | 'sent';
+export type ReferralOpen = { offer: NetworkOffer; source: boolean };
+/** Referral worksheet for one direction; `onOpen` replaces the tab content with the shared details. */
+export function ReferralTable({ mode, limit, onOpen }: { mode: Direction | 'completed_received' | 'completed_sent'; limit?: number; onOpen: (r: ReferralOpen) => void }) {
   const ws = useWorkspaceId();
   const lo = useServerFn(listNetworkOffers), la = useServerFn(listNetworkActivity), ll = useServerFn(listReferredLegs);
   const offers = usePortalQuery({ queryKey: ['network-offers'], queryFn: () => lo() });
   const acts = usePortalQuery({ queryKey: ['network-activity'], queryFn: () => la() });
   const completedMode = mode.startsWith('completed');
-  const direction = mode === 'completed_received' ? 'received' : mode === 'completed_sent' ? 'sent' : mode;
+  const direction: Direction = mode === 'completed_received' ? 'received' : mode === 'completed_sent' ? 'sent' : mode as Direction;
   const legs = usePortalQuery({ queryKey: ['referred-legs', ws], queryFn: () => ll({ data: { workspaceId: ws! } }), enabled: !!ws && completedMode });
   const [filter, setFilterState] = useState('all');
   const filterKey = `network-referral-filter:${mode}`;
   useEffect(() => { try { setFilterState(sessionStorage.getItem(filterKey) || 'all'); } catch { /* optional preference */ } }, [filterKey]);
   const setFilter = (v: string) => { setFilterState(v); try { sessionStorage.setItem(filterKey, v); } catch { /* optional preference */ } };
-  const [review, setReview] = useState<{ offer: NetworkOffer; source: boolean } | null>(null);
   const all = networkReferralRows((offers.data ?? []) as NetworkOffer[], (acts.data ?? []) as NetworkActivity[]);
   const done = completedMode && ws ? completedReferrals(legs.data ?? [], ws).filter(c => c.direction === direction) : [];
   const rows = completedMode
@@ -78,25 +80,41 @@ export function ReferralTable({ mode, limit }: { mode: 'received' | 'sent' | 'co
     : all.filter(r => r.direction === direction);
   const filtered = rows.filter(r => filter === 'all' || r.status === filter);
   const shown = limit ? filtered.slice(0, limit) : filtered;
-  const open = (r: NetworkReferralRow) => setReview({ offer: r.offer, source: r.direction === 'sent' });
+  const open = (r: NetworkReferralRow) => onOpen({ offer: r.offer, source: r.direction === 'sent' });
   const legsFor = (r: NetworkReferralRow) => r.offer.referral_legs ?? [];
+  const counterpart = (r: NetworkReferralRow) => { const sent = r.direction === 'sent'; return { name: sent ? r.activity?.receiver_business ?? r.offer.receiver_business : r.offer.sender_mfn_id ?? r.offer.source_mfn_id, mfn: sent ? r.activity?.receiver_mfn_id ?? r.offer.receiver_mfn_id : r.offer.sender_mfn_id ?? r.offer.source_mfn_id }; };
   if (offers.isLoading || acts.isLoading || (completedMode && !!ws && legs.isLoading)) return <p role="status" className="ds-support">Loading referrals…</p>;
   if (offers.error && acts.error) return <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p>;
   if (!rows.length) return <p className="ds-support">{completedMode ? `No completed referrals ${direction} yet.` : `No referrals ${mode} yet.`}</p>;
+  const provider: RecordColumn<NetworkReferralRow> = { id: 'provider', label: direction === 'sent' ? 'Receiving provider' : 'Sending provider', width: 150, minWidth: 125, wrap: true, sortValue: r => counterpart(r).name, render: r => { const c = counterpart(r); return <div><span className="block font-semibold">{c.name || 'Provider unavailable'}</span><span className="ds-caption block font-mono">{c.mfn || 'Provider ID unavailable'}</span>{c.mfn && <BusinessDirectoryLink name="Directory" mfn={c.mfn} />}</div>; } };
+  const legSummary: RecordColumn<NetworkReferralRow> = { id: 'legs', label: 'Offered legs', width: 230, minWidth: 170, wrap: true, sortValue: r => { const l = legsFor(r)[0]; return l ? `${l.date} ${l.pickupTime ?? ''}` : `${r.offer.pickup_date} ${r.offer.pickup_time}`; }, render: r => { const ls = legsFor(r); return ls.length ? <div className="space-y-1">{ls.map(l => <div key={l.id}><span className="ds-label block">Pick Up {l.number} / Drop Off {l.number}</span><span className="block">{legAddressLine(l.pickup)} → {legAddressLine(l.dropoff)}</span><span className="ds-caption block">{l.date} · {shortTime(l.pickupTime)}</span></div>)}</div> : <span>{r.offer.pickup_area} → {r.offer.destination_area} · {r.offer.pickup_date} {shortTime(r.offer.pickup_time)} · selected-leg detail not recorded</span>; } };
+  const quote: RecordColumn<NetworkReferralRow> = { id: 'quote', label: 'Quote / Original Offer', width: 115, minWidth: 100, wrap: true, sortValue: r => r.offer.amount_cents, render: r => <div><span className="portal-money block font-semibold">{money(r.offer.amount_cents)}</span>{r.offer.original_offer_cents != null && <span className="ds-caption block">Original {money(r.offer.original_offer_cents)}</span>}</div> };
+  const status: RecordColumn<NetworkReferralRow> = { id: 'status', label: 'Status', width: 95, minWidth: 80, wrap: true, sortValue: r => r.status, render: r => <span className="ds-caption font-semibold">{r.status.replaceAll('_', ' ')}</span> };
+  const openColumn: RecordColumn<NetworkReferralRow> = { id: 'open', label: 'Open', width: 70, minWidth: 65, render: r => <DsButton size="sm" variant="ghost" onClick={() => open(r)}>Open</DsButton> };
+  const label = (r: NetworkReferralRow) => `Open referral ${r.offer.source_mfn_id || r.offer.mfn_id}`;
+  const mobile = <ul className="divide-y divide-ds-border">{shown.map(r => <li key={r.key} className="grid min-w-0 gap-2 py-3">{[provider, legSummary, quote, status].map(c => <div key={c.id} className="min-w-0"><span className="ds-label block text-ds-primary">{c.label}</span><div className="ds-body min-w-0" data-text-wrap>{c.render(r)}</div></div>)}<DsButton size="sm" variant="secondary" aria-label={label(r)} onClick={() => open(r)}>Open</DsButton></li>)}</ul>;
+  if (limit) return <RecordTable<NetworkReferralRow> tableId={`network-referrals-${mode}-recent`} rows={shown} rowKey={r => r.key} onRowClick={open} rowLabel={label} empty={`No referrals ${mode}.`} mobile={mobile} columns={[provider, legSummary, quote, status, openColumn]} />;
+  const slots = Math.max(1, ...rows.map(r => legsFor(r).length));
+  const legColumns = referralLegColumns(slots, legsFor);
+  const types: RecordColumn<NetworkReferralRow>[] = [
+    { id: 'trip_type', label: 'Trip type', hideable: true, width: 105, minWidth: 90, wrap: true, sortValue: r => r.offer.trip_type, render: r => tripTypeLabel(r.offer.trip_type) },
+    { id: 'transport_type', label: 'Transportation type', hideable: true, width: 125, minWidth: 100, wrap: true, sortValue: r => r.offer.transport_type ?? r.offer.service_type, render: r => tripTypeLabel(r.offer.transport_type ?? r.offer.service_type) },
+  ];
+  // Apartment / suite and access-code keys start unselected; every key can be selected and moved from Columns.
+  const initialHidden = legColumns.filter(c => /_(unit|access)$/.test(c.id)).map(c => c.id);
   return <div className="min-w-0 space-y-3">
-    {!limit && <DsField label={direction === 'sent' ? 'Distribution status' : 'Offer status'}>{p => <DsSelect {...p} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option>{[...new Set(rows.map(r => r.status))].map(s => <option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</DsSelect>}</DsField>}
-    <RecordTable<NetworkReferralRow> tableId={`network-referrals-${mode}${limit ? '-recent' : ''}`} rows={shown} rowKey={r => r.key} onRowClick={open} rowLabel={r => `Open referral ${r.offer.source_mfn_id || r.offer.mfn_id}`} empty={`No referrals ${mode}.`} columns={[
-      { id: 'provider', label: direction === 'sent' ? 'Receiving provider' : 'Sending provider', width: 150, minWidth: 125, wrap: true, render: r => { const sent = r.direction === 'sent'; const name = sent ? r.activity?.receiver_business ?? r.offer.receiver_business : r.offer.sender_mfn_id ?? r.offer.source_mfn_id; const mfn = sent ? r.activity?.receiver_mfn_id ?? r.offer.receiver_mfn_id : r.offer.sender_mfn_id ?? r.offer.source_mfn_id; return <div><span className="block font-semibold">{name || 'Provider unavailable'}</span><span className="ds-caption block font-mono">{mfn || 'Provider ID unavailable'}</span>{mfn && <BusinessDirectoryLink name="Directory" mfn={mfn} />}</div>; } },
-      { id: 'pickup', label: 'Pickup / address / time', width: 190, minWidth: 155, wrap: true, render: r => { const l = legsFor(r)[0]; return l ? <div><span className="ds-label block">Pick Up {l.number}</span><span className="block">{legAddressLine(l.pickup)}</span><span className="ds-caption block">{l.date} · {shortTime(l.pickupTime)}</span></div> : <span>{r.offer.pickup_area} · {r.offer.pickup_date} {shortTime(r.offer.pickup_time)}</span>; } },
-      { id: 'appointment', label: 'Appointment', width: 90, minWidth: 80, wrap: true, render: r => shortTime(legsFor(r)[0]?.appointmentTime) },
-      { id: 'dropoff', label: 'Drop-off / components', width: 180, minWidth: 145, wrap: true, render: r => { const l = legsFor(r)[0]; return l ? <div><span className="ds-label block">Drop Off {l.number}</span><span>{legAddressLine(l.dropoff)}</span><span className="ds-caption block">Est. {shortTime(l.estimatedDropoffTime)}</span></div> : <span>{r.offer.destination_area}</span>; } },
-      { id: 'second', label: 'Second pickup', width: 165, minWidth: 135, wrap: true, render: r => { const l = legsFor(r)[1]; return l ? <div><span className="ds-label block">Pick Up {l.number}</span><span>{legAddressLine(l.pickup)}</span><span className="ds-caption block">{l.date} · {shortTime(l.pickupTime)}</span></div> : '—'; } },
-      { id: 'trip', label: 'Trip / transportation type', width: 145, minWidth: 120, wrap: true, render: r => { const ls = legsFor(r); return <div><span className="block font-semibold">{tripTypeLabel(r.offer.trip_type)}</span><span className="ds-caption block">{tripTypeLabel(r.offer.transport_type ?? r.offer.service_type)}</span><span className="ds-caption block">{ls.length ? `Selected: ${ls.map(l => `Leg ${l.number}`).join(', ')}` : 'Legacy selected-leg detail unavailable'}</span></div>; } },
-      { id: 'quote', label: 'Quote / Original Offer', width: 115, minWidth: 100, wrap: true, render: r => <div><span className="portal-money block font-semibold">{money(r.offer.amount_cents)}</span>{r.offer.original_offer_cents != null && <span className="ds-caption block">Original {money(r.offer.original_offer_cents)}</span>}</div> },
-      { id: 'status', label: 'Status', width: 90, minWidth: 75, wrap: true, render: r => <span className="ds-caption font-semibold">{r.status.replaceAll('_', ' ')}</span> },
-      { id: 'open', label: 'Open', width: 70, minWidth: 65, render: r => <DsButton size="sm" variant="ghost" onClick={() => open(r)}>Open</DsButton> },
-    ]} />
-    {review && <OfferResponse offer={review.offer} source={review.source} onClose={() => setReview(null)} />}
+    <DsField label={direction === 'sent' ? 'Referral status' : 'Offer status'}>{p => <DsSelect {...p} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option>{[...new Set(rows.map(r => r.status))].map(s => <option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</DsSelect>}</DsField>
+    <RecordTable<NetworkReferralRow> tableId={`network-referrals-${mode}`} rows={shown} rowKey={r => r.key} onRowClick={open} rowLabel={label} empty={`No referrals ${mode}.`} mobile={mobile} reorderable initialHidden={initialHidden} columns={[provider, ...legColumns, ...types, quote, status, openColumn]} />
+  </div>;
+}
+
+/** One top-level referral tab: its own records with its own Completed section, or the shared details with Back. */
+export function ReferralDirectionTab({ direction, detail, onOpen, onBack, backLabel }: { direction: Direction; detail: ReferralOpen | null; onOpen: (r: ReferralOpen) => void; onBack: () => void; backLabel: string }) {
+  if (detail) return <OfferResponse inline offer={detail.offer} source={detail.source} onClose={onBack} backLabel={backLabel} />;
+  const title = direction === 'sent' ? 'Sent' : 'Received';
+  return <div className="min-w-0 space-y-5">
+    <section className="portal-business-section min-w-0"><h2 className="portal-business-heading ds-label uppercase">Referrals {title}</h2><div className="portal-business-body min-w-0"><ReferralTable mode={direction} onOpen={onOpen} /></div></section>
+    <section className="portal-business-section min-w-0"><h2 className="portal-business-heading ds-label uppercase">Completed Referrals {title}</h2><div className="portal-business-body min-w-0"><ReferralTable mode={`completed_${direction}`} onOpen={onOpen} /></div></section>
   </div>;
 }
 

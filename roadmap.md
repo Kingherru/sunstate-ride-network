@@ -1,3 +1,35 @@
+# Five-pass Network / Connections / Credentials / Marketplace / Earnings plan (approved Dec 16)
+Passes 2A–5 are recorded for later approval only: no implementation, migration or hosted change has been made for them.
+
+## Pass 1 — Direct referral correction (done, unpublished preview)
+- [x] Lovable regression 1 — Share form in Reservations: operating the embedded form in a compact trip row opened trip details. Acceptance: amount, expiration, provider selector, leg checkboxes, payment acknowledgment, submit and Cancel work by mouse and keyboard without opening trip details; normal row click and Enter still open details; one-leg shared-driver drop unchanged. Fixed structurally (form rendered outside the row with an event boundary; Escape/Cancel close it). Verified on the actual compact list with a populated synthetic booking.
+- [x] Referrals Received and Referrals Sent are top-level tabs beside Overview, each with its own records and its own Completed section; earlier links land on the matching tab.
+- [x] Per offered leg: individually selectable, sortable and rearrangeable column keys for pickup and drop-off street, city, state, ZIP (text), apartment/suite, building/access code, pickup, appointment and estimated drop-off times, original leg number and mileage; exact parts read "Shared after acceptance" before acceptance and old data reads "Not recorded". Export preparation only, no new exporter.
+- [x] Row/Open shows the shared referral details inline with Back restoring the originating tab (or Overview); Distribution and Matching sections removed, one Negotiated Payment section, chronological history, role/status actions and counterpart messaging kept.
+- [x] Checks: 4 new column tests + 27 related referral tests passed; desktop and phone preview checks passed for return-only and nonconsecutive Multi Trip in both directions; typecheck passed.
+- [ ] Not exercised: hosted referral send/accept (no real referrals exist), column order is kept for the current visit only (saved order across sign-ins needs additional budget), column keys follow offered-leg position with the original leg number in its own column.
+
+## Pass 2A — Connections / Messaging (not started; needs approval)
+- [ ] Lovable regression 2 — driver inbox depends on staged, unapplied database changes. Acceptance: inspect the exact staged dependency, promote only the necessary backward-compatible change through the project's migration journal (or a compatible existing path), verify it is deployed, then verify unread badges, inbox load in every applicable portal (provider, driver, patient, facility/hospital, admin), connected recipients with no prior conversation, and correct read behavior using authorized test fixtures.
+- [ ] Independent default-off email and phone sharing in Network Overview with per-connection overrides.
+- [ ] Approved toolbar above conversations: New Message, Mark All as Read, category, search.
+
+## Pass 2B — Credentials / Fleet documents (not started; needs approval)
+- [ ] Lovable regression 3 — credential and Fleet document code requires unapplied changes. Acceptance: a new insurance credential saves with its attachment; an existing credential can be replaced and opened; a driver's license uploads and opens from Fleet; existing files still open; access stays private.
+- [ ] Track: inspect the exact staged dependencies; promote only necessary backward-compatible changes via the actual migration journal or a compatible existing path; verify deployed availability; verify the real application entry points with authorized test fixtures.
+
+## Pass 3 — Marketplace posting (not started; needs approval)
+- [ ] Post selected legs at a negotiable price; list auto-refreshes; 100 mi default and 200 mi maximum measured from the viewer's operating base to the first offered pickup.
+
+## Pass 4 — Marketplace counters and connection requests (not started; needs approval)
+- [ ] Counters and connection requests flow into both referral tabs, Schedule and settlement history.
+- [ ] Acceptance: two simultaneous acceptors produce one winner; only the selected legs move; exactly one settlement.
+
+## Pass 5 — Earnings & Payments (not started; needs approval)
+- [ ] Dates as MM/DD/YY with the calendar on the left; remove the current-time line.
+- [ ] Separate settlement columns for account type, name, ID and direction.
+- [ ] Accepted referral amounts reconcile with settlements.
+
 # Per-leg driving mileage
 - [x] Linked existing Google Maps connection; applied 0179 per-leg mileage storage/projection and 0180 locked service-only save guard.
 - [x] Calculated and saved 7 leg distances across 4 hosted bookings; the remaining synthetic test booking has unlocatable addresses and was left unchanged.
