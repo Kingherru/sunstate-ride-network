@@ -1,3 +1,4 @@
+-- NOTE (Pass 2B): everything in this file is already applied as drizzle/migrations/0184_pass2b_credential_driver_documents.sql; do not re-apply that part.
 -- Version 1, UNAPPLIED: compact source-file replacement/deletion for Media Library references.
 -- Apply after 20261212_media_library_v1.sql. No hosted data, bucket, configuration or delivery changes.
 BEGIN;

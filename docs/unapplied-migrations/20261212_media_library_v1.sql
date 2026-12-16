@@ -1,3 +1,4 @@
+-- NOTE (Pass 2B): only public.media_access from this file is already applied as drizzle/migrations/0184_pass2b_credential_driver_documents.sql; do not re-apply that part.
 -- Version 1, UNAPPLIED: reuses private provider-docs; no bucket, config, backfill or delivery changes.
 BEGIN;
 CREATE FUNCTION public.media_access(_ws uuid, _driver uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$

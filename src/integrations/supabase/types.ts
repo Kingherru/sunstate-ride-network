@@ -1536,6 +1536,7 @@ export type Database = {
           file_name: string
           id: string
           storage_path: string
+          updated_at: string | null
           uploaded_by: string
           workspace_id: string | null
         }
@@ -1547,6 +1548,7 @@ export type Database = {
           file_name: string
           id?: string
           storage_path: string
+          updated_at?: string | null
           uploaded_by?: string
           workspace_id?: string | null
         }
@@ -1557,6 +1559,7 @@ export type Database = {
           file_name?: string
           id?: string
           storage_path?: string
+          updated_at?: string | null
           uploaded_by?: string
           workspace_id?: string | null
         }
@@ -4816,6 +4819,7 @@ export type Database = {
           coverage_cents: number | null
           created_at: string
           doc_path: string | null
+          document_name: string | null
           effective_at: string | null
           expires_at: string | null
           id: string
@@ -4837,6 +4841,7 @@ export type Database = {
           coverage_cents?: number | null
           created_at?: string
           doc_path?: string | null
+          document_name?: string | null
           effective_at?: string | null
           expires_at?: string | null
           id?: string
@@ -4857,6 +4862,7 @@ export type Database = {
           coverage_cents?: number | null
           created_at?: string
           doc_path?: string | null
+          document_name?: string | null
           effective_at?: string | null
           expires_at?: string | null
           id?: string
@@ -11364,6 +11370,10 @@ export type Database = {
       }
       mark_offers_read: { Args: { _items: Json }; Returns: undefined }
       matching_pilot_config: { Args: Record<PropertyKey, never>; Returns: Json }
+      media_access: {
+        Args: { _driver?: string; _ws: string }
+        Returns: boolean
+      }
       move_to_dlq: {
         Args: {
           dlq_name: string

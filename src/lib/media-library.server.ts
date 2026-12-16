@@ -54,7 +54,7 @@ export async function openMedia(context:any,id:string,source:MediaRow['source'])
  const table=source==='library'?'provider_media':source==='driver'?'driver_employee_documents':source==='vehicle'?'vehicle_media':'provider_credentials';
  const {data:row,error}=await db.from(table).select('*').eq('id',id).maybeSingle();
  if(error||!row)throw new Error('Private file unavailable.');
- if(source==='vehicle')await requireVehicleAccess(context,row.workspace_id,row.vehicle_id);else await requireMediaAccess(context,row.workspace_id,row.driver_id??null);
+ if(source==='vehicle')await requireVehicleAccess(context,row.workspace_id,row.vehicle_id);else if(!(source==='credential'&&row.provider_user_id===context.userId))await requireMediaAccess(context,row.workspace_id,row.driver_id??null); // own credentials: row and storage rules decide, so documents saved before business linkage still open
  if(source==='driver' && row.storage_path?.startsWith(`${row.driver_id}/dropbox-`)){const {readDropboxEmployeeDocument}=await import('./dropbox-documents.server');return readDropboxEmployeeDocument(context,id);}
  if(source==='credential' && row.doc_path?.includes('/dropbox-')){const {readDropboxCredential}=await import('./dropbox-documents.server');return readDropboxCredential(context,id);}
  const {data,error:signError}=await db.storage.from(source==='driver'?'driver-employee-docs':MEDIA_BUCKET).createSignedUrl(source==='credential'?row.doc_path:row.storage_path,60);
@@ -91,8 +91,9 @@ async function authorizedSource(context:any,input:z.infer<typeof sourceMediaInpu
  }
  if(!id)throw new Error('Save the credential before replacing its document.');
  const {data:row,error}=await db.from('provider_credentials').select('*').eq('id',id).maybeSingle();
- if(error||!row||row.provider_user_id!==context.userId||!row.workspace_id)throw new Error('Private file unavailable.');
- await requireMediaAccess(context,row.workspace_id);return {row,recordId:null,workspace:row.workspace_id as string};
+ if(error||!row||row.provider_user_id!==context.userId)throw new Error('Private file unavailable.');
+ if(row.workspace_id)await requireMediaAccess(context,row.workspace_id);else if(input.storage==='dropbox')throw new Error('Dropbox needs a credential linked to your business.');
+ return {row,recordId:null,workspace:(row.workspace_id??'') as string};
 }
 export async function saveSourceMedia(context:any,form:FormData){
  const input=sourceMediaInput.parse(JSON.parse(String(form.get('record')))),file=form.get('file');if(!(file instanceof File))throw new Error('Choose a file.');
