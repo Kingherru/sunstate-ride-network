@@ -38,9 +38,12 @@ Passes 2A–5 are recorded for later approval only: no implementation, migration
 - [x] Range correction (journaled `0186_marketplace_listing_ranges`, applied): listing cards carry only one-hour windows anchored on the preceding half hour (08:18 → 8:00–9:00 AM, 08:47 → 8:30–9:30 AM, midnight rollover marked) and five-mile bands (12.4 → 10–15 mi) for every offered leg and for base-to-first-pickup; list order uses the band; exact radius eligibility, amount, expiry and booking rows unchanged. 8 isolated tests (two synthetic viewers, 100 vs 200, return leg and Multi Trip, booking stays exact, no exact time/miles in any response); desktop and phone preview list + detail checked; hosted function metadata confirmed read-only (0 listings).
 - [ ] Still not exercised: Share form posting click-through, Settings radius save and open-page discovery of a new posting in a browser; any hosted posting.
 
-## Pass 4 — Marketplace counters and connection requests (not started; needs approval)
-- [ ] Counters and connection requests flow into both referral tabs, Schedule and settlement history.
-- [ ] Acceptance: two simultaneous acceptors produce one winner; only the selected legs move; exactly one settlement.
+## Pass 4 — Marketplace accept, counter and award (paused for a credit check-in; database rules and tests done, screens not started)
+- [x] Award rules written and tested, staged in `docs/unapplied-migrations/20261216_marketplace_award_v1.sql` (NOT applied to the hosted database yet): accept the posted total, one counter total for all offered legs, poster confirmation of one specific current counter, dated history, withdraw/expired/stale/other-winner results, Request Connection through the existing Connections request.
+- [x] Award runs inside one transaction through the existing referral records, `apply_referral_legs` and the settlement trigger; booking row is locked before the listing. Existing hosted referral safeguards (invoice, fleet, consent, launch switches) still apply to an award.
+- [x] Server methods added (`marketplace.server.ts` / `marketplace.functions.ts`); nothing in the app calls them yet.
+- [x] `tests/marketplace-award-isolated.test.ts`: 6 tests on PGlite and 7 on a real local PostgreSQL server (`tests/marketplace-pg.sh`) with independent sessions: two simultaneous acceptances (second waits on the booking lock, one winner, one "another provider was awarded"), accept-vs-counter-confirm race, retries, $124 as posted on a return-only listing, $138 confirmed counter on Multi [2,4], only awarded legs move, one settlement at the agreed total, no exact fields for the other provider, connection independence, both existing referral lists.
+- [ ] Not started: apply the migration through the journal and verify hosted read-only; listing page by ID with Back; Marketplace Received / Marketplace Sent inside the referral tabs; in-place posting confirmation on Trips; populated preview; desktop and phone same-tab checks; re-run of earlier Marketplace and direct-referral suites.
 
 ## Pass 5 — Earnings & Payments (not started; needs approval)
 - [ ] Dates as MM/DD/YY with the calendar on the left; remove the current-time line.

@@ -4,7 +4,10 @@ export const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0'
 export const A=id(1),B=id(2),C=id(3),UA=id(11),UB=id(12),UC=id(13),T=id(21),OUT=id(31),RET=id(32),DA=id(41),DB=id(42),DC=id(43),VB=id(52);
 export const sql=(f:string)=>readFileSync(`drizzle/migrations/${f}`,'utf8');
 export function fn(f:string,name:string){const s=sql(f);const start=s.search(new RegExp(`CREATE (?:OR REPLACE )?FUNCTION public\\.${name}\\(`,'i'));if(start<0)throw Error(name);const rest=s.slice(start);const tag=rest.match(/AS\s+(\$\w*\$)/i)?.[1];if(!tag)throw Error(`body ${name}`);const at=rest.indexOf(tag);const end=rest.indexOf(tag,at+tag.length);return rest.slice(0,end+tag.length+1);}
-export async function fixture(){const db=new PGlite();await db.exec(`
+/** Any engine with exec(sql): PGlite by default, or a real Postgres session for concurrency checks. */
+export type Exec={exec:(sql:string)=>Promise<unknown>};
+export async function fixture(){const db=new PGlite();await build(db);return db;}
+export async function build(db:Exec){await db.exec(`
 SET check_function_bodies=off;CREATE ROLE authenticated;CREATE ROLE anon;CREATE ROLE service_role;CREATE SCHEMA auth;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('t.uid',true),'')::uuid$$;
 CREATE TABLE workspaces(id uuid PRIMARY KEY,account_type text DEFAULT 'provider',status text DEFAULT 'active',provider_verified boolean DEFAULT true,is_test_account boolean DEFAULT false,provider_subtype text DEFAULT 'business',display_name text,mfn_id text);
@@ -79,4 +82,4 @@ await db.exec(sql('0177_offer_sender_directory_id.sql'));
 await db.exec(sql('0178_directed_multi_leg_referrals.sql'));
 await db.exec(`INSERT INTO workspaces(id,display_name,mfn_id) VALUES('${A}','Sender','MFN-A-A'),('${B}','Receiver','MFN-A-B'),('${C}','Unrelated','MFN-A-C');INSERT INTO user_profiles(user_id,mfn_id) VALUES('${UA}','MFN-P-A'),('${UB}','MFN-P-B'),('${UC}','MFN-P-C');INSERT INTO workspace_members(workspace_id,user_id) VALUES('${A}','${UA}'),('${B}','${UB}'),('${C}','${UC}');INSERT INTO provider_network_profiles(workspace_id) VALUES('${A}'),('${B}'),('${C}');INSERT INTO drivers(id,workspace_id) VALUES('${DA}','${A}'),('${DB}','${B}'),('${DC}','${C}');INSERT INTO vehicles(id,workspace_id) VALUES('${VB}','${B}'),('${id(53)}','${C}');INSERT INTO account_business_connections VALUES('${A}','${B}',true);INSERT INTO driver_availability_shares VALUES('${B}','${A}',true);INSERT INTO trip_network_settings VALUES(true,200,5,60,'{"maxRadius":200,"maxCandidates":5,"responseMinutes":60}');INSERT INTO platform_launch_flags VALUES('local_test_pilot',true),('referral_funding_version_preparation',true);
 INSERT INTO trips(id,created_by,pickup_date,pickup_time,pickup_address,pickup_city,dropoff_address,dropoff_city,pickup_lat,pickup_lng,round_trip,return_date,return_pickup_time,return_dropoff_time,display_id,driver_id,patient_first_name,patient_last_name) VALUES('${T}','${UA}','2030-12-14','07:34','OUTBOUND PRIVATE','Orlando','RETURN PRIVATE','Kissimmee',28.5,-81.4,true,'2030-12-15','15:17','16:02','MFN-T-SYN','${DA}','Synthetic','Passenger');SELECT set_config('t.uid','${UA}',false);SELECT reconcile_trip_legs('${T}');UPDATE trip_schedule_legs SET id='${OUT}' WHERE trip_id='${T}' AND leg_key='outbound';UPDATE trip_schedule_legs SET id='${RET}' WHERE trip_id='${T}' AND leg_key='return';`);
-return db;}
+}
