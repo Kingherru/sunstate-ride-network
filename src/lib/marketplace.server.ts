@@ -1,6 +1,8 @@
 /** Marketplace posting and discovery. Runs as the signed-in user; the database decides ownership, eligibility and what a prospective provider may see. */
-export type MarketplaceLeg = { number: number; pickupArea: string; dropoffArea: string; date: string; pickupTime: string | null; appointmentTime: string | null; estimatedDropoffTime: string | null; estimatedMiles: number | null };
-export type MarketplaceListing = { id: string; listingCode: string; postedBy: string | null; postedByMfnId: string | null; tripType: string; transportType: string | null; legNumbers: number[]; legCount: number; bookingLegCount: number; distanceMiles: number | null; amountCents: number; expiresAt: string; postedAt: string; legs: MarketplaceLeg[]; mine?: boolean; located?: boolean; current?: boolean };
+import type { TimeWindow, MilesBand } from './marketplace-ranges';
+/** Listing cards carry ranges only: one-hour windows and five-mile bands, never an exact time, leg mileage or base distance. */
+export type MarketplaceLeg = { number: number; pickupArea: string; dropoffArea: string; date: string; pickupWindow: TimeWindow | null; appointmentWindow: TimeWindow | null; dropoffWindow: TimeWindow | null; milesBand: MilesBand | null };
+export type MarketplaceListing = { id: string; listingCode: string; postedBy: string | null; postedByMfnId: string | null; tripType: string; transportType: string | null; legNumbers: number[]; legCount: number; bookingLegCount: number; distanceBand: MilesBand | null; amountCents: number; expiresAt: string; postedAt: string; legs: MarketplaceLeg[]; mine?: boolean; located?: boolean; current?: boolean };
 export type MarketplaceFeed = { radiusMiles: number; base: 'ok' | 'missing' | 'unverified'; entitled: boolean; listings: MarketplaceListing[]; mine: MarketplaceListing[] };
 export type MarketplacePost = { id: string; listingCode: string; legNumbers: number[]; legCount: number; amountCents: number; existing: boolean; located: boolean };
 export const MARKETPLACE_DEFAULT_RADIUS = 100, MARKETPLACE_MAX_RADIUS = 200;

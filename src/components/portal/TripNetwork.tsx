@@ -11,6 +11,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { postToMarketplace } from '@/lib/marketplace.functions';
 import { addPreviewPosting } from './marketplace-preview';
+import { timeWindow } from '@/lib/marketplace-ranges';
 import { toast } from 'sonner';
 import { Check, Network, Send, X, MessageSquare, AlertTriangle } from 'lucide-react';
 import { DsButton, DsCheckbox, DsField, DsInput, DsSelect, DsTextarea } from '@/components/ds/controls';
@@ -237,7 +238,7 @@ export function ShareTripControl({ requestId, tripId, legIds, partnerName, partn
   const marketPost = useMutation({
     mutationFn: async () => {
       const amountCents = Math.round(Number(amount) * 100), expiresAt = new Date(expires).toISOString();
-      if (preview.active) return { ...addPreviewPosting({ amountCents, expiresAt, bookingLegCount: ((legsQ.data ?? []) as RefLeg[]).length, tripType: q.data?.trip_type ?? 'one_way', transportType: q.data?.service_type ?? null, legs: selectedLegs.map(l => ({ number: l.seq + 1, pickupArea: l.from, dropoffArea: l.to, date: l.date, pickupTime: l.start, appointmentTime: null, estimatedDropoffTime: null, estimatedMiles: null })) }), message: undefined as string | undefined };
+      if (preview.active) return { ...addPreviewPosting({ amountCents, expiresAt, bookingLegCount: ((legsQ.data ?? []) as RefLeg[]).length, tripType: q.data?.trip_type ?? 'one_way', transportType: q.data?.service_type ?? null, legs: selectedLegs.map(l => ({ number: l.seq + 1, pickupArea: l.from, dropoffArea: l.to, date: l.date, pickupWindow: timeWindow(l.start), appointmentWindow: null, dropoffWindow: null, milesBand: null })) }), message: undefined as string | undefined };
       return postMarket({ data: { tripId: tripId!, legIds: chosen, amountCents, expiresAt, acknowledged: true } });
     },
     onSuccess: r => {

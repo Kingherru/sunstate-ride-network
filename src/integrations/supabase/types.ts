@@ -11523,6 +11523,11 @@ export type Database = {
         Args: { _listing: string }
         Returns: boolean
       }
+      marketplace_miles_band: { Args: { _m: number }; Returns: Json }
+      marketplace_time_window: {
+        Args: { _after: string; _t: string }
+        Returns: Json
+      }
       matching_pilot_config: { Args: Record<PropertyKey, never>; Returns: Json }
       media_access: {
         Args: { _driver?: string; _ws: string }

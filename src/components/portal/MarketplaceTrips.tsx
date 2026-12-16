@@ -8,17 +8,20 @@ import { RecordTable, type RecordColumn } from './RecordTable';
 import { usePortalPreview } from './preview-data';
 import { getMarketplaceFeed, setMarketplaceRadius, withdrawFromMarketplace } from '@/lib/marketplace.functions';
 import type { MarketplaceFeed, MarketplaceListing } from '@/lib/marketplace.server';
+import { bandLabel, windowLabel } from '@/lib/marketplace-ranges';
 import { previewMarketplaceFeed, setPreviewMarketplaceRadius, withdrawPreviewPosting } from './marketplace-preview';
 
 export const MARKETPLACE_FEED_KEY = 'marketplace-feed';
 const money = (c: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(c / 100);
 const day = (d: string) => { const [y, m, dd] = d.slice(0, 10).split('-'); return y && m && dd ? `${m}/${dd}/${y.slice(2)}` : d; };
-const clock = (t: string | null) => { if (!t) return 'Time not recorded'; const [h, m] = t.split(':'); const n = Number(h); return Number.isFinite(n) && m ? `${n % 12 || 12}:${m} ${n < 12 ? 'AM' : 'PM'}` : t; };
 const words = (s: string | null | undefined) => (s ?? '').split('_').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Not recorded';
 const legWord = (n: number) => `${n} ${n === 1 ? 'leg' : 'legs'}`;
 const legsText = (l: MarketplaceListing) => `${l.legNumbers.length === 1 ? 'Leg' : 'Legs'} ${l.legNumbers.join(', ')} of ${l.bookingLegCount}`;
 const first = (l: MarketplaceListing) => l.legs[0], last = (l: MarketplaceListing) => l.legs[l.legs.length - 1];
-const windowText = (l: MarketplaceListing) => { const a = first(l), b = last(l); if (!a || !b) return 'Not recorded'; return `${day(a.date)} ${clock(a.pickupTime)} – ${b.date !== a.date ? `${day(b.date)} ` : ''}${clock(b.estimatedDropoffTime)}`; };
+const legRange = (l: MarketplaceListing['legs'][number]) => `Pickup ${windowLabel(l.pickupWindow)} · Drop-off ${windowLabel(l.dropoffWindow)}`;
+/** Every offered leg gets its own one-hour ranges; exact times are never part of a listing. */
+const LegWindows = ({ listing }: { listing: MarketplaceListing }) => listing.legs.length ? <span className="grid gap-0.5" data-marketplace-windows>{listing.legs.map(l => <span key={l.number} className="block" data-text-wrap><span className="font-semibold">Leg {l.number}</span> · {day(l.date)} · {legRange(l)}</span>)}</span> : <span>Not recorded</span>;
+const distanceText = (l: MarketplaceListing) => bandLabel(l.distanceBand, 'Not available');
 
 /** One shared reader for the open page: refreshes on its own, on focus, and right after a posting or radius change. */
 export function useMarketplace(workspaceId: string | undefined) {
@@ -43,10 +46,10 @@ export function useMarketplace(workspaceId: string | undefined) {
 function ListingDetail({ listing, onClose }: { listing: MarketplaceListing; onClose: () => void }) {
   return <div className="rounded-ds bg-ds-surface-muted p-4" data-marketplace-detail role="region" aria-label={`Marketplace listing ${listing.listingCode}`}>
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2"><h3 className="ds-label text-ds-primary"><span className="font-mono">{listing.listingCode}</span> · {words(listing.tripType)} · {words(listing.transportType)}</h3><DsButton size="sm" variant="ghost" onClick={onClose}>Close</DsButton></div>
-    <p className="ds-support">Posted by {listing.postedBy || 'Provider unavailable'}{listing.postedByMfnId ? ` (${listing.postedByMfnId})` : ''}. Offer open until {day(listing.expiresAt)}.</p>
-    <ul className="mt-2 divide-y divide-ds-border">{listing.legs.map(l => <li key={l.number} className="grid min-w-0 gap-0.5 py-2"><span className="ds-label">Pick Up {l.number} / Drop Off {l.number}</span><span className="ds-body" data-text-wrap>{l.pickupArea || 'Area not recorded'} → {l.dropoffArea || 'Area not recorded'}</span><span className="ds-caption">{day(l.date)} · Pickup {clock(l.pickupTime)}{l.appointmentTime ? ` · Appointment ${clock(l.appointmentTime)}` : ''} · Estimated drop-off {clock(l.estimatedDropoffTime)} · {l.estimatedMiles != null ? `${l.estimatedMiles} mi` : 'Leg mileage not recorded'}</span></li>)}</ul>
+    <p className="ds-support">Posted by {listing.postedBy || 'Provider unavailable'}{listing.postedByMfnId ? ` (${listing.postedByMfnId})` : ''}. Offer open until {day(listing.expiresAt)}.{listing.mine ? '' : ` From your operating base to the first offered pickup: ${distanceText(listing)}.`}</p>
+    <ul className="mt-2 divide-y divide-ds-border">{listing.legs.map(l => <li key={l.number} className="grid min-w-0 gap-0.5 py-2"><span className="ds-label">Pick Up {l.number} / Drop Off {l.number}</span><span className="ds-body" data-text-wrap>{l.pickupArea || 'Area not recorded'} → {l.dropoffArea || 'Area not recorded'}</span><span className="ds-caption">{day(l.date)} · Pickup {windowLabel(l.pickupWindow)}{l.appointmentWindow ? ` · Appointment ${windowLabel(l.appointmentWindow)}` : ''} · Estimated drop-off {windowLabel(l.dropoffWindow)} · {bandLabel(l.milesBand, 'Leg mileage not recorded')}</span></li>)}</ul>
     <p className="ds-body mt-2"><strong>Original Offer: <span className="portal-money">{money(listing.amountCents)}</span> total</strong> for {legsText(listing)} ({legWord(listing.legCount)}). One negotiable price for the whole selection, not per leg.</p>
-    <p className="ds-caption mt-1">Only general areas and times are shown. Exact addresses and patient details are shared only after a referral is accepted. Responding to a Marketplace posting is not available yet.</p>
+    <p className="ds-caption mt-1">Only general areas, one-hour time windows and five-mile distance ranges are shown before assignment. Exact times, mileage, addresses and patient details are shared only after a referral is accepted. Responding to a Marketplace posting is not available yet.</p>
   </div>;
 }
 
@@ -61,14 +64,14 @@ export function MarketplaceTrips({ workspaceId }: { workspaceId: string | undefi
     { id: 'provider', label: 'Posting provider', width: 150, minWidth: 120, wrap: true, sortValue: l => l.postedBy, render: l => <div><span className="block font-semibold">{l.postedBy || 'Provider unavailable'}</span><span className="ds-caption block font-mono">{l.postedByMfnId || 'Provider ID unavailable'}</span></div> },
     { id: 'pickup', label: 'Pickup area', width: 120, minWidth: 100, wrap: true, sortValue: l => first(l)?.pickupArea, render: l => first(l)?.pickupArea || 'Not recorded' },
     { id: 'dropoff', label: 'Drop-off area', width: 120, minWidth: 100, wrap: true, sortValue: l => last(l)?.dropoffArea, render: l => last(l)?.dropoffArea || 'Not recorded' },
-    { id: 'window', label: 'Time window', width: 150, minWidth: 120, wrap: true, sortValue: l => `${first(l)?.date ?? ''} ${first(l)?.pickupTime ?? ''}`, render: windowText },
+    { id: 'window', label: 'Time windows', width: 250, minWidth: 190, wrap: true, sortValue: l => `${first(l)?.date ?? ''} ${first(l)?.pickupWindow?.start ?? ''}`, render: l => <LegWindows listing={l} /> },
     { id: 'type', label: 'Trip type', width: 105, minWidth: 90, wrap: true, sortValue: l => l.tripType, render: l => <div><span className="block">{words(l.tripType)}</span><span className="ds-caption block">{words(l.transportType)}</span></div> },
     { id: 'legs', label: 'Offered legs', width: 110, minWidth: 95, wrap: true, sortValue: l => l.legCount, render: l => <div><span className="block">{legsText(l)}</span><span className="ds-caption block">{legWord(l.legCount)} offered</span></div> },
-    { id: 'distance', label: 'To first pickup', width: 95, minWidth: 85, sortValue: l => l.distanceMiles, render: l => l.distanceMiles == null ? 'Not available' : `About ${l.distanceMiles} mi` },
+    { id: 'distance', label: 'To first pickup', width: 95, minWidth: 85, sortValue: l => l.distanceBand?.min, render: distanceText },
     { id: 'offer', label: 'Total offer', width: 100, minWidth: 90, wrap: true, sortValue: l => l.amountCents, render: l => <div><span className="portal-money block font-semibold">{money(l.amountCents)}</span><span className="ds-caption block">for {legWord(l.legCount)}</span></div> },
     { id: 'open', label: 'Open', width: 70, minWidth: 65, render: l => <DsButton size="sm" variant="ghost" onClick={() => open(l)}>Open</DsButton> },
   ];
-  const mobile = <ul className="divide-y divide-ds-border">{rows.map(l => <li key={l.id} className="grid min-w-0 gap-1 py-3"><span className="ds-label text-ds-primary"><span className="font-mono">{l.listingCode}</span> · {l.postedBy || 'Provider unavailable'}</span><span className="ds-body" data-text-wrap>{first(l)?.pickupArea} → {last(l)?.dropoffArea}</span><span className="ds-caption" data-text-wrap>{windowText(l)} · {words(l.tripType)} · {words(l.transportType)}</span><span className="ds-caption" data-text-wrap>{legsText(l)} · {l.distanceMiles == null ? 'Distance not available' : `About ${l.distanceMiles} mi to first pickup`}</span><span className="ds-body"><strong className="portal-money">{money(l.amountCents)}</strong> total for {legWord(l.legCount)}</span><DsButton size="sm" variant="secondary" aria-label={`Open Marketplace listing ${l.listingCode}`} onClick={() => open(l)}>Open</DsButton></li>)}</ul>;
+  const mobile = <ul className="divide-y divide-ds-border">{rows.map(l => <li key={l.id} className="grid min-w-0 gap-1 py-3"><span className="ds-label text-ds-primary"><span className="font-mono">{l.listingCode}</span> · {l.postedBy || 'Provider unavailable'}</span><span className="ds-body" data-text-wrap>{first(l)?.pickupArea} → {last(l)?.dropoffArea}</span><span className="ds-caption"><LegWindows listing={l} /></span><span className="ds-caption" data-text-wrap>{words(l.tripType)} · {words(l.transportType)} · {legsText(l)} · {l.distanceBand ? `${distanceText(l)} to first pickup` : 'Distance not available'}</span><span className="ds-body"><strong className="portal-money">{money(l.amountCents)}</strong> total for {legWord(l.legCount)}</span><DsButton size="sm" variant="secondary" aria-label={`Open Marketplace listing ${l.listingCode}`} onClick={() => open(l)}>Open</DsButton></li>)}</ul>;
   return <section className="portal-business-section min-w-0" aria-label="Marketplace Trips" data-marketplace>
     <div className="portal-business-heading grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="ds-label uppercase text-ds-primary">Marketplace Trips</h2><Link to="/portal/account" search={{ section: 'team' } as any} className="text-sm font-semibold text-ds-link underline">Change radius</Link></div>
     <div className="portal-business-body grid min-w-0 gap-3">
