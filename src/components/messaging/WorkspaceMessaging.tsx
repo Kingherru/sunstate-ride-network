@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, Send, Search } from 'lucide-react';
+import { Archive, ArchiveRestore, Send, Search, X } from 'lucide-react';
 import { NewMessageLookup } from './NewMessageLookup';
 import { DsButton, DsSelect } from '@/components/ds/controls';
 import {
@@ -123,12 +123,20 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
     if (demo) return previewBlocked();
     setReading(true);
     try {
-      const did = driverId(ids?.[0] ?? selected);
-      if (did) await readDriver({ data: { conversationId: did } });
-      else await markReadFn({ data: { ids } });
+      if (ids) {
+        const did = driverId(ids[0] ?? null);
+        if (did) await readDriver({ data: { conversationId: did } }); else await markReadFn({ data: { ids } });
+      } else {
+        // Mark All covers every source this person can read; one failed source never blocks the other.
+        const unread = allConversations.filter(c => c.unreadCount > 0 && !c.pending);
+        const jobs: Promise<unknown>[] = unread.flatMap(c => { const did = driverId(c.id); return did ? [readDriver({ data: { conversationId: did } })] : []; });
+        if (!driverMode && unread.some(c => !driverId(c.id))) jobs.push(markReadFn({ data: {} }));
+        const results = await Promise.allSettled(jobs);
+        if (results.some(r => r.status === 'rejected')) throw new Error('partial');
+      }
       await Promise.all([qc.invalidateQueries({ queryKey: ['workspace-conversations'] }), qc.invalidateQueries({ queryKey: ['driver-messaging'] }), qc.invalidateQueries({ queryKey: ['messaging-unread'] }), qc.invalidateQueries({ queryKey: ['workspace-conversation'] })]);
       toast.success('Marked as read.');
-    } catch { toast.error('Could not mark conversations read.'); } finally { setReading(false); }
+    } catch { await Promise.all([qc.invalidateQueries({ queryKey: ['workspace-conversations'] }), qc.invalidateQueries({ queryKey: ['driver-messaging'] }), qc.invalidateQueries({ queryKey: ['messaging-unread'] })]); toast.error('Some conversations could not be marked read. Please try again.'); } finally { setReading(false); }
   }
   async function onSend() {
     const body = draft.trim(); if (!body || !selected || sending || selectedRow?.canSend === false) return;
@@ -164,14 +172,17 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
     <div className='portal-message-layout grid min-w-0 items-stretch gap-4'>
       <div className={`portal-message-sidebar min-w-0 space-y-2 ${selected ? '!hidden md:!block' : ''}`}>
         <div className='portal-message-sidebar-head'><h3 className='ds-label uppercase tracking-[0.06em] text-ds-primary'>Conversations</h3>{mode === 'portal' && !driverMode && <label className='ds-support flex items-center gap-1.5'><input type='checkbox' checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /><span>Archived</span></label>}</div>
-        {mode === 'portal' && <DsSelect aria-label='Message category' value={category} onChange={e => { setCategory(e.target.value); setSelected(null); }}><option value='all'>All categories ({allConversations.length})</option>{MESSAGE_CATEGORIES.filter(c => (counts.get(c.value) ?? 0) > 0).map(c => <option key={c.value} value={c.value}>{c.label} ({counts.get(c.value)})</option>)}</DsSelect>}
-        {mode === 'portal' && !driverMode && !readOnly && <NewMessageLookup workspaceId={effectiveWorkspaceId} demo={!!demo} onOpen={id => { setSelected(id); qc.invalidateQueries({ queryKey: ['workspace-conversations'] }); }} />}
-        <DsButton size='sm' variant='secondary' disabled={reading || driverMode || !allConversations.some(c => c.unreadCount > 0)} onClick={() => onRead()}>Mark all as read</DsButton>
+        <div className='portal-message-toolbar' role='toolbar' aria-label='Conversation tools'>
+          {mode === 'portal' && !readOnly && <NewMessageLookup workspaceId={effectiveWorkspaceId} demo={!!demo} localOnly={driverMode} recipients={allConversations.filter(c => c.canSend !== false && (driverMode || !!c.driverId)).map(c => ({ key: c.id, name: c.otherName, detail: messageCategoryLabel(c.category) }))} onPick={key => { const row = allConversations.find(c => c.id === key); if (row) { if (row.pending) void openRecipient(row); else setSelected(row.id); } }} onOpen={id => { setSelected(id); qc.invalidateQueries({ queryKey: ['workspace-conversations'] }); }} />}
+          <DsButton size='sm' variant='secondary' disabled={reading || !!readOnly || !allConversations.some(c => c.unreadCount > 0)} onClick={() => onRead()} className='!px-2'>Mark All as Read</DsButton>
+          {mode === 'portal' && <DsSelect aria-label='Message category' value={category} onChange={e => { setCategory(e.target.value); setSelected(null); }}><option value='all'>All categories ({allConversations.length})</option>{MESSAGE_CATEGORIES.filter(c => (counts.get(c.value) ?? 0) > 0).map(c => <option key={c.value} value={c.value}>{c.label} ({counts.get(c.value)})</option>)}</DsSelect>}
         <div className='portal-search'><Search className='size-4' aria-hidden /><input aria-label='Search workspace conversations' placeholder='Search accounts, senders, messages…' value={search} onChange={e => setSearch(e.target.value)} className='portal-input w-full' /></div>
+        </div>
         <div className='max-h-[36rem] divide-y divide-ds-border overflow-y-auto rounded-ds-sm border border-ds-border'>
           {!demo && (convosQuery.isLoading || recipientsQuery.isLoading || driversQuery.isLoading) && <p className='ds-support p-3'>Loading…</p>}
-          {(wsQuery.isError || convosQuery.isError || recipientsQuery.isError || driversQuery.isError) && <p role='alert' className='ds-support p-3 text-ds-error'>Conversations could not load. Please try again.</p>}
-          {(demo || (!convosQuery.isLoading && !recipientsQuery.isLoading && !driversQuery.isLoading)) && conversations.length === 0 && <p className='ds-support p-3'>{search || category !== 'all' ? 'No recipients match this view.' : 'No active connections yet.'}</p>}
+          {(wsQuery.isError || convosQuery.isError || recipientsQuery.isError) && <p role='alert' className='ds-support p-3 text-ds-error'>{driverMode ? 'Connected providers could not load. Please try again.' : 'Business conversations could not load. Please try again.'}</p>}
+          {driversQuery.isError && <p role='alert' className='ds-support p-3 text-ds-error'>Driver conversations are unavailable right now, so their unread counts are not included. {driverMode ? '' : 'Other conversations are shown below.'}</p>}
+          {(demo || (!convosQuery.isLoading && !recipientsQuery.isLoading && !driversQuery.isLoading)) && conversations.length === 0 && !(convosQuery.isError || recipientsQuery.isError || driversQuery.isError) && <p className='ds-support p-3'>{search || category !== 'all' ? 'No recipients match this view.' : 'No active connections yet.'}</p>}
           {conversations.map(c => <DsButton variant='ghost' key={c.id} disabled={opening} onClick={() => c.pending ? void openRecipient(c) : setSelected(c.id)} className={`block h-auto w-full border-b border-ds-border px-3 py-2.5 text-left last:border-b-0 ${selected === c.id ? 'bg-ds-sky' : 'hover:bg-ds-bg'}`}>
             <div className='flex items-center justify-between gap-2'><span className={`ds-body truncate ${c.unreadCount > 0 ? 'font-bold text-ds-primary' : 'font-semibold'}`}>{c.otherName}</span>{c.lastMessageAt && <span className='ds-caption ml-auto shrink-0 text-ds-text-2'>{new Date(c.lastMessageAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}</span>}{c.unreadCount > 0 && <NotificationIndicator count={c.unreadCount} label='unread messages' />}</div>
             <p className='ds-caption'>{messageCategoryLabel(c.category)}{c.pending ? ' · No messages yet' : c.canSend === false ? ' · Connection ended · read only' : ''}</p>
@@ -180,12 +191,13 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
         </div>
       </div>
       <div className={`portal-message-thread min-w-0 ${selected ? '' : 'hidden md:block'}`}>
-        {!selected && <div className='p-6 text-center'><p className='ds-subheading text-ds-primary'>Select a conversation</p><p className='ds-support mt-1'>Connected accounts and eligible drivers appear here, even before the first message.</p></div>}
+        {!selected && <div className='grid h-full min-h-[16rem] place-content-center p-6 text-center'><p className='ds-subheading text-ds-primary'>Select a conversation</p><p className='ds-support mt-1'>Connected accounts and eligible drivers appear here, even before the first message.</p></div>}
         {selected && !demo && threadQuery.isLoading && <p className='ds-support p-4'>Loading…</p>}{selected && threadQuery.isError && <p role='alert' className='ds-support p-4 text-ds-error'>This conversation could not load. Please try again.</p>}
         {selected && thread && <div className='flex h-full flex-col'>
-          <div className='grid min-w-0 items-center gap-2 border-b border-ds-border bg-ds-sky px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]'><div className='min-w-0 basis-full md:flex-1 md:basis-auto'><DsButton variant='ghost' onClick={() => setSelected(null)} className='mb-2 md:hidden'>← Back to conversations</DsButton><h3 className='ds-body break-words font-bold text-ds-primary'>{thread.conversation.otherName}</h3><p className='ds-caption'>{messageCategoryLabel(thread.conversation.category ?? selectedRow?.category)}</p>{thread.conversation.otherMfnId && <p className='ds-support font-mono'>{thread.conversation.otherMfnId}</p>}</div>
+          <div className='grid min-w-0 items-center gap-2 border-b border-ds-border bg-ds-sky px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]'><div className='min-w-0 basis-full md:flex-1 md:basis-auto'><DsButton variant='ghost' onClick={() => setSelected(null)} className='mb-2 md:hidden'>← Back to conversations</DsButton><h3 className='ds-body break-words font-bold text-ds-primary'>{thread.conversation.otherName}</h3><p className='ds-caption'>{messageCategoryLabel(thread.conversation.category ?? selectedRow?.category)}</p>{thread.conversation.otherMfnId && <p className='ds-support font-mono'>{thread.conversation.otherMfnId}</p>}</div>
             {selectedRow?.unreadCount ? <DsButton size='sm' variant='secondary' disabled={reading} onClick={() => selected && onRead([selected])}>Mark as read</DsButton> : null}
             {!readOnly && !driverId(selected) && <DsButton variant='ghost' onClick={() => onToggleArchive(!thread.conversation.archived)} className='shrink-0'>{thread.conversation.archived ? <><ArchiveRestore className='size-3.5' /> Restore</> : <><Archive className='size-3.5' /> Archive</>}</DsButton>}
+            <DsButton variant='ghost' onClick={() => setSelected(null)} className='hidden shrink-0 md:inline-flex'><X className='size-3.5' aria-hidden /> Close</DsButton>
           </div>
           <div className='max-h-[32rem] min-h-[16rem] flex-1 space-y-3 overflow-y-auto px-4 py-3'>{thread.messages.length === 0 && <p className='ds-support'>No messages yet.</p>}{thread.messages.map((m: MessageRow) => { const mine = driverMode ? m.senderWorkspaceId === 'driver-self' : mode === 'portal' && m.senderWorkspaceId === effectiveWorkspaceId; return <div key={m.id} className={`max-w-[32rem] rounded-ds-sm px-3 py-2 ${mine ? 'ml-auto bg-ds-sky' : 'bg-ds-bg'}`}><p className='ds-support font-semibold'>{m.senderFirstName ?? 'Team member'}</p><p className='ds-body whitespace-pre-wrap break-words'>{m.body}</p><p className='ds-support mt-1 text-ds-on-bg/50'>{new Date(m.createdAt).toLocaleString()}</p></div>; })}</div>
           {canCompose && <div className='border-t border-ds-border p-3'><p className='ds-caption mb-2 border-l-2 border-ds-primary bg-ds-sky px-2 py-1 text-ds-primary'>{NOTICE}</p><label htmlFor='wm-reply' className='sr-only'>Reply message</label><div className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2'><textarea id='wm-reply' value={draft} onChange={e => { setDraft(e.target.value.slice(0, 2000)); setSendError(''); retryClient.current = null; }} maxLength={2000} rows={2} placeholder='Write a reply…' aria-describedby={sendError ? 'wm-err' : undefined} className='portal-input min-w-0 min-h-[3rem] resize-y' /><DsButton onClick={onSend} disabled={!draft.trim() || sending} className='shrink-0'><Send className='size-4' aria-hidden />{sending ? 'Sending…' : 'Send'}</DsButton></div>{sendError && <p id='wm-err' role='alert' className='ds-support mt-1 text-ds-error'>{sendError}</p>}<p className='ds-support mt-1 text-right text-ds-on-bg/50'>{draft.length}/2000</p></div>}

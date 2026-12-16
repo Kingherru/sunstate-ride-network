@@ -202,6 +202,8 @@ export type Database = {
       }
       account_relationship_preferences: {
         Row: {
+          default_share_email: boolean
+          default_share_phone: boolean
           person_mfn_id: string | null
           preferred_provider_id: string | null
           referral_name: string | null
@@ -214,6 +216,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          default_share_email?: boolean
+          default_share_phone?: boolean
           person_mfn_id?: string | null
           preferred_provider_id?: string | null
           referral_name?: string | null
@@ -225,6 +229,8 @@ export type Database = {
           workspace_mfn_id?: string | null
         }
         Update: {
+          default_share_email?: boolean
+          default_share_phone?: boolean
           person_mfn_id?: string | null
           preferred_provider_id?: string | null
           referral_name?: string | null
@@ -482,6 +488,52 @@ export type Database = {
           },
           {
             foreignKeyName: "checkout_policy_acceptances_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      connection_contact_sharing: {
+        Row: {
+          connection_id: string
+          share_email: boolean
+          share_phone: boolean
+          source: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          share_email?: boolean
+          share_phone?: boolean
+          source?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          connection_id?: string
+          share_email?: boolean
+          share_phone?: boolean
+          source?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "connection_contact_sharing_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "account_business_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "connection_contact_sharing_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -1310,6 +1362,73 @@ export type Database = {
         }
         Relationships: []
       }
+      driver_conversation_reads: {
+        Row: {
+          conversation_id: string
+          last_read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          last_read_at?: string
+          user_id: string
+        }
+        Update: {
+          conversation_id?: string
+          last_read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_conversation_reads_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "driver_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      driver_conversations: {
+        Row: {
+          created_at: string
+          driver_id: string
+          id: string
+          last_message_at: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          driver_id: string
+          id?: string
+          last_message_at?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          driver_id?: string
+          id?: string
+          last_message_at?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_conversations_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "driver_conversations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       driver_earning_adjustments: {
         Row: {
           amount_cents: number
@@ -1518,6 +1637,45 @@ export type Database = {
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      driver_messages: {
+        Row: {
+          body: string
+          client_id: string
+          conversation_id: string
+          created_at: string
+          id: string
+          sender_kind: string
+          sent_by_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          client_id: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          sender_kind: string
+          sent_by_user_id: string
+        }
+        Update: {
+          body?: string
+          client_id?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          sender_kind?: string
+          sent_by_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "driver_conversations"
             referencedColumns: ["id"]
           },
         ]
@@ -10569,6 +10727,7 @@ export type Database = {
         Args: { _drivers: string[]; _end: string; _start: string }
         Returns: string
       }
+      connection_sharing_view: { Args: { _ws: string }; Returns: Json }
       contractor_admin_configuration: {
         Args: { _action: string; _details: Json }
         Returns: undefined
@@ -10685,8 +10844,40 @@ export type Database = {
           zone_id: string
         }[]
       }
+      driver_conversation_messages: {
+        Args: { _conversation: string }
+        Returns: {
+          body: string
+          created_at: string
+          id: string
+          sender_kind: string
+          sender_name: string
+        }[]
+      }
+      driver_conversation_side: {
+        Args: { _conversation: string }
+        Returns: string
+      }
+      driver_messaging_inbox: {
+        Args: { _ws?: string }
+        Returns: {
+          can_send: boolean
+          category: string
+          conversation_id: string
+          driver_id: string
+          last_message: string
+          last_message_at: string
+          other_name: string
+          unread_count: number
+          workspace_id: string
+        }[]
+      }
       driver_on_vacation: {
         Args: { _driver_id: string; _on?: string }
+        Returns: boolean
+      }
+      driver_relationship_active: {
+        Args: { _driver: string; _ws: string }
         Returns: boolean
       }
       driver_verified_identity_matches: {
@@ -11167,6 +11358,10 @@ export type Database = {
         Args: { _ids?: string[] }
         Returns: number
       }
+      mark_driver_conversation_read: {
+        Args: { _conversation: string }
+        Returns: undefined
+      }
       mark_offers_read: { Args: { _items: Json }; Returns: undefined }
       matching_pilot_config: { Args: Record<PropertyKey, never>; Returns: Json }
       move_to_dlq: {
@@ -11186,6 +11381,30 @@ export type Database = {
       my_confirmed_usual_provider: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      my_driver_connection_invitations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          driver_name: string
+          employment_type: string
+          id: string
+          invited_at: string
+          provider_name: string
+          provider_workspace_id: string
+        }[]
+      }
+      my_driver_connections: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          basis: string
+          contractor_workspace_id: string
+          driver_id: string
+          employment_type: string
+          link_id: string
+          provider_name: string
+          provider_workspace_id: string
+          status: string
+        }[]
       }
       my_driver_earnings: {
         Args: Record<PropertyKey, never>
@@ -11609,6 +11828,10 @@ export type Database = {
         Returns: Json
       }
       open_dispatch_thread: { Args: { _zone_id?: string }; Returns: string }
+      open_driver_conversation: {
+        Args: { _driver: string; _ws: string }
+        Returns: string
+      }
       open_zone_manager_thread: { Args: { _zone_id: string }; Returns: string }
       operating_area_of: {
         Args: { _ws: string }
@@ -12269,6 +12492,15 @@ export type Database = {
         Args: { _columns: string[]; _format: string; _ids: string[] }
         Returns: Json
       }
+      send_driver_message: {
+        Args: {
+          _body: string
+          _client_id: string
+          _conversation: string
+          _sender_side?: string
+        }
+        Returns: string
+      }
       set_booking_leg_payout: {
         Args: { _cents: number; _kind: string; _leg: string }
         Returns: Json
@@ -12289,6 +12521,19 @@ export type Database = {
           _enabled: boolean
           _ws: string
         }
+        Returns: undefined
+      }
+      set_connection_contact_sharing: {
+        Args: {
+          _connection: string
+          _email: boolean
+          _phone: boolean
+          _ws: string
+        }
+        Returns: undefined
+      }
+      set_connection_sharing_defaults: {
+        Args: { _email: boolean; _phone: boolean; _ws: string }
         Returns: undefined
       }
       set_driver_assignment_email: {

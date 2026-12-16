@@ -18,7 +18,7 @@ import { getAccountConnections, manageConnectionInvitation } from '@/lib/account
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-function useWorkspaceId(): string | undefined { const preview = usePortalPreview(); const { access } = useRouteContext({ strict: false }) as any; return preview.active ? 'preview-ws' : access?.primary?.id; }
+export function useWorkspaceId(): string | undefined { const preview = usePortalPreview(); const { access } = useRouteContext({ strict: false }) as any; return preview.active ? 'preview-ws' : access?.primary?.id; }
 
 /** Referrals whose every referred leg is completed, each listed once, newest first. */
 export function CompletedReferrals() {

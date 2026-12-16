@@ -217,7 +217,7 @@ export const getMessagingUnreadCount = createServerFn({ method: "GET" })
     const {data:messages,error}=await query;
     if(error)throw new Error('Unread messages unavailable.');
     let total=(messages??[]).filter(m=>unreadAfter(m.created_at,readMap.get(`convo:${m.conversation_id}`)??m.read_at)).length;
-    if(!admin)for(const ws of permitted){const {data:rows,error:driverError}=await (context.supabase as any).rpc('driver_messaging_inbox',{_ws:ws});if(driverError)throw new Error('Driver unread messages unavailable.');total+=(rows??[]).reduce((n:number,r:any)=>n+(r.unread_count??0),0);}
+    if(!admin)for(const ws of permitted){const {data:rows,error:driverError}=await (context.supabase as any).rpc('driver_messaging_inbox',{_ws:ws});if(driverError){console.error('driver unread unavailable; business unread still counted',driverError.message);continue;}total+=(rows??[]).reduce((n:number,r:any)=>n+(r.unread_count??0),0);}
     return total;
 
   });

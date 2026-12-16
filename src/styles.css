@@ -1265,3 +1265,8 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .portal-column-move { min-width: 1.5rem; min-height: 1.5rem; border: 1px solid var(--ds-border); border-radius: 3px; background: var(--ds-surface); color: var(--ds-primary); line-height: 1; cursor: pointer; }
 .portal-column-move:hover { background: var(--ds-sky); }
 .theme-portal :is(.portal-column-sort, .portal-column-move):focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
+
+/* Messaging toolbar: New Message, Mark All as Read, category and search together above the list. */
+.theme-portal .portal-message-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; min-width: 0; }
+.theme-portal .portal-message-toolbar > :is(select, .portal-search, div:not(.portal-search)) { grid-column: 1 / -1; min-width: 0; }
+.theme-portal .portal-message-toolbar > button { width: 100%; justify-content: center; }

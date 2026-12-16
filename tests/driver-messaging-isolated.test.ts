@@ -49,7 +49,10 @@ beforeAll(async () => {
     CREATE FUNCTION accepted_connection_notices() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NEW;END$$;
     CREATE TRIGGER accepted_connection_notices AFTER INSERT OR UPDATE OF active ON account_business_connections FOR EACH ROW EXECUTE FUNCTION accepted_connection_notices();
   `);
-  await db.exec(readFileSync('docs/unapplied-migrations/20261212_connections_pass20_messaging_v2.sql', 'utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0181_driver_provider_messaging.sql', 'utf8'));
+  // New-connection notices are still staged, not applied: only their own tests below use this part.
+  const staged = readFileSync('docs/unapplied-migrations/20261212_connections_pass20_messaging_v2.sql', 'utf8');
+  await db.exec(staged.slice(staged.indexOf('CREATE FUNCTION public.notify_driver_connection')));
 });
 afterAll(() => db.close());
 
@@ -65,8 +68,20 @@ it('auto-lists active W2 recipients, opens twice, dedupes retry and persists sen
   expect((await db.query('SELECT count(*)::int n FROM driver_messages')).rows[0]?.n).toBe(1);
   expect((await driverThread(context(providerUser), provider, first.conversationId)).messages[0]).toMatchObject({ body: 'Synthetic hello' });
   expect((await driverInbox(context(providerUser), provider)).find(r => r.conversation_id === first.conversationId)?.unread_count).toBe(1);
+  // unread rises for the recipient only, and another provider or stranger sees nothing of it
+  expect((await driverInbox(context(driverUser), null)).find(r => r.conversation_id === first.conversationId)?.unread_count).toBe(0);
+  expect((await driverInbox(context(otherUser), otherProvider)).some(r => r.driver_id === w2Driver)).toBe(false);
+  await expect(driverInbox(context(stranger), provider)).rejects.toThrow('unavailable');
+  await expect(markDriverRead(context(stranger), first.conversationId)).rejects.toThrow();
   await markDriverRead(context(providerUser), first.conversationId);
   expect((await driverInbox(context(providerUser), provider)).find(r => r.conversation_id === first.conversationId)?.unread_count).toBe(0);
+  // a reply raises the driver's unread, and the driver's own read clears only the driver's count, persisting across reloads
+  await sendDriver(context(providerUser), first.conversationId, 'Synthetic reply', '00000000-0000-4000-d000-00000000000a', provider);
+  expect((await driverInbox(context(driverUser), null)).find(r => r.conversation_id === first.conversationId)?.unread_count).toBe(1);
+  expect((await driverInbox(context(providerUser), provider)).find(r => r.conversation_id === first.conversationId)?.unread_count).toBe(0);
+  await markDriverRead(context(driverUser), first.conversationId);
+  expect((await driverInbox(context(driverUser), null)).find(r => r.conversation_id === first.conversationId)?.unread_count).toBe(0);
+  expect((await driverThread(context(driverUser), null, first.conversationId)).messages.map((m: any) => m.body)).toEqual(['Synthetic hello', 'Synthetic reply']);
 });
 
 it('creates exactly one New connection notice per recipient, separate from chat unread counts', async () => {
@@ -105,8 +120,8 @@ it('keeps W2 history readable after employment revocation but rejects both sende
   await db.query("UPDATE driver_account_links SET status='revoked' WHERE id=$1", [w2Link]);
   await expect(sendDriver(context(driverUser), id, 'After revocation', '00000000-0000-4000-d000-000000000005')).rejects.toThrow('ended');
   await expect(sendDriver(context(providerUser), id, 'After revocation', '00000000-0000-4000-d000-000000000006', provider)).rejects.toThrow('ended');
-  expect((await driverThread(context(driverUser), null, id)).messages).toHaveLength(1);
-  expect((await driverThread(context(providerUser), provider, id)).messages).toHaveLength(1);
+  expect((await driverThread(context(driverUser), null, id)).messages).toHaveLength(2);
+  expect((await driverThread(context(providerUser), provider, id)).messages).toHaveLength(2);
   expect((await driverThread(context(stranger), null, id)).ok).toBe(false);
   await expect(driverInbox(context(otherUser), provider)).rejects.toThrow('unavailable');
   await expect(sendDriver(context(otherUser), id, 'Cross provider', '00000000-0000-4000-d000-000000000007')).rejects.toThrow('Could not send');

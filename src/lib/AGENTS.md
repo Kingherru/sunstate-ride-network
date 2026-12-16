@@ -45,3 +45,5 @@
 
 - New Message lookup/start is server-limited to active accepted account_business_connections; email/phone match exactly; reuses find_or_create_workspace_conversation. Why: no enumeration.
 - Booking save/referral preparation computes ordered per-leg driving miles server-side via Google Maps, bounded to 12 legs with saved-route reuse; service-only store_trip_leg_miles compares locked address snapshots and never changes fares or historical mileage. Why: stale route results cannot overwrite edits or silently change financial evidence.
+- Connection contact sharing is per side per connection (connection_contact_sharing) with account defaults copied only when a connection is accepted; reads go through connection_sharing_view as the signed-in user. Why: defaults never rewrite existing choices and the recipient only receives what the other side switched on.
+- Driver/provider chat is a separate source from business conversations; unread counts and recipient lists must tolerate one source failing. Why: a secondary inbox error must not blank healthy messages.

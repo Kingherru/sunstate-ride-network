@@ -12,9 +12,10 @@ export const listMessagingRecipients = createServerFn({ method: 'POST' }).middle
     const { connectedCandidates } = await import('./messaging-connections.server');
     const businesses = await connectedCandidates(supabaseAdmin, data.workspaceId);
     const { data: drivers, error } = await (context.supabase as any).rpc('driver_messaging_inbox', { _ws: data.workspaceId });
-    if (error) throw new Error('Connected recipients are unavailable.');
+    // A failed driver source must not hide healthy business recipients; the driver inbox reports its own error.
+    if (error) console.error('driver_messaging_inbox failed for recipients', error.message);
     return [
       ...businesses.map((b: any) => ({ key: `business:${b.workspaceId}`, kind: 'business' as const, targetWorkspaceId: b.workspaceId, name: b.displayName, category: b.category })),
-      ...(drivers ?? []).filter((d: any) => d.can_send).map((d: any) => ({ key: `driver:${d.workspace_id}:${d.driver_id}`, kind: 'driver' as const, targetWorkspaceId: d.workspace_id, driverId: d.driver_id, name: d.other_name, category: d.category })),
+      ...(error ? [] : drivers ?? []).filter((d: any) => d.can_send).map((d: any) => ({ key: `driver:${d.workspace_id}:${d.driver_id}`, kind: 'driver' as const, targetWorkspaceId: d.workspace_id, driverId: d.driver_id, name: d.other_name, category: d.category })),
     ];
   });
