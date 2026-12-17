@@ -10,11 +10,21 @@ export const DRIVER_DEMO: DriverPortalData = {
     { id: 'demo-l2', trip_id: 'demo-t1', leg_key: 'return', leg_date: '2026-12-09', start_time: '13:00:00', end_time: '14:00:00', status: 'scheduled', completed_at: null, payout_cents: 3000, payout_kind: 'w9', from_address: '200 Clinic Way', from_city: 'Tampa', to_address: '100 Sample St', to_city: 'Tampa', patient: 'Alex D.', provider_name: 'Gulf Coast Transport', driver_id: 'demo-driver' },
   ],
 };
+/** Approved illustration week Dec 7–13, 2026: one Round Trip (2 legs, $75) and one One Way ($45) = 3 completed legs, $120. Neighbouring and older rows sit outside that week. */
+const paid = (id: string, trip: string, key: string, day: string, cents: number, assignment: string) => ({ id, trip_id: trip, leg_key: key, leg_date: day, status: 'completed' as const, completed_at: `${day}T15:00:00Z`, payout_cents: cents, provider_name: 'Gulf Coast Transport', driver_id: 'demo-driver', assignment });
+export const DRIVER_DEMO_EARNINGS = [
+  paid('demo-e-old', 'demo-t-old', 'outbound', '2026-11-12', 4000, 'One Way'),
+  paid('demo-e-prev', 'demo-t-prev', 'outbound', '2026-12-06', 2500, 'One Way'),
+  paid('demo-e-rt-out', 'demo-t-rt', 'outbound', '2026-12-08', 4500, 'Round Trip'),
+  paid('demo-e-rt-ret', 'demo-t-rt', 'return', '2026-12-08', 3000, 'Round Trip'),
+  paid('demo-e-ow', 'demo-t-ow', 'outbound', '2026-12-10', 4500, 'One Way'),
+  paid('demo-e-next', 'demo-t-next', 'outbound', '2026-12-14', 3000, 'One Way'),
+];
 /** Dates are set at render time, so Today is meaningful without a fixed preview clock. */
 export function driverDemo(today: string): DriverPortalData {
   const sample = DRIVER_DEMO.legs[1];
   if (!sample) return DRIVER_DEMO;
-  return { ...DRIVER_DEMO, earnings: DRIVER_DEMO.legs,
+  return { ...DRIVER_DEMO, earnings: DRIVER_DEMO_EARNINGS, adjustments: [],
     legs: [
       { ...sample, id: 'demo-today-out', leg_key: 'outbound', leg_date: today, start_time: '08:00:00', from_address: '100 Sample St', to_address: '200 Clinic Way', patient_first_name: 'Alex', patient_last_name: 'Demo', offer_id: 'demo-offer-out', response_required: true, response_status: 'pending', payout_cents: 4500 },
       { ...sample, id: 'demo-today-return', leg_date: today, patient_first_name: 'Alex', patient_last_name: 'Demo', offer_id: 'demo-offer-return', response_required: true, response_status: 'accepted' },

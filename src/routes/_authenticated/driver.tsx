@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { DriverShell, useDriverTab } from '@/components/driver/DriverShell';
 import { DriverPortalView } from '@/components/driver/DriverPortalView';
-import { acceptDriverInvitation, getMyDriverPortal, getMyDriverEarnings, getMyDriverConnections, getMyDriverConnectionInvitations, saveMyDriverSettings, revokeDriverAccount, respondToDriverLeg } from '@/lib/driver-portal.functions';
+import { acceptDriverInvitation, getMyDriverPortal, getMyDriverEarnings, getMyDriverAdjustments, getMyDriverConnections, getMyDriverConnectionInvitations, saveMyDriverSettings, revokeDriverAccount, respondToDriverLeg } from '@/lib/driver-portal.functions';
 import { calendarRange, todayLocal } from '@/lib/driver-portal';
 import { getMyW2Pay } from '@/lib/driver-pay.functions';
 import { listDriverMessaging } from '@/lib/driver-messaging.functions';
@@ -29,12 +29,14 @@ function DriverPortalPage() {
   const messagingUnread = (inbox.data ?? []).reduce((n, r) => n + (r.unread_count ?? 0), 0);
   const w2 = useQuery({ queryKey: ['driver-earnings', 'w2'], queryFn: () => w2Fn(), enabled: tab === 'earnings', refetchOnWindowFocus: true });
   const pay = useQuery({ queryKey: ['driver-earnings'], queryFn: () => earnings(), enabled: tab === 'earnings', refetchOnWindowFocus: true, refetchInterval: 60000 });
+  const adjustmentsFn = useServerFn(getMyDriverAdjustments);
+  const adjustments = useQuery({ queryKey: ['driver-earnings', 'adjustments'], queryFn: () => adjustmentsFn(), enabled: tab === 'earnings', refetchOnWindowFocus: true });
   const act = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); try { await f(); toast.success(ok); await Promise.all([qc.invalidateQueries({ queryKey: ['driver-portal'] }), qc.invalidateQueries({ queryKey: ['driver-earnings'] }), qc.invalidateQueries({ queryKey: ['driver-connections'] }), qc.invalidateQueries({ queryKey: ['driver-connection-invitations'] }), qc.invalidateQueries({ queryKey: ['drivers'] }), qc.invalidateQueries({ queryKey: ['portal-preferences'] }), qc.invalidateQueries({ queryKey: ['my-drivers'] }), qc.invalidateQueries({ queryKey: ['schedule-legs'] }), qc.invalidateQueries({ queryKey: ['personal-settings'] })]); } catch (e) { toast.error(e instanceof Error ? e.message : 'Not saved.'); throw e; } finally { setBusy(false); } };
   return <DriverShell messagingUnread={messagingUnread} providerName={q.data?.profiles.map(p => p.provider_name).filter(Boolean).join(' · ')}>
     <h1 className="sr-only">Driver Portal</h1>
     {q.isLoading && <p role="status">Loading…</p>}
-    {(q.isError || (tab === 'earnings' && pay.isError) || (tab === 'connections' && (connections.isError || connectionInvites.isError))) && <p role="alert">Your driver information is unavailable right now.</p>}
-    {q.data && !q.isError && <DriverPortalView data={{ ...q.data, ...(connectionInvites.data ? { invites: connectionInvites.data } : {}), earnings: pay.data ?? [], ...(connections.data ? { connections: connections.data } : {}), ...(w2.data ? { w2: w2.data } : {}) }} busy={busy} loading={q.isFetching} earningsLoading={pay.isLoading} onRangeChange={changeRange}
+    {(q.isError || (tab === 'earnings' && (pay.isError || adjustments.isError)) || (tab === 'connections' && (connections.isError || connectionInvites.isError))) && <p role="alert">Your driver information is unavailable right now.</p>}
+    {q.data && !q.isError && <DriverPortalView data={{ ...q.data, ...(connectionInvites.data ? { invites: connectionInvites.data } : {}), earnings: pay.data ?? [], adjustments: adjustments.data ?? [], ...(connections.data ? { connections: connections.data } : {}), ...(w2.data ? { w2: w2.data } : {}) }} busy={busy} loading={q.isFetching} earningsLoading={pay.isLoading || adjustments.isLoading} onRangeChange={changeRange}
       onRespond={(offerId, accept) => { void act(() => respond({ data: { offerId, accept } }), accept ? 'Leg accepted.' : 'Leg declined and returned to the provider.').catch(() => {}); }}
       onSave={data => act(() => save({ data }), 'Driver settings saved.')}
       onAccept={id => { void act(() => accept({ data: { id } }), 'Connected to the provider.').catch(() => {}); }}

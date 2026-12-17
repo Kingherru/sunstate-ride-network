@@ -68,6 +68,9 @@ function settlement(n: number, o: Partial<SettlementRow> & { payout: number }): 
     sender_total_due_cents: o.payout + nf + proc, currency: "usd", completed_at: iso(-2 * H), review_window_ends_at: null, payment_deadline_at: null,
     payment_succeeded_at: null, verification_tier_snapshot: null, hold_days: null, release_eligible_at: null, dispute_opened_at: null, dispute_resolved_at: null,
     transferred: false, paid_out: false, stripe_environment: "sandbox", state: "under_review", created_at: iso(-3 * D),
+    counterparty_name: o.side === "sender" ? "Gulfside Rides (Demo)" : "Bayview Medical Transport (Demo)", counterparty_account_type: "provider", counterparty_organization_type: "transportation_provider",
+    counterparty_mfn_id: o.side === "sender" ? (o.receiver_workspace_mfn_id ?? "MFN-A-DEMO12") : "MFN-A-DEMO11",
+    accepted_amount_cents: o.payout, posted_amount_cents: o.payout, agreement_kind: "referral", listing_code: null, awarded_legs: [1, 2], settlement_count: 1,
     events: [{ event_type: "referral_accepted", actor_mfn_id: "MFN-P-DEMO01", created_at: iso(-3 * D) }, { event_type: "completion_confirmed", actor_mfn_id: "MFN-P-DEMO02", created_at: iso(-2 * H) }],
     ...o,
   } as SettlementRow;
@@ -82,6 +85,11 @@ export const DEMO_SETTLEMENTS: SettlementRow[] = [
   settlement(7, { payout: 11000, state: "held", payment_succeeded_at: iso(-20 * D), verification_tier_snapshot: "super_verified", hold_days: 4, release_eligible_at: iso(-16 * D), transferred: true, paid_out: true, payout_status: "paid" }),
   settlement(8, { payout: 5600, state: "disputed", dispute_opened_at: iso(-5 * H) }),
   settlement(9, { payout: 4300, state: "failed" }),
+  // Approved illustration: $124 return-only accepted as posted, and a poster-confirmed $138 counter for original legs 2 and 4.
+  settlement(10, { payout: 12400, state: "pending_completion", completed_at: null, agreement_kind: "posted", listing_code: "MKT-DEMO-01", awarded_legs: [2], created_at: iso(-1 * D) }),
+  settlement(11, { payout: 13800, side: "sender", sender_workspace_mfn_id: "MFN-A-DEMO00", receiver_workspace_mfn_id: "MFN-A-DEMO12", state: "pending_completion", completed_at: null, agreement_kind: "counter", posted_amount_cents: 12400, listing_code: "MKT-DEMO-10", awarded_legs: [2, 4], created_at: iso(-1 * D) }),
+  // Legacy record with no stored award details.
+  settlement(12, { payout: 5200, state: "held", payment_succeeded_at: iso(-30 * D), hold_days: 10, release_eligible_at: iso(-20 * D), created_at: iso(-40 * D), counterparty_name: null, counterparty_account_type: null, counterparty_mfn_id: null, sender_workspace_mfn_id: null, accepted_amount_cents: null, posted_amount_cents: null, awarded_legs: null, settlement_count: null }),
 ];
 
 export const DEMO_NETWORK_PAYMENTS: NetworkPaymentRow[] = [

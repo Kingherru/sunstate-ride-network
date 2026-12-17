@@ -1317,6 +1317,13 @@
       "when": 1797462569032,
       "tag": "0187_marketplace_award",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797546325236,
+      "tag": "0188_earnings_reconciliation_and_driver_detail",
+      "breakpoints": true
     }
   ]
 }

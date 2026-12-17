@@ -46,3 +46,19 @@ export function connectState(a: { status?: string | null; payouts_enabled?: bool
 
 /** Connect webhook events Pass 3O-B must subscribe to (not enabled in this pass). */
 export const PASS_3OB_CONNECT_EVENTS = ['account.updated', 'payment_intent.succeeded', 'payment_intent.payment_failed', 'payment_intent.canceled', 'charge.refunded', 'charge.dispute.created', 'charge.dispute.closed', 'transfer.created', 'transfer.reversed', 'payout.paid', 'payout.failed'] as const;
+
+/** Accepted award vs the settlement's agreed referral amount, in integer cents. Fees, charges and transfers are separate figures and never enter this. */
+export const NOT_RECORDED = 'Not recorded';
+export function settlementReconciliation(r: { accepted_amount_cents?: number | null; receiver_payout_cents: number; posted_amount_cents?: number | null; agreement_kind?: string | null; awarded_legs?: number[] | null; settlement_count?: number | null; side: string }) {
+  const accepted = Number.isInteger(r.accepted_amount_cents) ? (r.accepted_amount_cents as number) : null;
+  const legs = Array.isArray(r.awarded_legs) && r.awarded_legs.length ? r.awarded_legs : null;
+  const usd = (c: number) => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
+  return {
+    acceptedCents: accepted, settlementCents: r.receiver_payout_cents,
+    differenceCents: accepted == null ? null : accepted - r.receiver_payout_cents,
+    direction: r.side === 'receiver' ? 'Received' : r.side === 'sender' ? 'Sent' : NOT_RECORDED,
+    legsLabel: legs ? `Leg${legs.length === 1 ? '' : 's'} ${legs.join(', ')}` : NOT_RECORDED,
+    agreedLabel: accepted == null ? NOT_RECORDED : r.agreement_kind === 'counter' ? `Counteroffer ${usd(accepted)} confirmed${r.posted_amount_cents != null ? ` (posted ${usd(r.posted_amount_cents)})` : ''}` : r.agreement_kind === 'posted' ? `Posted total ${usd(accepted)} accepted` : `Referral offer ${usd(accepted)} accepted`,
+    recordCount: r.settlement_count ?? null,
+  };
+}

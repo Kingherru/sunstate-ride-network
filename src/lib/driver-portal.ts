@@ -7,7 +7,8 @@ export type DriverProfile = { driver_id: string; provider_name: string | null; a
 export type DriverConnection = { driver_id: string; provider_workspace_id: string; provider_name: string | null; employment_type: string | null; link_id: string; status: 'active' | 'connection_required'; basis: string; contractor_workspace_id: string | null };
 export type Period = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type CalendarView = 'day' | 'week' | 'month';
-export type DriverEarning = Pick<DriverLeg, 'id' | 'leg_date' | 'status' | 'completed_at' | 'payout_cents' | 'provider_name' | 'driver_id'>;
+export type DriverEarning = Pick<DriverLeg, 'id' | 'leg_date' | 'status' | 'completed_at' | 'payout_cents' | 'provider_name' | 'driver_id'> & { trip_id?: string | null; leg_key?: string | null; assignment?: string | null };
+export type DriverAdjustment = { id: string; driver_id: string; applied_on: string; amount_cents: number; provider_name?: string | null };
 export type DriverSettings = { first_name: string; last_name: string; phone: string; email: string | null; pending_email: string | null; clock: '12' | '24'; home_address: string; home_city: string; home_state: string; home_zip: string };
 /** Calendar navigation uses date-only arithmetic, not UTC conversion of the driver's local day. */
 export function todayLocal(now = new Date()): string {
@@ -59,3 +60,48 @@ export function workingDays(availability: any): { day: string; hours: string }[]
   return DAY_NAMES.map((day, i) => { const s = availability?.days?.[String(i)]; return { day, hours: !s || s.off ? 'Off' : `${s.start ?? '09:00'}–${s.end ?? '17:00'}` }; });
 }
 export const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+
+/* ---------- Earnings for one selected period (screen and PDF share this) ---------- */
+export type EarningsEntry = { id: string; day: string; cents: number; kind: 'leg' | 'hours'; minutes?: number; overtimeMinutes?: number };
+export type EarningsRow = { key: string; day: string; assignment: string; legs: number; minutes: number; overtimeMinutes: number; adjustmentCents: number; payCents: number };
+export type EarningsReport = { period: Period; from: string; to: string; caption: string; rows: EarningsRow[]; totals: { legs: number; minutes: number; overtimeMinutes: number; adjustmentCents: number; payCents: number } };
+const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(`${day}T12:00:00Z`));
+/** Same boundaries as periodKey: weeks run Monday–Sunday, months and years are calendar. */
+export function earningsPeriod(day: string, p: Period): { from: string; to: string; caption: string } {
+  if (p === 'daily') return { from: day, to: day, caption: fmt(day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) };
+  if (p === 'weekly') { const from = periodKey(day, 'weekly'), to = shiftDay(from, 6); return { from, to, caption: `${fmt(from, { month: 'short', day: 'numeric' })} – ${fmt(to, { month: 'short', day: 'numeric', year: 'numeric' })}` }; }
+  if (p === 'monthly') { const r = calendarRange(day, 'month'); return { ...r, caption: fmt(r.from, { month: 'long', year: 'numeric' }) }; }
+  const y = day.slice(0, 4); return { from: `${y}-01-01`, to: `${y}-12-31`, caption: y };
+}
+export function stepEarningsPeriod(day: string, p: Period, direction: number): string {
+  if (p === 'yearly') return `${Number(day.slice(0, 4)) + direction}-01-01`;
+  return navigateCalendar(day, p === 'daily' ? 'day' : p === 'weekly' ? 'week' : 'month', direction);
+}
+/** One row per service date and assignment; approved hours and adjustments are their own rows. Every entry counts once. */
+export function driverEarningsReport(entries: EarningsEntry[], legs: DriverEarning[], adjustments: DriverAdjustment[], p: Period, day: string): EarningsReport {
+  const { from, to, caption } = earningsPeriod(day, p), inside = (d: string) => d >= from && d <= to;
+  const byId = new Map(legs.map(l => [l.id, l])), rows = new Map<string, EarningsRow>(), seen = new Set<string>();
+  const row = (key: string, d: string, assignment: string) => { let r = rows.get(key); if (!r) { r = { key, day: d, assignment, legs: 0, minutes: 0, overtimeMinutes: 0, adjustmentCents: 0, payCents: 0 }; rows.set(key, r); } return r; };
+  for (const e of entries) {
+    if (!inside(e.day) || seen.has(e.id)) continue; seen.add(e.id);
+    if (e.kind === 'hours') { const r = row(`${e.day}|2|${e.id}`, e.day, 'Approved hours'); r.minutes += e.minutes ?? 0; r.overtimeMinutes += e.overtimeMinutes ?? 0; r.payCents += e.cents; continue; }
+    const l = byId.get(e.id), r = row(`${e.day}|1|${l?.trip_id ?? e.id}`, e.day, l?.assignment ?? 'Not recorded'); r.legs += 1; r.payCents += e.cents;
+  }
+  for (const a of adjustments) {
+    if (!inside(a.applied_on) || seen.has(`adj:${a.id}`)) continue; seen.add(`adj:${a.id}`);
+    const r = row(`${a.applied_on}|3|${a.id}`, a.applied_on, 'Approved adjustment'); r.adjustmentCents += a.amount_cents; r.payCents += a.amount_cents;
+  }
+  const list = [...rows.values()].sort((a, b) => a.key.localeCompare(b.key));
+  return { period: p, from, to, caption, rows: list, totals: list.reduce((t, r) => ({ legs: t.legs + r.legs, minutes: t.minutes + r.minutes, overtimeMinutes: t.overtimeMinutes + r.overtimeMinutes, adjustmentCents: t.adjustmentCents + r.adjustmentCents, payCents: t.payCents + r.payCents }), { legs: 0, minutes: 0, overtimeMinutes: 0, adjustmentCents: 0, payCents: 0 }) };
+}
+export const signedMoney = (c: number) => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
+export const hoursText = (minutes: number, overtime = 0) => minutes ? `${(minutes / 60).toFixed(2)}${overtime ? ` (${(overtime / 60).toFixed(2)} OT)` : ''}` : '—';
+export const serviceDate = (day: string) => `${day.slice(5, 7)}/${day.slice(8, 10)}/${day.slice(2, 4)}`;
+/** The exact cells the screen and the PDF both print. */
+export function earningsCells(report: EarningsReport): { head: string[]; body: string[][]; foot: string[] } {
+  return {
+    head: ['Service date', 'Assignment', 'Completed legs', 'Approved hours', 'Adjustment', 'Driver pay'],
+    body: report.rows.map(r => [serviceDate(r.day), r.assignment, r.legs ? String(r.legs) : '—', hoursText(r.minutes, r.overtimeMinutes), r.adjustmentCents ? signedMoney(r.adjustmentCents) : '—', signedMoney(r.payCents)]),
+    foot: ['Period total', '', String(report.totals.legs), hoursText(report.totals.minutes, report.totals.overtimeMinutes), report.totals.adjustmentCents ? signedMoney(report.totals.adjustmentCents) : '—', signedMoney(report.totals.payCents)],
+  };
+}

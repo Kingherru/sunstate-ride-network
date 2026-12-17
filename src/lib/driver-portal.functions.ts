@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning, DriverConnection } from './driver-portal';
+import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning, DriverConnection, DriverAdjustment } from './driver-portal';
 import { readDriverPages } from './driver-read';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), id = z.object({ id: z.string().uuid() }).strict();
 const rpc = async (c: any, fn: string, args?: Record<string, unknown>) => { const { data, error } = await c.supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
@@ -23,7 +23,10 @@ export const getMyDriverConnections = createServerFn({ method: 'GET' }).middlewa
 export const getMyDriverConnectionInvitations = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .handler(async ({ context }) => ((await rpc(context, 'my_driver_connection_invitations')) ?? []) as { id: string; provider_workspace_id: string; provider_name: string | null; driver_name: string; invited_at: string; employment_type: string | null }[]);
 export const getMyDriverEarnings = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => paged<DriverEarning>(context, 'my_driver_earnings', 'completed_at'));
+  .handler(async ({ context }) => paged<DriverEarning>(context, 'my_driver_earnings_detail', 'completed_at'));
+/** The signed-in driver's own recorded adjustments (date and amount only). */
+export const getMyDriverAdjustments = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => paged<DriverAdjustment>(context, 'my_driver_adjustments', 'applied_on'));
 export const respondToDriverLeg = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ offerId: z.string().uuid(), accept: z.boolean() }).strict().parse(i))
   .handler(async ({ data, context }) => rpc(context, 'respond_to_driver_leg', { _offer: data.offerId, _accept: data.accept }) as Promise<{ ok: boolean; already: boolean; status: 'accepted' | 'declined' }>);

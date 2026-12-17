@@ -11751,6 +11751,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      my_driver_adjustments: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amount_cents: number
+          applied_on: string
+          driver_id: string
+          id: string
+          provider_name: string
+        }[]
+      }
       my_driver_connection_invitations: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -11785,6 +11795,21 @@ export type Database = {
           payout_cents: number
           provider_name: string
           status: string
+        }[]
+      }
+      my_driver_earnings_detail: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          assignment: string
+          completed_at: string
+          driver_id: string
+          id: string
+          leg_date: string
+          leg_key: string
+          payout_cents: number
+          provider_name: string
+          status: string
+          trip_id: string
         }[]
       }
       my_driver_invitations: {

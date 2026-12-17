@@ -12,6 +12,10 @@ export type SettlementRow = {
   transferred: boolean; paid_out: boolean; stripe_environment: string; state: string; created_at: string;
   payout_status?: string | null; transfer_status?: string | null; completion_confirmed_at?: string | null; refunded_at?: string | null; attempt_status?: string | null;
   events: { event_type: string; actor_mfn_id: string | null; created_at: string }[];
+  /** Derived server-side from this settlement's own parties and award; absent or null on legacy records. */
+  counterparty_name?: string | null; counterparty_account_type?: string | null; counterparty_organization_type?: string | null; counterparty_mfn_id?: string | null;
+  accepted_amount_cents?: number | null; posted_amount_cents?: number | null; agreement_kind?: 'posted' | 'counter' | 'referral' | null; listing_code?: string | null;
+  awarded_legs?: number[] | null; settlement_count?: number | null;
 };
 
 export const listSettlements = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {

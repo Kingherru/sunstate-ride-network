@@ -1,6 +1,7 @@
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { build, fn, id, A, B, C, UA, UB, UC, T, OUT, RET, DA, DC } from './fixtures/directed-referrals';
+import { settlementReconciliation } from '../src/lib/network-settlement-rules';
 import { readMarketplace, postMarketplaceListing, withdrawMarketplaceListing, saveMarketplaceRadius, readMarketplaceListing, readMarketplaceActivity, respondToMarketplaceListing, decideMarketplaceResponse, requestMarketplaceConnection } from '../src/lib/marketplace.server';
 
 /**
@@ -200,6 +201,31 @@ describe(`Marketplace responses and award (${PG_URL ? 'PostgreSQL, independent s
     const done = await awardRecords(T);
     expect(done.settlements).toEqual([{ receiver_payout_cents: 12400, receiver_workspace_id: C, sender_workspace_id: A, state: 'under_review' }]);
     expect((await legsOf(T)).map(l => l.status)).toEqual(['scheduled', 'completed']);
+  });
+
+  it('Pass 5: each award reconciles to exactly one settlement with the awarded original legs, the agreed amount and a $0.00 difference, for both parties and nobody else', async () => {
+    await db.exec(`ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS organization_type text, ADD COLUMN IF NOT EXISTS legal_business_name text;
+      ALTER TABLE network_settlements ADD COLUMN IF NOT EXISTS mfn_id text, ADD COLUMN IF NOT EXISTS source_mfn_id text, ADD COLUMN IF NOT EXISTS sender_workspace_mfn_id text, ADD COLUMN IF NOT EXISTS receiver_workspace_mfn_id text, ADD COLUMN IF NOT EXISTS network_fee_cents int, ADD COLUMN IF NOT EXISTS processing_fee_cents int, ADD COLUMN IF NOT EXISTS processing_fee_rule text, ADD COLUMN IF NOT EXISTS sender_total_due_cents int, ADD COLUMN IF NOT EXISTS currency text, ADD COLUMN IF NOT EXISTS completed_at timestamptz, ADD COLUMN IF NOT EXISTS review_window_ends_at timestamptz, ADD COLUMN IF NOT EXISTS payment_deadline_at timestamptz, ADD COLUMN IF NOT EXISTS payment_succeeded_at timestamptz, ADD COLUMN IF NOT EXISTS verification_tier_snapshot text, ADD COLUMN IF NOT EXISTS hold_days int, ADD COLUMN IF NOT EXISTS release_eligible_at timestamptz, ADD COLUMN IF NOT EXISTS dispute_opened_at timestamptz, ADD COLUMN IF NOT EXISTS dispute_resolved_at timestamptz, ADD COLUMN IF NOT EXISTS transfer_status text, ADD COLUMN IF NOT EXISTS payout_status text, ADD COLUMN IF NOT EXISTS completion_confirmed_at timestamptz, ADD COLUMN IF NOT EXISTS refunded_at timestamptz, ADD COLUMN IF NOT EXISTS stripe_environment text, ADD COLUMN IF NOT EXISTS state text, ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
+      CREATE TABLE IF NOT EXISTS network_payment_attempts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),settlement_id uuid,status text,created_at timestamptz DEFAULT now());
+      CREATE TABLE IF NOT EXISTS network_settlement_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),settlement_id uuid,event_type text,actor_mfn_id text,created_at timestamptz DEFAULT now());`);
+    await db.exec(fn(journaled('0188_')!, 'network_list_settlements'));
+    const list = async (uid: string) => { await db.q("SELECT set_config('t.uid',$1,false)", [uid]); return (await db.q<{ r: any[] }>('SELECT network_list_settlements() r'))[0]!.r.map(r => ({ ...r, ...settlementReconciliation(r) })); };
+    const pick = (r: any) => [r.side, r.direction, r.agreement_kind, r.awarded_legs, r.legsLabel, r.acceptedCents, r.settlementCents, r.differenceCents, r.recordCount, r.counterparty_name];
+    const a = await list(UA), b = await list(UB), c = await list(UC);
+    // Poster A sees both awards as Sent; each winner sees only its own as Received.
+    expect(a.map(pick).sort((x, y) => x[5] - y[5])).toEqual([
+      ['sender', 'Sent', 'posted', [2], 'Leg 2', 12400, 12400, 0, 1, 'Unrelated'],
+      ['sender', 'Sent', 'counter', [2, 4], 'Legs 2, 4', 13800, 13800, 0, 1, 'Receiver'],
+    ]);
+    expect(b.map(pick).map(r => r.slice(0, 9))).toEqual([['receiver', 'Received', 'counter', [2, 4], 'Legs 2, 4', 13800, 13800, 0, 1]]);
+    const poster = (await db.q<{ display_name: string }>('SELECT display_name FROM workspaces WHERE id=$1', [A]))[0]!.display_name;
+    expect([b[0]!.counterparty_name, c[0]!.counterparty_name]).toEqual([poster, poster]);
+    expect(b[0]!.counterparty_mfn_id).toBe(b[0]!.sender_workspace_mfn_id); expect(b[0]!.agreedLabel).toBe('Counteroffer $138.00 confirmed (posted $' + (b[0]!.posted_amount_cents / 100).toFixed(2) + ')');
+    expect(c.map(pick).map(r => r.slice(0, 9))).toEqual([['receiver', 'Received', 'posted', [2], 'Leg 2', 12400, 12400, 0, 1]]);
+    expect(c[0]!.agreedLabel).toBe('Posted total $124.00 accepted');
+    // Existing settlement rows are untouched: still one per award.
+    expect(await count('network_settlements')).toBe(2);
+    await db.q("SELECT set_config('t.uid',$1,false)", [UA]);
   });
 
   it('Request Connection is independent: awards happened with no connection, one request is created through the existing workflow, and neither side can duplicate it', async () => {

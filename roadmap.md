@@ -814,3 +814,9 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 - [ ] Full independently attested pilot/funding/invoice/services and concurrent database sessions not exercised; only named fixture evidence, single-session PGlite transactions.
 - [ ] Physical touch dragging and hosted staff-form authorization remain unverified; mobile Month and actual synthetic form now checked above.
 - [x] Other outstanding checklist remains separate: #16 Media Library; prior launch/Stripe/Dropbox/Maps/SMS and unrelated cleanup tasks unchanged.
+
+# Pass 5 — Earnings screens (Dec 17, built, unpublished)
+- [x] Provider Earnings & Payments: MM/DD/YY From/To with left icon, calendar left, 4x2 status totals, no clock line; compact settlement worksheet (Number, Account type, Name, Account ID, Direction, Accepted, Settlement, Pay by, Release eligible, Hold, plus existing Status); Award reconciliation in details (legs, agreed offer, record count, difference). Migration 0188 is read-only.
+- [x] Driver Earnings: Day/Week/Month/Year with arrows beside the caption, Today, outlined grid with period total, PDF for Week/Month/Year only; own completed legs, approved W-2 hours and recorded adjustments.
+- [x] Tests: pass5-earnings (7), marketplace-award-isolated incl. reconciliation (PGlite 7, PostgreSQL 8), preview checks at 1280 and 390.
+- [ ] Not exercised: live signed-in provider/driver accounts with real records (hosted has 0 settlements); live W-2/adjustment rows on screen.
