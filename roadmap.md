@@ -822,7 +822,10 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 - [ ] Not exercised: live signed-in provider/driver accounts with real records (hosted has 0 settlements); live W-2/adjustment rows on screen.
 
 # Pass 7 — People and patient schedules (approved, unpublished)
-- [ ] Shared authorized itinerary and recorded wait/price projection, no schema or pricing changes.
-- [ ] People directory/search/pagination, separate patient itinerary/Edit and Payers to Assign.
-- [ ] Shared patient itinerary and selected PDF/XLSX with original legs and totals once.
-- [ ] Isolated permissions/selection/export tests; desktop/phone and actual file comparison; checkpoint/cost/commit.
+- [x] Shared authorized itinerary and recorded wait/price projection, no schema or pricing changes.
+- [x] People directory/search/pagination, separate patient itinerary/Edit and Payers to Assign.
+- [x] Shared patient itinerary and selected PDF/XLSX with original legs and totals once.
+- [x] Isolated permissions/selection/export tests; desktop/phone and actual file comparison; checkpoint/cost/commit.
+
+- Checks: 22 focused itinerary/access/People tests and 10 existing wait tests pass. Desktop/phone clicks and parsed browser PDF/XLSX pass; all three independent review findings corrected.
+- Limits: no hosted patient reads/writes or live-account end-to-end check; existing server RLS mocked in isolated tests, not a new SQL-policy audit. PDF uses compact outlined rows rather than the reference’s side-by-side address blocks; XLSX uses exact headers/types but not its decorative styling. Missing legacy fares, per-leg assignment and instructions stay withheld/not recorded.
