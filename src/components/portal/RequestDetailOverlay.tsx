@@ -16,6 +16,7 @@ import { PatientTimeline } from './PatientTimeline';
 import { TripInvoiceDetails } from './TripInvoiceDetails';
 import { AssignedDriverContactConsent, TripCommunicationOverride } from './TripCommunicationSettings';
 import { patientDetailFields } from '@/lib/patient-detail-presentation';
+import { formatWait, type WaitReview } from '@/lib/requested-wait';
 
 const money = (c: number) => (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const words = (s: string) => s.replaceAll('_', ' ');
@@ -30,6 +31,28 @@ function titleFor(t: DetailTarget, delivery: boolean) {
 function AdminLifecycle({ id }: { id: string }) {
   const level = useAdminLevel('requests');
   return <RequestLifecycle requestId={id} canManage={level === 'manage'} />;
+}
+
+const WAIT_UNIT = { minute: 'minute', half_hour: 'half hour', hour: 'hour' } as const;
+/** Requested wait is the patient's ask; billable wait is the provider's own recorded minutes. Only billable minutes produce the single wait line. */
+function WaitReviewSection({ wait, trip }: { wait: WaitReview; trip: boolean }) {
+  const cell = 'min-w-0 border border-ds-border p-2', label = 'ds-label font-bold text-ds-primary';
+  const Item = ({ k, v }: { k: string; v: string }) => <div className={cell}><dt className={label}>{k}</dt><dd className="ds-body mt-1 break-words">{v}</dd></div>;
+  return <DetailSection tone="payment" title="Driver wait review">
+    <div data-wait-review className="grid gap-4 lg:grid-cols-2">
+      <div><h3 className="ds-label mb-2 uppercase">Patient request</h3><dl className="grid gap-0 sm:grid-cols-2">
+        <Item k="Requested wait" v={wait.requestedMinutes ? formatWait(wait.requestedMinutes) : 'None requested'} />
+        <Item k="Requested at stop" v={wait.requestedStop ?? 'Not applicable'} />
+      </dl><p className="ds-caption mt-2">A request only. It is not charged until billable wait minutes are recorded.</p></div>
+      {trip && <div><h3 className="ds-label mb-2 uppercase">Invoice review</h3><dl className="grid gap-0 sm:grid-cols-2">
+        <Item k="Billable wait minutes" v={wait.billableMinutes == null ? 'Not recorded' : String(wait.billableMinutes)} />
+        <Item k="Configured wait rate" v={wait.rateCents > 0 ? `${money(wait.rateCents)} per ${WAIT_UNIT[wait.rateUnit]}` : 'Not configured'} />
+        <Item k="Wait charge" v={money(wait.waitChargeCents)} />
+        <Item k="Transport total" v={money(wait.transportCents)} />
+        <div className={`${cell} sm:col-span-2 flex justify-between gap-3`}><dt className={label}>Booking total</dt><dd className="portal-money">{money(wait.totalCents)}</dd></div>
+      </dl></div>}
+    </div>
+  </DetailSection>;
 }
 
 export function RequestDetailProvider({ children }: { children: React.ReactNode }) {
@@ -62,6 +85,7 @@ export function RequestDetailProvider({ children }: { children: React.ReactNode 
           {typeof ok.request.series_id==='string'&&<DetailSection title="Recurring series"><p className="ds-support">Series {ok.request.series_id} · Occurrence {Number(ok.request.series_index??0)+1}. Each occurrence is independent; series-wide editing is unavailable.</p></DetailSection>}
           {ok.request.deactivated_at && <DetailSection tone="warning" title="Deactivated"><p>This request was deactivated on {fmtDateTime(String(ok.request.deactivated_at))}. All history is preserved.</p></DetailSection>}
           {ok.patient ? <DetailSection tone="trip" title="Trip details"><dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{patientDetailFields(ok.request).map(field=><div key={field.label} className="min-w-0 rounded-ds-sm bg-ds-bg p-3"><dt className="ds-label font-bold text-ds-primary">{field.label}</dt><dd className="ds-body mt-1 break-words">{field.value}</dd></div>)}</dl></DetailSection> : <RequestDetail r={ok.request} showSource />}
+          {!ok.patient && ok.wait && <WaitReviewSection wait={ok.wait} trip={target.kind==='trip'} />}
           {!ok.patient && target.kind==='trip' && typeof ok.request.driver_id==='string' && ok.invoices.some(i=>i.canManage) && <AssignedDriverContactConsent tripId={target.id} driverId={ok.request.driver_id}/>}
           {!ok.patient && target.kind==='trip' && ok.invoices.some(i=>i.canManage) && <TripCommunicationOverride tripId={target.id}/>}
           {ok.patient && <div className="grid gap-5 lg:grid-cols-2"><DetailSection title="Your trip timeline"><PatientTimeline stage={ok.patient.stage} events={ok.patient.timeline}/><p className="ds-support mt-3">Latest update: {ok.patient.latestUpdate?fmtDateTime(ok.patient.latestUpdate):'Not Available'}</p></DetailSection><DetailSection title="Trip communications"><p className="ds-body">Provider: {ok.patient.providerName??'Not Available'}</p><p className="ds-body mt-3">{ok.patient.source}: {ok.patient.creatorName??'Not Available'}</p><p className="ds-body mt-3">Dispatch: {ok.patient.contacts?.dispatchPhone??'Not Available'}</p><p className="ds-body mt-3">Driver: {ok.patient.contacts?.driverName??'Not Available'}</p><p className="ds-body mt-3">Driver phone: {ok.patient.contacts?.driverPhone??'Not Available'}</p><p className="ds-body mt-3">Vehicle: {ok.patient.vehicleName??'Not Available'}</p></DetailSection></div>}

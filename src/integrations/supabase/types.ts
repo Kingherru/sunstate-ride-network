@@ -6550,6 +6550,7 @@ export type Database = {
           recurrence_rule: string | null
           regional_evidence: Json | null
           regional_time_events: Json | null
+          requested_wait_minutes: number | null
           requester_email: string | null
           requester_phone: string | null
           requester_user_id: string | null
@@ -6697,6 +6698,7 @@ export type Database = {
           recurrence_rule?: string | null
           regional_evidence?: Json | null
           regional_time_events?: Json | null
+          requested_wait_minutes?: number | null
           requester_email?: string | null
           requester_phone?: string | null
           requester_user_id?: string | null
@@ -6843,6 +6845,7 @@ export type Database = {
           recurrence_rule?: string | null
           regional_evidence?: Json | null
           regional_time_events?: Json | null
+          requested_wait_minutes?: number | null
           requester_email?: string | null
           requester_phone?: string | null
           requester_user_id?: string | null
@@ -9086,6 +9089,7 @@ export type Database = {
           region: string | null
           regional_evidence: Json | null
           regional_time_events: Json | null
+          requested_wait_minutes: number | null
           reservation_state: string | null
           return_date: string | null
           return_dropoff_at: string | null
@@ -9287,6 +9291,7 @@ export type Database = {
           region?: string | null
           regional_evidence?: Json | null
           regional_time_events?: Json | null
+          requested_wait_minutes?: number | null
           reservation_state?: string | null
           return_date?: string | null
           return_dropoff_at?: string | null
@@ -9481,6 +9486,7 @@ export type Database = {
           region?: string | null
           regional_evidence?: Json | null
           regional_time_events?: Json | null
+          requested_wait_minutes?: number | null
           reservation_state?: string | null
           return_date?: string | null
           return_dropoff_at?: string | null
@@ -11821,6 +11827,15 @@ export type Database = {
           provider_name: string
         }[]
       }
+      my_driver_leg_wait_requests: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          leg_id: string
+          requested_wait_minutes: number
+          wait_stop_address: string
+          wait_stop_city: string
+        }[]
+      }
       my_driver_legs: {
         Args: { _from: string; _to: string }
         Returns: {
@@ -13088,6 +13103,15 @@ export type Database = {
       trip_invoice_access: {
         Args: { _invoice: string; _manage?: boolean }
         Returns: boolean
+      }
+      trip_leg_requested_wait: {
+        Args: {
+          _kind: string
+          _leg_key: string
+          _primary: number
+          _stops: Json
+        }
+        Returns: number
       }
       trip_referral_legs: {
         Args: { _trip: string }

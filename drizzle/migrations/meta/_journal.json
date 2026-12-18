@@ -1324,6 +1324,13 @@
       "when": 1797546325236,
       "tag": "0188_earnings_reconciliation_and_driver_detail",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797558756584,
+      "tag": "0189_requested_appointment_wait",
+      "breakpoints": true
     }
   ]
 }

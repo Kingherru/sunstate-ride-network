@@ -2,7 +2,9 @@
 export type DriverLeg = { id: string; trip_id: string; leg_key: string; leg_date: string; start_time: string | null; end_time: string | null; status: 'scheduled' | 'completed' | 'canceled';
   completed_at: string | null; payout_cents: number | null; payout_kind: string | null; from_address: string | null; from_city: string | null; to_address: string | null; to_city: string | null;
   patient: string | null; patient_first_name?: string | null; patient_last_name?: string | null; provider_name: string | null; driver_id: string;
-  offer_id?: string | null; response_required?: boolean; response_status?: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'fulfilled' | null };
+  offer_id?: string | null; response_required?: boolean; response_status?: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'fulfilled' | null;
+  /** Patient's requested wait at this leg's drop-off stop; present only on a leg currently assigned to this driver. */
+  requested_wait_minutes?: number | null };
 export type DriverProfile = { driver_id: string; provider_name: string | null; availability: any; vacation_start: string | null; vacation_end: string | null; employment_type: string | null; link_id: string };
 export type DriverConnection = { driver_id: string; provider_workspace_id: string; provider_name: string | null; employment_type: string | null; link_id: string; status: 'active' | 'connection_required'; basis: string; contractor_workspace_id: string | null };
 export type Period = 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -104,4 +106,9 @@ export function earningsCells(report: EarningsReport): { head: string[]; body: s
     body: report.rows.map(r => [serviceDate(r.day), r.assignment, r.legs ? String(r.legs) : '—', hoursText(r.minutes, r.overtimeMinutes), r.adjustmentCents ? signedMoney(r.adjustmentCents) : '—', signedMoney(r.payCents)]),
     foot: ['Period total', '', String(report.totals.legs), hoursText(report.totals.minutes, report.totals.overtimeMinutes), report.totals.adjustmentCents ? signedMoney(report.totals.adjustmentCents) : '—', signedMoney(report.totals.payCents)],
   };
+}
+/** Attach a requested wait only to this driver's live assignment of that leg, never to a former recipient's history row. */
+export function withLegWaits(legs: DriverLeg[], waits: { leg_id: string; requested_wait_minutes: number }[]): DriverLeg[] {
+  const byLeg = new Map(waits.map(w => [w.leg_id, w.requested_wait_minutes]));
+  return legs.map(l => byLeg.has(l.id) && l.to_address != null && !['fulfilled', 'withdrawn', 'declined'].includes(String(l.response_status)) ? { ...l, requested_wait_minutes: byLeg.get(l.id)! } : l);
 }

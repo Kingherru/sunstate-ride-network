@@ -1,4 +1,5 @@
 import { Link, useRouter, useRouteContext } from "@tanstack/react-router";
+import { AppointmentWaitRequest } from './AppointmentWaitRequest';
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { adminSubmitRideRequest, adminSubmitDeliveryRequest } from "@/lib/admin-on-behalf.functions";
@@ -773,6 +774,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
                 <TimeSelect label="Appointment Time" value={form.appointmentTime ?? ""} invalid={!!(errors.appointmentTime ?? chronology.appointmentTime)} onChange={(v) => upd("appointmentTime", v)} />
               </Field>
             </div>
+            {!commerce?.provider && !childCare && <AppointmentWaitRequest form={form} inputCls={inputCls} error={errors.requestedWaitMinutes} onChange={patch=>setForm(f=>({...f,...patch}))} />}
             <fieldset data-form-section="Pickup Options" className="trip-option-group">
               <legend className="ds-label mb-2 text-ds-primary">Pickup options</legend>
               <div className="trip-checkbox-grid">{PICKUP_OPTIONS.map(option=><DsCheckbox key={option} label={option} checked={readPickupOptions(form.mobilityNotes).includes(option)} onChange={e=>{const cur=readPickupOptions(form.mobilityNotes);upd('mobilityNotes',writePickupOptions(form.mobilityNotes,e.target.checked?[...cur,option]:cur.filter(v=>v!==option)));}}/>)}</div>

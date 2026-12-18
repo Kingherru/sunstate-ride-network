@@ -172,6 +172,7 @@ export async function insertPassengerRequest(data: RideRequestInput, own: Insert
     pickup_address: data.pickupAddress, pickup_address_details: data.pickupAddressDetails || null,
     pickup_city: data.pickupCity, pickup_date: data.pickupDate, pickup_time: data.pickupTime,
     appointment_time: data.appointmentTime || null,
+    requested_wait_minutes: data.requestedWaitMinutes ?? null,
     dropoff_address: data.dropoffAddress, dropoff_city: data.dropoffCity,
     transport_type: data.transportType, trip_type: data.tripType, round_trip: isRound,
     return_pickup_time: data.returnPickupTime || null, return_dropoff_time: data.returnDropoffTime || null,

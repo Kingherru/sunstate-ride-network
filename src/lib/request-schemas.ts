@@ -53,6 +53,8 @@ export const additionalStopSchema = z.object({
   city: z.string().trim().min(1).max(100),
   pickupTime: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
   note: z.string().trim().max(300).optional().or(z.literal("")),
+  /** Requested driver wait at this stop, in minutes. Lives on the stop so reordering never moves it. */
+  waitMinutes: z.number().int().min(1).max(1440).optional().nullable(),
 });
 export type AdditionalStop = z.infer<typeof additionalStopSchema>;
 
@@ -105,6 +107,8 @@ export const rideRequestSchema = z.object({
   pickupDate: dateString,
   pickupTime: z.string().regex(/^\d{2}:\d{2}$/),
   appointmentTime: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
+  /** Requested driver wait at the first drop-off appointment, in minutes. Never a charge. */
+  requestedWaitMinutes: z.number().int().min(1).max(1440).optional().nullable(),
   dropoffAddress: z.string().trim().min(3).max(300),
   dropoffCity: z.string().trim().min(1).max(100),
   transportType: z.enum(["ambulatory", "wheelchair", "gurney"]),
@@ -131,6 +135,8 @@ export const rideRequestSchema = z.object({
   if(tripTimeEvidence(data).some(e=>e.status==='impossible_order'))ctx.addIssue({code:'custom',path:['pickupTime'],message:'Requested times are out of order in their selected timezones.'});
   if(data.serviceLine==='child_care'){const n=data.children?.length??0;if(n<1||n>5)ctx.addIssue({code:'custom',path:['children'],message:'Add 1 to 5 children.'});data.children?.forEach((c,i)=>{if(c.age==null)ctx.addIssue({code:'custom',path:['children',i,'age'],message:'Enter the child’s age.'});});}
   else if(data.children?.length)ctx.addIssue({code:'custom',path:['children'],message:'Child details apply only to Child Care Transportation.'});
+  { const stopWaits=(data.additionalStops??[]).filter(x=>x.waitMinutes!=null).length;
+    if(stopWaits+(data.requestedWaitMinutes!=null?1:0)>1||(stopWaits>0&&data.tripType!=='multi_trip'))ctx.addIssue({code:'custom',path:['requestedWaitMinutes'],message:'Choose one appointment stop for the driver wait.'}); }
   if(data.wheelchairPositions>data.passengerCount)ctx.addIssue({code:z.ZodIssueCode.custom,path:["wheelchairPositions"],message:"Wheelchair positions cannot exceed passenger count."});
   if ((data.billingSource === "custom" || data.billingSource === "saved") && !data.billingContact) {
     ctx.addIssue({

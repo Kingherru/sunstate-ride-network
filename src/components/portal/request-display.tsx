@@ -1,4 +1,5 @@
 import {CHILD_REQUIREMENT_LABELS} from '@/lib/trip-form-rules';
+import { formatWait, requestedWait, waitStopLabel } from '@/lib/requested-wait';
 import { StatusPill } from "@/components/ds/status";
 import { Link } from "@tanstack/react-router";
 import { DsBadge, type Status } from "@/components/ds/feedback";
@@ -116,6 +117,7 @@ export function RequestDetail({ r, showSource = false }: { r: RequestDetailRow; 
       {verifiedEvents(r.regional_time_events).map((e,i)=><Row key={i} label={e.kind.replaceAll('_',' ')} value={`${e.date} ${e.time.slice(0,5)} · ${e.verified?e.timezone:'Timezone review required'}`}/>)}
       <Row label={delivery ? 'Delivery destination' : 'Drop-off location'} value={value('dropoff_address')} /><Row label="Destination area" value={value('dropoff_city')} /><Row label="Destination ZIP" value={value('dropoff_zip')} />
       {!delivery && <Row label="Requested drop-off / appointment time" value={readable('appointment_time')} />}
+      {!delivery && requestedWait(r) && <Row label="Requested driver wait" value={`${formatWait(requestedWait(r)!.minutes)} at ${waitStopLabel(requestedWait(r)!)}`} />}
       {round && <><Row label="Return date" value={readable('return_date')} /><Row label="Return pickup time" value={readable('return_pickup_time')} /><Row label="Return drop-off time" value={readable('return_dropoff_time')} /></>}
       {round && <><Row label="Return pickup building" value={value('return_pickup_building')} /><Row label="Return pickup suite" value={value('return_pickup_suite')} /></>}
     </dl>

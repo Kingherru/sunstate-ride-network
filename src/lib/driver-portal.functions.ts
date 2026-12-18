@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning, DriverConnection, DriverAdjustment } from './driver-portal';
 import { readDriverPages } from './driver-read';
+import { withLegWaits } from './driver-portal';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), id = z.object({ id: z.string().uuid() }).strict();
 const rpc = async (c: any, fn: string, args?: Record<string, unknown>) => { const { data, error } = await c.supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
 const paged = <T,>(c: any, fn: string, order: string, args?: Record<string, unknown>) => readDriverPages<T>(async (from, to) => {
@@ -15,8 +16,8 @@ const paged = <T,>(c: any, fn: string, order: string, args?: Record<string, unkn
 export const getMyDriverPortal = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ from: day, to: day }).parse(i))
   .handler(async ({ data, context }) => {
-    const [invites, profiles, legs, settings] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule_responses', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings')]);
-    return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: (legs ?? []) as DriverLeg[], settings: settings as DriverSettings };
+    const [invites, profiles, legs, settings, waits] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule_responses', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings'), rpc(context, 'my_driver_leg_wait_requests', { _from: data.from, _to: data.to })]);
+    return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: withLegWaits((legs ?? []) as DriverLeg[], (waits ?? []) as { leg_id: string; requested_wait_minutes: number }[]), settings: settings as DriverSettings };
   });
 export const getMyDriverConnections = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .handler(async ({ context }) => ((await rpc(context, 'my_driver_connections')) ?? []) as DriverConnection[]);
