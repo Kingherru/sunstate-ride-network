@@ -12,6 +12,7 @@ import { ContactDialog } from '@/components/dashboard/ContactsPanel';
 import { PayerDialog } from '@/components/dashboard/PayersPanel';
 import { PatientManagement } from './PatientManagement';
 import { RecordTable } from './RecordTable';
+import { PatientItinerary } from './PatientItinerary';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
 import { useRecordEditAccess } from './use-record-edit-access';
 
@@ -67,7 +68,11 @@ export function PeopleTable() {
   const yq = usePortalQuery({ queryKey: ['my-payers'], queryFn: () => listMyPayers() });
   const patients = (pq.data as PPatient[] | undefined) ?? [], contacts = (cq.data as PContact[] | undefined) ?? [], payers = (yq.data as PPayer[] | undefined) ?? [];
   const activePatients = patients.filter(p => (p.kind ?? 'patient') === 'patient' && p.active !== false);
-  const { rows } = buildPeople(patients, contacts, payers);
+  const { rows: allRows } = buildPeople(patients, contacts, payers);
+  const [search,setSearch]=useState(''),[kind,setKind]=useState('all'),[page,setPage]=useState(0),[selectedPatient,setSelectedPatient]=useState<PPatient|null>(null);
+  const filtered=allRows.filter(r=>(kind==='all'||r.kind===kind)&&[r.name,r.id,r.patient?.email,r.contact?.email,r.payer?.email,r.patient?.phone,r.contact?.phone,r.payer?.phone,...r.links.map(l=>l.name)].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase()));
+  const rows=filtered.slice(page*20,(page+1)*20);
+  const unassigned=allRows.filter(r=>r.kind==='payer'&&!r.links.some(l=>l.kind==='patient')); 
   const [editing, setEditing] = useState<Editing>(null);
   const payerOpts = payers.filter(p => p.active !== false).map(p => ({ id: p.id, name: p.name }));
   const contactOpts = contacts.filter(c => c.active !== false).map(c => ({ id: c.id, name: contactName(c) }));
@@ -75,12 +80,13 @@ export function PeopleTable() {
   const saved = () => { setEditing(null); void refresh(); };
   const canEdit = (kind: 'patient' | 'contact' | 'payer', id: string) => kind === 'patient' || (kind === 'contact' ? canContact(id) : canPayer(id));
   const form: ReactNode = editing && (editing.kind === 'patient'
-    ? <PatientManagement key={editing.row.id ?? 'new-patient'} inlineRecord={editing.row} onInlineDone={saved} />
+    ? <PatientManagement key={editing.row.id ?? 'new-patient'} inlineRecord={editing.row} onInlineDone={saved} onViewTrips={() => {setSelectedPatient(editing.row as PPatient);setEditing(null);}} />
     : editing.kind === 'contact'
       ? <ContactDialog inline key={editing.row.id ?? 'new-contact'} contact={editing.row} payers={payerOpts} onClose={() => setEditing(null)} onSaved={saved}>{editing.row.id && <ContactPatientLinks contactId={editing.row.id} patients={activePatients} onChanged={refresh} />}</ContactDialog>
       : <PayerDialog inline key={editing.row.id ?? 'new-payer'} payer={editing.row} contacts={contactOpts} onClose={() => setEditing(null)} onSaved={saved}>{editing.row.id && <PayerPatientLinks payerId={editing.row.id} patients={activePatients} onChanged={refresh} />}</PayerDialog>);
   const loading = pq.isLoading || cq.isLoading || yq.isLoading;
 
+  if(selectedPatient)return <PatientItinerary key={selectedPatient.id} patientId={selectedPatient.id} patientName={patientName(selectedPatient)} onBack={()=>setSelectedPatient(null)}/>;
   return <section className="portal-business-section min-w-0 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="ds-label uppercase text-ds-primary">People</h2>
@@ -91,13 +97,16 @@ export function PeopleTable() {
       </div>
     </div>
     {form}
+    <div className="flex flex-wrap gap-3"><label className="ds-support">Search<input className="fleet-input block" aria-label="Search people" placeholder="Name, email or account ID" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><label className="ds-support">Type<select className="fleet-input block" aria-label="People type" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="all">All people</option><option value="patient">Patients</option><option value="contact">Contacts</option><option value="payer">Payers</option></select></label></div>
     {loading ? <p role="status" className="ds-support">Loading…</p> : pq.isError || cq.isError || yq.isError ? <p role="alert" className="ds-support">People are unavailable right now.</p>
       : <RecordTable tableId="people-records" rows={rows} rowKey={r => r.key} empty="No people yet. Add a patient, contact or payer." columns={[
-        { id: 'name', label: 'Name', width: 270, minWidth: 220, wrap: true, render: r => <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-semibold">{r.name}</span>{canEdit(r.kind, r.id) && <button type="button" className="fleet-btn" aria-label={`Open or edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Open / Edit</button>}</div> },
+        { id: 'name', label: 'Name', width: 270, minWidth: 220, wrap: true, render: r => <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-semibold">{r.kind==='patient'?<button className="text-ds-link underline" onClick={()=>setSelectedPatient(r.patient)}>{r.name}</button>:r.name}</span>{canEdit(r.kind, r.id) && <button type="button" className="fleet-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Edit</button>}</div> },
         { id: 'type', label: 'Type', width: 130, minWidth: 110, render: r => r.kind === 'patient' ? 'Patient' : r.kind === 'contact' ? 'Contact' : 'Payer' },
         { id: 'details', label: 'Contact details', width: 250, minWidth: 200, wrap: true, render: r => { const phone = r.patient?.phone ?? r.contact?.phone ?? r.payer?.phone, email = r.patient?.email ?? r.contact?.email ?? r.payer?.email; return phone || email ? <div className="space-y-0.5"><div>{phone || '—'}</div><div className="break-all">{email || '—'}</div></div> : <span className="text-ds-muted">—</span>; } },
         { id: 'links', label: 'Linked records', width: 360, minWidth: 280, wrap: true, render: r => r.links.length ? <ul className="space-y-1">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <span className="text-ds-muted">None</span> },
       ]} />}
+    <div className="flex items-center gap-3"><button className="fleet-btn" disabled={!page} onClick={()=>setPage(p=>p-1)}>Previous people</button><span className="ds-support">Page {page+1} of {Math.max(1,Math.ceil(filtered.length/20))} · {filtered.length} people</span><button className="fleet-btn" disabled={(page+1)*20>=filtered.length} onClick={()=>setPage(p=>p+1)}>Next people</button></div>
+    {!!unassigned.length&&<section className="space-y-2"><h3 className="ds-label text-ds-primary">Payers to Assign</h3>{unassigned.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-ds-border py-2"><span>{r.name} · Available to link to a patient</span>{canPayer(r.id)&&<button className="fleet-btn" aria-label={`Assign payer ${r.name}`} onClick={()=>setEditing({kind:'payer',row:r.payer!})}>Assign payer</button>}</div>)}</section>}
     {preview.active && <p className="ds-caption">Synthetic records only. Open / Edit shows the real forms; saves and relationship changes are disabled.</p>}
   </section>;
 }

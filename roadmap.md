@@ -820,3 +820,9 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 - [x] Driver Earnings: Day/Week/Month/Year with arrows beside the caption, Today, outlined grid with period total, PDF for Week/Month/Year only; own completed legs, approved W-2 hours and recorded adjustments.
 - [x] Tests: pass5-earnings (7), marketplace-award-isolated incl. reconciliation (PGlite 7, PostgreSQL 8), preview checks at 1280 and 390.
 - [ ] Not exercised: live signed-in provider/driver accounts with real records (hosted has 0 settlements); live W-2/adjustment rows on screen.
+
+# Pass 7 — People and patient schedules (approved, unpublished)
+- [ ] Shared authorized itinerary and recorded wait/price projection, no schema or pricing changes.
+- [ ] People directory/search/pagination, separate patient itinerary/Edit and Payers to Assign.
+- [ ] Shared patient itinerary and selected PDF/XLSX with original legs and totals once.
+- [ ] Isolated permissions/selection/export tests; desktop/phone and actual file comparison; checkpoint/cost/commit.

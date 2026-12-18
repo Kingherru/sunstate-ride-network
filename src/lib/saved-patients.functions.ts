@@ -71,11 +71,14 @@ export const listSavedPatients = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const ws = await managedWorkspaces(context.supabase, context.userId);
-    let q = context.supabase.from("saved_patients").select("*");
-    q = ws.ids.length ? q.or(`owner_id.eq.${context.userId},workspace_id.in.(${ws.ids.join(",")})`) : q.eq("owner_id", context.userId);
-    const { data, error } = await q.order("last_name", { ascending: true }).order("first_name", { ascending: true });
-    if (error) throw new Error("Could not load patient profiles.");
-    return data ?? [];
+    const {readAllPages}=await import('./itinerary-read.server');
+    return readAllPages(async offset=>{
+      let q = context.supabase.from("saved_patients").select("*");
+      q = ws.ids.length ? q.or(`owner_id.eq.${context.userId},workspace_id.in.(${ws.ids.join(",")})`) : q.eq("owner_id", context.userId);
+      const { data, error } = await q.order("last_name", { ascending: true }).order("first_name", { ascending: true }).order('id').range(offset,offset+199);
+      if (error) throw new Error("Could not load patient profiles.");
+      return data ?? [];
+    });
   });
 
 /** New Trip exposes only permitted identity/contact defaults, never clinical notes or credentials. */

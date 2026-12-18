@@ -103,12 +103,15 @@ function payerRow(data: z.infer<z.ZodObject<typeof payerFields>>, ownerUserId: s
 export const listMyPayers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+    const {readAllPages}=await import('./itinerary-read.server');
+    return readAllPages(async offset=>{
+      const { data, error } = await context.supabase
       .from("payers")
       .select("id, workspace_id, name, email, phone, notes, billing_state,billing_zip,billing_county,billing_timezone,billing_address, ein, payer_type, active, linked_contact_id, multi_load_ok, preferred_driver, vehicle_preference, pickup_signature_required, dropoff_signature_required, early_late_preference, early_late_minutes, created_at")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id").range(offset,offset+199);
     if (error) throw new Error(error.message);
-    return data ?? [];
+      return data ?? [];
+    });
   });
 
 export const createPayer = createServerFn({ method: "POST" })

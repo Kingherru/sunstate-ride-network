@@ -1,0 +1,22 @@
+import { patientBooking, type PatientBooking } from './patient-itinerary';
+import type { LegRow } from './schedule-legs';
+/** Successful empty page ends reads; errors never become partial exports. */
+export async function readAllPages<T>(page:(offset:number)=>Promise<T[]>):Promise<T[]>{const out:T[]=[];for(;;){const rows=await page(out.length);if(!rows.length)return out;out.push(...rows);}}
+export const ITINERARY_REQUEST_COLUMNS='id,mfn_id,saved_patient_id,workspace_id,patient_workspace_id,trip_kind,transport_type,trip_type,status,pickup_date,pickup_time,pickup_address,pickup_address_details,pickup_city,pickup_state,pickup_zip,pickup_timezone,dropoff_address,dropoff_city,dropoff_state,dropoff_zip,dropoff_timezone,appointment_time,round_trip,return_date,return_pickup_time,return_dropoff_time,return_pickup_building,return_pickup_suite,additional_stops,requested_wait_minutes,patient_first_name,patient_last_name,service_level,needs_wheelchair,trip_billing_first_name,trip_billing_last_name,trip_billing_email,trip_billing_phone';
+export const ITINERARY_TRIP_COLUMNS='id,ride_request_id,display_id,status,pickup_date,pickup_time,pickup_address,pickup_address_details,pickup_city,pickup_state,pickup_zip,pickup_timezone,dropoff_address,dropoff_city,dropoff_state,dropoff_zip,dropoff_timezone,appointment_time,round_trip,return_date,return_pickup_time,return_dropoff_time,return_dropoff_at,estimated_dropoff_at,return_pickup_building,return_pickup_suite,additional_stops,requested_wait_minutes,patient_first_name,patient_last_name,transport_type,service_level,needs_wheelchair,wait_minutes,cost_total,cost_breakdown,leg_miles,customer_driver_withheld';
+export async function readItinerary(db:any,requests:Record<string,unknown>[],invoiceDb=db):Promise<PatientBooking[]>{
+ const out:PatientBooking[]=[];
+ for(const request of requests){
+  const {data:trips,error}=await db.from('trips').select(ITINERARY_TRIP_COLUMNS).eq('ride_request_id',request['id']).order('created_at',{ascending:false}).limit(1);if(error)throw new Error('Itinerary unavailable.');
+  const trip=trips?.[0];let legs:LegRow[]=[];
+  if(trip){legs=await readAllPages(async offset=>{const {data,error}=await db.from('trip_schedule_legs').select('id,trip_id,leg_key,leg_date,start_time,end_time,status,retired_at').eq('trip_id',trip.id).is('retired_at',null).order('id').range(offset,offset+199);if(error)throw new Error('Itinerary unavailable.');return data??[];});}
+  const {data:invoices,error:ie}=await invoiceDb.rpc('list_request_invoices',{_request:request['id']});if(ie)throw new Error('Itinerary price unavailable.');
+  const invoice=invoices?.[0]??null;
+  // Only preauthorized customer-facing assignment details; never read driver names/pay from private Fleet records.
+  const row={...request,...(trip??{}),id:request['id'],trip_identity:trip?.id??request['id']};
+  const {data:access}=await invoiceDb.rpc('patient_request_access',{_request:request['id']});
+  if(access){const {data:snap,error:se}=await invoiceDb.rpc('patient_request_snapshot',{_request:request['id']});if(se)throw new Error('Itinerary unavailable.');if(snap){row.provider_name=snap.providerName;row.provider_phone=snap.contacts?.dispatchPhone??null;if(!trip?.customer_driver_withheld&&snap.contacts?.driverName)row.patient_assignments=[{key:'outbound',driver:snap.contacts.driverName,vehicle:snap.vehicleName??''}];}}
+  out.push(patientBooking(row,legs,invoice));
+ }
+ return out;
+}

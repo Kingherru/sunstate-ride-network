@@ -1290,3 +1290,13 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .finance-worksheet .portal-record-table th{padding-inline-end:.6rem}
 .theme-portal .finance-worksheet .finance-ref{min-height:0!important;height:auto!important;padding:0!important;font-size:inherit;text-decoration:underline}
 .theme-portal .finance-worksheet .portal-record-table :is(th,td){font-size:.75rem}
+
+/* Shared patient-facing itinerary worksheet; addresses remain complete. */
+.theme-portal .itinerary-table { width:100%; border-collapse:collapse; font-size: .82rem; text-align:left; }
+.theme-portal .itinerary-table th, .theme-portal .itinerary-table td { border:1px solid var(--ds-border); padding:6px 8px; vertical-align:top; }
+.theme-portal .itinerary-table thead, .theme-portal .itinerary-table tfoot { background:var(--ds-primary); color:var(--ds-surface); }
+.theme-portal .itinerary-table th { font-weight:600; }
+.theme-portal .itinerary-table td { min-width:70px; }
+@media(max-width:640px) { .theme-portal [aria-label^="Itinerary "] .itinerary-table thead { display:none; } .theme-portal [aria-label^="Itinerary "] .itinerary-table tr { display:grid; grid-template-columns:1fr 1fr; margin-bottom:12px; } .theme-portal [aria-label^="Itinerary "] .itinerary-table th { grid-column:1/-1; } .theme-portal [aria-label^="Itinerary "] .itinerary-table td { overflow-wrap:anywhere; } }
+
+@media(max-width:640px) { .theme-portal [aria-label^="Itinerary "] td[data-label]::before { content:attr(data-label); display:block; font-weight:600; color:var(--ds-primary); margin-bottom:4px; } }

@@ -1,3 +1,4 @@
+import { PASS7_BOOKINGS,PASS7_PATIENTS } from "./demo-fixtures/patient-itinerary-demo";
 import { createContext, useContext } from "react";
 import { toast } from "sonner";
 import { PROVIDER_DEMO_FIXTURES, providerDemoKeyed } from "./demo-fixtures/provider-demo";
@@ -104,6 +105,9 @@ const PREVIEW_FIXTURES: Record<string, unknown> = {
 
 export function previewFixtureFor(queryKey: readonly unknown[]): unknown {
   const key = String(queryKey[0] ?? "");
+  if(key==='saved-patients')return PASS7_PATIENTS;
+  if(key==='own-patient-itinerary')return PASS7_BOOKINGS;
+  if(key==='provider-patient-itinerary')return queryKey[1]==='preview-patient'?PASS7_BOOKINGS:[];
   if(CONTRACTOR_DEMO_ENABLED&&key in contractorFixtures)return contractorFixtures[key];
   const keyed = providerDemoKeyed(queryKey);
   if (keyed !== undefined) return keyed;

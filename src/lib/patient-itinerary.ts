@@ -1,0 +1,47 @@
+import { bookingLegs, type LegRow } from './schedule-legs';
+import { requestedWait, waitStopLabel } from './requested-wait';
+export const NOT_RECORDED = 'Not recorded';
+export type ItineraryAddress = { street:string; unit:string; city:string; state:string; zip:string; code:string };
+export type ItineraryLeg = { key:string; number:number; name:string; date:string; pickupTime:string; arrivalDate:string; arrivalTime:string; appointmentDate:string; appointmentTime:string; pickup:ItineraryAddress; dropoff:ItineraryAddress; miles:number|null; fareCents:number|null; requestedWaitMinutes:number|null; status:string; driver:string; vehicle:string; timezone:string };
+export type PatientBooking = { id:string; reference:string; patient:string; date:string; type:string; service:string; status:string; timezone:string; provider:string; providerPhone:string; bookedBy:string; contactEmail:string; contactPhone:string; pickupOptions:string; mobility:string; totalCents:number|null; transportCents:number|null; waitChargeCents:number|null; billableWaitMinutes:number|null; waitRateHour:number|null; requestedWaitMinutes:number|null; waitLocation:string; legs:ItineraryLeg[] };
+export const text = (v:unknown) => typeof v==='string'?v:'';
+const num = (v:unknown) => v!==null && v!==undefined && v!=='' && Number.isFinite(Number(v))?Number(v):null;
+const moneyCents=(v:unknown)=>{const n=num(v);return n===null?null:Math.round(n*100);};
+export const itineraryMoney=(n:number|null)=>n===null?NOT_RECORDED:(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+export const itineraryDate=(s:string)=>/^\d{4}-\d{2}-\d{2}/.test(s)?`${s.slice(5,7)}/${s.slice(8,10)}/${s.slice(0,4)}`:NOT_RECORDED;
+export const itineraryTime=(s:string)=>{const m=/^(\d{2}):(\d{2})/.exec(s);if(!m)return NOT_RECORDED;const h=Number(m[1]);return `${h%12||12}:${m[2]} ${h>=12?'PM':'AM'}`;};
+export const addressText=(a:ItineraryAddress)=>[a.street,a.unit,[a.city,a.state,a.zip].filter(Boolean).join(', '),a.code?`Code ${a.code}`:''].filter(Boolean).join(', ')||NOT_RECORDED;
+function endpoint(r:Record<string,unknown>,prefix:string):ItineraryAddress {
+ return {street:text(r[`${prefix}_address`]??r['address']),unit:text(r[`${prefix}_suite`]??r['suite']??r['unit']??(prefix==='pickup'?r['pickup_address_details']:null)),city:text(r[`${prefix}_city`]??r['city']),state:text(r[`${prefix}_state`]??r['state']),zip:text(r[`${prefix}_zip`]??r['zip']),code:text(r[`${prefix}_building`]??r['building']??r['accessCode'])};
+}
+function localParts(v:unknown,zone:string):{date:string;time:string}{
+ const s=text(v);if(!s)return {date:'',time:''};
+ if(!zone)return {date:'',time:''};
+ try {const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(s));const get=(k:string)=>p.find(x=>x.type===k)?.value??'';return {date:`${get('year')}-${get('month')}-${get('day')}`,time:`${get('hour')}:${get('minute')}`};}catch{return {date:'',time:''};}
+}
+/** Pure allowlist. Never calculates fares or uses schedule's invented duration fallback. */
+export function patientBooking(r:Record<string,unknown>,rows:LegRow[]=[],invoice:Record<string,unknown>|null=null):PatientBooking {
+ const stops=Array.isArray(r['additional_stops'])?r['additional_stops'] as Record<string,unknown>[]:[];
+ const zone=text(r['pickup_timezone']);const asked=requestedWait(r);const pickup=endpoint(r,'pickup'),dropoff=endpoint(r,'dropoff');
+ const lines=Array.isArray(invoice?.['lines'])?invoice['lines'] as Record<string,unknown>[]:Array.isArray(r['cost_breakdown'])?r['cost_breakdown'] as Record<string,unknown>[]:[];
+ const waitLines=lines.filter(l=>/wait/i.test(text(l['label'])||text(l['kind'])));
+ const waitCharge=waitLines.length?waitLines.reduce((s,l)=>s+(num(l['cents'])??moneyCents(l['amount'])??0),0):num(r['confirmed_wait_charge_cents']);
+ const total=num(invoice?.['totalCents'])??moneyCents(r['cost_total']);
+ const transport=num(r['transport_cents'])??(total!==null&&waitCharge!==null?total-waitCharge:null);
+ const miles=Array.isArray(r['leg_miles'])?r['leg_miles']:[];const fares=Array.isArray(r['leg_fares_cents'])?r['leg_fares_cents']:[];
+ const topology=bookingLegs({...r,id:text(r['trip_identity']??r['id']),round_trip:r['round_trip']===true||r['trip_type']==='round_trip'},rows);
+ const legs=topology.map((l,i):ItineraryLeg=>{
+  const j=l.key.startsWith('stop-')?Number(l.key.slice(5)):-1;const stop=j>=0?stops[j]:undefined;
+  const from=l.key==='return'?{...dropoff,unit:text(r['return_pickup_suite'])||dropoff.unit,code:text(r['return_pickup_building'])||dropoff.code}:j===0?dropoff:j>0?endpoint(stops[j-1]??{},''):pickup;
+  const to=l.key==='return'?pickup:stop?endpoint(stop,''):dropoff;
+  const date=l.date;const legRow=rows.find(x=>x.leg_key===l.key&&!x.retired_at);
+  const arr=localParts(l.key==='return'?r['return_dropoff_at']:j<0?r['estimated_dropoff_at']:stop?.['estimatedDropoffAt'],zone);
+  const arrivalTime=arr.time||text(legRow?.end_time)||text(l.key==='return'?r['return_dropoff_time']:j<0?r['estimated_dropoff_time']:stop?.['estimatedDropoffTime']);
+  const appt=text(l.key==='outbound'?r['appointment_time']:stop?.['appointmentTime']);
+  const assignment=(Array.isArray(r['patient_assignments'])?r['patient_assignments'] as Record<string,unknown>[]:[]).find(x=>x['key']===l.key);
+  return {key:l.key,number:i+1,name:l.type==='round_trip'?(l.key==='outbound'?'Outbound':'Return'):l.type==='multi'?`Leg ${i+1}`:'One Way',date,pickupTime:l.start??'',arrivalDate:arr.date||(arrivalTime?date:''),arrivalTime,appointmentDate:appt?text(stop?.['appointmentDate'])||date:'',appointmentTime:appt,pickup:from,dropoff:to,miles:num(miles[i]),fareCents:num(fares[i]),requestedWaitMinutes:asked?.legKey===l.key?asked.minutes:null,status:legRow?.status??text(r['status']),driver:text(assignment?.['driver']),vehicle:text(assignment?.['vehicle']),timezone:zone};
+ });
+ return {id:text(r['id']),reference:text(r['display_id']??r['mfn_id']),patient:[text(r['patient_first_name']),text(r['patient_last_name'])].filter(Boolean).join(' '),date:text(r['pickup_date']),type:stops.length?'Multi Trip':r['round_trip']===true||r['trip_type']==='round_trip'?'Round Trip':'One Way',service:({ambulatory:'Ambulatory',wheelchair:'Wheelchair',gurney:'Stretcher'} as Record<string,string>)[text(r['transport_type'])]??text(r['transport_type']),status:text(r['status']),timezone:zone,provider:text(invoice?.['providerName']??r['provider_name']),providerPhone:text(invoice?.['providerPhone']??r['provider_phone']),bookedBy:text(r['trip_billing_first_name'])+' '+text(r['trip_billing_last_name']),contactEmail:text(r['trip_billing_email']),contactPhone:text(r['trip_billing_phone']),pickupOptions:text(r['service_level']).replaceAll('_',' '),mobility:r['needs_wheelchair']===true?'Wheelchair Required':text(r['mobility_notes']),totalCents:total,transportCents:transport,waitChargeCents:waitCharge,billableWaitMinutes:num(r['wait_minutes']),waitRateHour:null,requestedWaitMinutes:asked?.minutes??null,waitLocation:asked?waitStopLabel(asked):'',legs};
+}
+export function upcomingBookings(bookings:PatientBooking[],now=new Date()):PatientBooking[]{return bookings.filter(b=>!['canceled','cancelled','declined'].includes(b.status.toLowerCase())&&b.legs.some(l=>{let today='';try{today=new Intl.DateTimeFormat('en-CA',{timeZone:l.timezone||'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}catch{return false;}return !['completed','canceled','cancelled'].includes(l.status.toLowerCase())&&(!l.date||l.date>=today);})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));}
+export function itinerarySelection(bookings:PatientBooking[],ids:readonly string[]){const wanted=new Set(ids);const rows=bookings.filter(b=>wanted.has(b.id));return {rows,count:rows.length,legs:rows.reduce((s,b)=>s+b.legs.length,0),totalCents:rows.some(b=>b.totalCents===null)?null:rows.reduce((s,b)=>s+(b.totalCents??0),0)};}

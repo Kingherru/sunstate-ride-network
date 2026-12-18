@@ -6,12 +6,15 @@ export { CONTACT_TYPES, type ContactType } from './contact-types';
 export const listContacts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+    const {readAllPages}=await import('./itinerary-read.server');
+    return readAllPages(async offset=>{
+      const { data, error } = await context.supabase
       .from("provider_contacts")
       .select("*")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id").range(offset,offset+199);
     if (error) throw error;
-    return data ?? [];
+      return data ?? [];
+    });
   });
 
 export const upsertContact = createServerFn({ method: "POST" })

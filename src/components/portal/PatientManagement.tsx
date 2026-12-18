@@ -33,7 +33,7 @@ function toPayload(form: Record<string, any>) {
   return out;
 }
 
-export function PatientManagement({ inlineRecord, onInlineDone }: { inlineRecord?: Record<string, any>; onInlineDone?: () => void } = {}) {
+export function PatientManagement({ inlineRecord, onInlineDone, onViewTrips }: { inlineRecord?: Record<string, any>; onInlineDone?: () => void; onViewTrips?: () => void } = {}) {
   const preview = usePortalPreview();
   const qc = useQueryClient();
   const list = useServerFn(listSavedPatients);
@@ -106,7 +106,8 @@ export function PatientManagement({ inlineRecord, onInlineDone }: { inlineRecord
   if (editing) return patientForm();
   function patientForm() { if (!editing) return null; return (
     <form onSubmit={submit} className="space-y-5" aria-label="Patient profile">
-      <h2 className="ds-subheading uppercase text-ds-primary">{editing.id ? 'Edit patient' : 'Add patient'}</h2>
+      {!inlineRecord&&<h2 className="ds-subheading uppercase text-ds-primary">{editing.id ? 'Edit patient' : 'Add patient'}</h2>}
+      {onViewTrips&&editing.id&&<button type="button" className="fleet-btn" onClick={onViewTrips}>View {editing.first_name}’s upcoming trips</button>}
       {!privateOnly&&editing.id&&editing.workspace_id&&<PatientPeople patientId={editing.id} workspaceId={editing.workspace_id} initialLinks={editing.relationship_links??{contactIds:[],businessIds:[]}} initialPreparation={editing.family_update_preparation}/>}
       {!privateOnly && <LinkedPatientSelector value={editing.patient_workspace_id} onChange={id=>setEditing({...editing,patient_workspace_id:id})}/>}
       {!privateOnly&&editing.workspace_id&&<PreferredDriver workspaceId={editing.workspace_id} patientId={editing.id} service={editing.mobility==='wheelchair'?'wheelchair':editing.mobility==='stretcher'||editing.mobility==='gurney'?'stretcher':'ambulatory'} value={editing.preferred_driver_id??null} onChange={id=>setEditing({...editing,preferred_driver_id:id})}/>}
