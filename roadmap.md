@@ -1,3 +1,14 @@
+# Launch Pass 10 and Pass 1–9 gaps (done Dec 19, unpublished preview; hosted database changes applied)
+- [x] Driver Settings: read-only licence (last four, expiry, status, file on record) and assigned active Fleet vehicles per connected provider; "No vehicle assigned"; loading, empty and failure states kept apart. Journaled `0191`.
+- [x] Provider Settings: four groups over the six sections; earlier section links land on their group; Marketplace radius under Team & operations.
+- [x] Expired-document alert shared by Media Library, Notifications and the header bell (Open document / Dismiss for 7 days); general library files replaceable in place (`0191`); vehicle file slots applied unchanged (`0192`).
+- [x] Driver and Provider schedules Sunday–Saturday with Today from the Florida operating zone; earnings weeks unchanged. Driver legs show stored state, ZIP, unit, building and entry code for live assignments only (`0193`).
+- [x] Booking form: City, State and ZIP always shown for pickup and drop-off; each added leg has optional unit and building access code.
+- [ ] Needs the owner's decision: drop-off unit and pickup/drop-off entry codes on the main trip have nowhere to be stored today (only one pickup details line and the return building/suite exist).
+- [ ] Issuing state of a driver's licence is not stored in Fleet, so it reads "Not recorded".
+- [ ] The bell shows the expired-document indicator and label and opens Notifications, where the two actions are; it has no drop-down of its own.
+- [ ] Not exercised: real signed-in provider, facility, patient or driver accounts (the sandbox is signed in as the owner, who has no active provider workspace and no driver link); hosted uploads, replacements, dismissals, referrals, settlements or payments; the PostgreSQL race script. 37 older test files (59 tests) were already failing before this request and were left as they are.
+
 # Launch Pass 9 — Network detail, Connections, Media Library (done Dec 19, unpublished preview; hosted database change applied)
 - [x] Referral detail (Received and Sent): compact field/value grid and a leg worksheet with original leg numbers, direction labels, unknown vs. shared-after-acceptance values; shared resizing, column choices and stacked phone rows.
 - [x] Connections: Contractor relationships and Disconnect are full buttons; outgoing request action reads Withdraw; sharing defaults/overrides unchanged (already journaled 0182).
