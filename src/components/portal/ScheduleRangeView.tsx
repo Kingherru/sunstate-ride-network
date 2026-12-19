@@ -33,7 +33,7 @@ const ATTN: Record<Attention, string> = { no_driver: "Unassigned driver", no_veh
 
 /** Week and month views over the same authorized trip data as the day board. Read-only; assignment stays on the day board. */
 export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
-  const [selected, setSelected] = useState<ScheduleLeg | null>(null);
+  const [selected, setSelected] = useState<ScheduleLeg | null>(null); const [expanded, setExpanded] = useState<string | null>(null);
   const [anchor, setAnchor] = useState(iso(new Date()));
   const [driver, setDriver] = useState("all"); const [vehicle, setVehicle] = useState("all");
   const [status, setStatus] = useState("all"); const [attention, setAttention] = useState(false); const [inactive, setInactive] = useState(false); const [q, setQ] = useState("");
@@ -98,22 +98,31 @@ export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
       <label className="portal-control cursor-pointer whitespace-nowrap"><input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} />Needs attention ({attnCount})</label>
     </div>
     {trips.isError && <p role="alert" className="ds-support text-ds-error">Schedule could not be loaded.</p>}
-    <div className={cn("grid gap-2", view === "week" ? "grid-cols-1 md:grid-cols-7" : "grid-cols-2 sm:grid-cols-4 md:grid-cols-7")}>
-      {days.map((d) => {
+    <div className={cn("sched-range-grid grid gap-2", view === "week" ? "grid-cols-1 md:grid-cols-7" : "grid-cols-2 sm:grid-cols-4 md:grid-cols-7")}>
+      {days.map((d, dayIndex) => {
+        const col = dayIndex % 7, row = Math.floor(dayIndex / 7), rowCount = Math.ceil(days.length / 7);
         const list = shown.filter((t) => t.date === d);
         const outside = view === "month" && parse(d).getUTCMonth() !== r.month;
-        return <section key={d} aria-label={d} className={cn("min-h-28 rounded-ds border border-ds-sky-border p-2", outside ? "bg-ds-bg opacity-60" : "bg-ds-sky")}>
+        return <section key={d} aria-label={d} className={cn("min-h-28 min-w-0 rounded-ds border border-ds-sky-border p-2", outside ? "bg-ds-bg opacity-60" : "bg-ds-sky")}>
           <h3 className="ds-caption font-semibold uppercase text-ds-primary">{parse(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" })}</h3>
-          <ul className="mt-1 space-y-1">{list.slice(0, view === "month" ? 4 : 50).map((t) => {
+          <ul className="mt-1 space-y-1">{list.slice(0, view === "month" && expanded !== d ? 4 : 50).map((t) => {
             const iss = issues(t);
-            return <li key={t.id}><button type="button" onClick={() => setSelected(t)} aria-label={`${t.patient || "Leg"} · ${BOOKING_LABEL[t.type]}${t.count > 1 ? ` leg ${t.index + 1} of ${t.count}` : ""}`}
+            return <li key={t.id} className="sched-tip-host"><button type="button" aria-describedby={`leg-tip-${t.id}`} onClick={() => setSelected(t)} aria-label={`${t.patient || "Leg"} · ${BOOKING_LABEL[t.type]}${t.count > 1 ? ` leg ${t.index + 1} of ${t.count}` : ""}`}
               className={cn("w-full rounded-ds-sm border bg-ds-surface px-2 py-1 text-left text-xs", iss.length ? "border-ds-error/60" : "border-ds-border")}
               title={iss.map((i) => ATTN[i]).join(", ") || undefined}>
               <span className="font-semibold">{t.start ? clockTime(t.start,preferences.data?.schedule_clock??'12') : "Time review"}</span>{" "}
               <span className="break-words">{t.from.city || "Not provided"} → {t.to.city || "Not provided"}</span>{t.count > 1 && <span className="block ds-caption">Leg {t.index + 1}/{t.count}{t.referral ? " · Referral" : ""} · {driverMap.get(t.driverId ?? "") ? `${driverMap.get(t.driverId!)!.first_name}` : t.driverId ? "Assigned" : "No driver"}</span>}
               {iss.length > 0 && <StatusPill className="mt-1 whitespace-normal" tone="red" status={iss.map((i) => ATTN[i]).join(" · ")} />}
-            </button></li>;
-          })}{view === "month" && list.length > 4 && <li className="ds-caption">+{list.length - 4} more</li>}</ul>
+            </button>
+            {/* Opaque light panel with dark text, kept inside the calendar: opens toward the centre from edge columns and upward from the last rows. */}
+            <div role="tooltip" id={`leg-tip-${t.id}`} className="sched-tip" data-align={col >= 4 ? "end" : "start"} data-side={row >= rowCount - 2 && rowCount > 2 ? "top" : "bottom"}>
+              <p className="font-semibold">{t.patient || "Passenger"} · {BOOKING_LABEL[t.type]}{t.count > 1 ? ` · Leg ${t.index + 1} of ${t.count}` : ""}</p>
+              <p>{t.start ? clockTime(t.start,preferences.data?.schedule_clock??'12') : "Time review"}{t.end ? ` – ${clockTime(t.end,preferences.data?.schedule_clock??'12')}` : ""}</p>
+              <p>From: {t.from.address || t.from.city || "Not on file"}</p><p>To: {t.to.address || t.to.city || "Not on file"}</p>
+              <p>Driver: {driverMap.get(t.driverId ?? "")?.first_name || (t.driverId ? "Assigned" : "No driver")} · Vehicle: {vehicleMap.get(t.vehicleId ?? "")?.name || (t.vehicleId ? "Assigned" : "No vehicle")}</p>
+              <p>Status: {legStatus(t) || "Not on file"}{t.referral ? " · Referral" : ""}</p><p className="sched-tip-hint">Select the leg to open its details.</p>
+            </div></li>;
+          })}{view === "month" && list.length > 4 && <li><button type="button" className="sched-more" aria-expanded={expanded === d} onClick={() => setExpanded(expanded === d ? null : d)}>{expanded === d ? "Show fewer" : `+${list.length - 4} more`}</button></li>}</ul>
         </section>;
       })}
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 const preferenceKey = 'mfn-desktop-sidebar-collapsed';
 const preferenceEvent = 'mfn-sidebar-preference';
@@ -30,13 +30,13 @@ export function useDesktopSidebar() {
   return { collapsed, toggle };
 }
 
-/** Small chevron anchored on the sidebar/content seam at the vertical midpoint (desktop only). */
+/** One desktop collapse/expand control for every portal, placed immediately beside the wordmark. Phones keep their drawer. */
 export function DesktopSidebarToggle({ collapsed, onToggle, controls }: { collapsed: boolean; onToggle: () => void; controls: string }) {
   const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-  const Icon = collapsed ? ChevronRight : ChevronLeft;
+  const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return <button type="button" onClick={onToggle} aria-label={label} title={label} aria-expanded={!collapsed} aria-controls={controls}
     data-testid="sidebar-edge-toggle"
-    className={`fixed top-1/2 z-40 hidden size-7 -translate-y-1/2 items-center justify-center rounded-full border border-ds-border bg-ds-surface text-ds-primary shadow-sm hover:text-ds-accent focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ds-focus lg:inline-flex ${collapsed ? 'left-1' : 'left-64 -translate-x-1/2'}`}>
-    <Icon className="size-4" aria-hidden />
+    className="hidden size-10 shrink-0 items-center justify-center rounded-ds-sm text-ds-on-primary ds-transition hover:bg-ds-primary-hover focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ds-focus lg:inline-flex">
+    <Icon className="size-5" aria-hidden />
   </button>;
 }

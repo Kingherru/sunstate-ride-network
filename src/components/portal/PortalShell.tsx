@@ -192,6 +192,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
 
   const topHeader = (
     <header className="sticky top-0 z-20 hidden h-14 items-center justify-end gap-3 bg-ds-primary ds-glass-blue px-4 sm:px-6 lg:flex lg:px-10">
+      {collapsed && <div className="mr-auto flex min-w-0 items-center gap-2"><DesktopSidebarToggle collapsed={collapsed} onToggle={toggle} controls="portal-desktop-sidebar" /><Link to="/" className="min-w-0 rounded-ds-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus"><BrandName on="blue" className="text-lg" /></Link></div>}
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <TrainingCartIcon />
         {notificationsTo && (
@@ -216,12 +217,10 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
 
       {/* Desktop sidebar */}
       <aside id="portal-desktop-sidebar" className={cn("portal-sidebar fixed inset-y-0 left-0 hidden w-64 flex-col bg-ds-primary py-6", !collapsed && "lg:flex")}>
-        <Link to="/" className="mx-6 mb-3 rounded-ds-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus"><BrandName on="blue" className="text-lg" /></Link>
+        <div className="mb-3 ml-6 mr-3 flex items-center justify-between gap-2"><Link to="/" className="min-w-0 rounded-ds-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus"><BrandName on="blue" className="text-lg" /></Link><DesktopSidebarToggle collapsed={collapsed} onToggle={toggle} controls="portal-desktop-sidebar" /></div>
         <div className="min-h-0 flex-1 overflow-y-auto">{links}</div>
         <div className="mt-3">{footer}</div>
       </aside>
-
-      <DesktopSidebarToggle collapsed={collapsed} onToggle={toggle} controls="portal-desktop-sidebar" />
 
       {/* Phone/tablet top bar + drawer */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-ds-primary ds-glass-blue px-3 py-2.5 lg:hidden">
