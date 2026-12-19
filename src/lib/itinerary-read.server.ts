@@ -1,4 +1,4 @@
-import { patientBooking, type PatientBooking } from './patient-itinerary';
+import { patientBooking, type PatientBooking, type QuoteWait } from './patient-itinerary';
 import type { LegRow } from './schedule-legs';
 /** Successful empty page ends reads; errors never become partial exports. */
 export async function readAllPages<T>(page:(offset:number)=>Promise<T[]>):Promise<T[]>{const out:T[]=[];for(;;){const rows=await page(out.length);if(!rows.length)return out;out.push(...rows);}}
@@ -12,11 +12,14 @@ export async function readItinerary(db:any,requests:Record<string,unknown>[],inv
   if(trip){legs=await readAllPages(async offset=>{const {data,error}=await db.from('trip_schedule_legs').select('id,trip_id,leg_key,leg_date,start_time,end_time,status,retired_at').eq('trip_id',trip.id).is('retired_at',null).order('id').range(offset,offset+199);if(error)throw new Error('Itinerary unavailable.');return data??[];});}
   const {data:invoices,error:ie}=await invoiceDb.rpc('list_request_invoices',{_request:request['id']});if(ie)throw new Error('Itinerary price unavailable.');
   const invoice=invoices?.[0]??null;
+  // Wait terms come only from the immutable quote attached to an invoice this caller was already allowed to read (row-level access rechecked by the read itself).
+  let quote:QuoteWait|null=null;
+  if(invoice?.id){const {data:doc}=await invoiceDb.from('trip_invoice_documents').select('quote_snapshot').eq('id',invoice.id).maybeSingle();const q=doc?.quote_snapshot as Record<string,any>|null|undefined;const t=q?.['trip'];if(t&&typeof t==='object')quote={waitTerms:t['waitTerms'],waitMinutes:t['waitMinutes'],savedUnit:q?.['pricingSnapshot']?.['rates']?.[String(t['service'])]?.['wait_unit']};}
   // Only preauthorized customer-facing assignment details; never read driver names/pay from private Fleet records.
   const row={...request,...(trip??{}),id:request['id'],trip_identity:trip?.id??request['id']};
   const {data:access}=await invoiceDb.rpc('patient_request_access',{_request:request['id']});
   if(access){const {data:snap,error:se}=await invoiceDb.rpc('patient_request_snapshot',{_request:request['id']});if(se)throw new Error('Itinerary unavailable.');if(snap){row.provider_name=snap.providerName;row.provider_phone=snap.contacts?.dispatchPhone??null;if(!trip?.customer_driver_withheld&&snap.contacts?.driverName)row.patient_assignments=[{key:'outbound',driver:snap.contacts.driverName,vehicle:snap.vehicleName??''}];}}
-  out.push(patientBooking(row,legs,invoice));
+  out.push(patientBooking(row,legs,invoice,quote));
  }
  return out;
 }

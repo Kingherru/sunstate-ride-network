@@ -1,9 +1,10 @@
 import { bookingLegs, type LegRow } from './schedule-legs';
 import { requestedWait, waitStopLabel } from './requested-wait';
+import { tripWaitTerms, billedWaitMinutes, WAIT_UNITS } from './trip-wait-terms';
 export const NOT_RECORDED = 'Not recorded';
 export type ItineraryAddress = { street:string; unit:string; city:string; state:string; zip:string; code:string };
 export type ItineraryLeg = { key:string; number:number; name:string; date:string; pickupTime:string; arrivalDate:string; arrivalTime:string; appointmentDate:string; appointmentTime:string; pickup:ItineraryAddress; dropoff:ItineraryAddress; miles:number|null; fareCents:number|null; requestedWaitMinutes:number|null; status:string; driver:string; vehicle:string; timezone:string };
-export type PatientBooking = { id:string; reference:string; patient:string; date:string; type:string; service:string; status:string; timezone:string; provider:string; providerPhone:string; bookedBy:string; contactEmail:string; contactPhone:string; pickupOptions:string; mobility:string; totalCents:number|null; transportCents:number|null; waitChargeCents:number|null; billableWaitMinutes:number|null; waitRateHour:number|null; requestedWaitMinutes:number|null; waitLocation:string; legs:ItineraryLeg[] };
+export type PatientBooking = { id:string; reference:string; patient:string; date:string; type:string; service:string; status:string; timezone:string; provider:string; providerPhone:string; bookedBy:string; contactEmail:string; contactPhone:string; pickupOptions:string; mobility:string; totalCents:number|null; transportCents:number|null; waitChargeCents:number|null; billableWaitMinutes:number|null; approvedWaitMinutes:number|null; waitRateCents:number|null; waitUnitMinutes:number|null; waitMinimum:boolean|null; waitRateHour:number|null; requestedWaitMinutes:number|null; waitLocation:string; legs:ItineraryLeg[] };
 export const text = (v:unknown) => typeof v==='string'?v:'';
 const num = (v:unknown) => v!==null && v!==undefined && v!=='' && Number.isFinite(Number(v))?Number(v):null;
 const moneyCents=(v:unknown)=>{const n=num(v);return n===null?null:Math.round(n*100);};
@@ -19,15 +20,33 @@ function localParts(v:unknown,zone:string):{date:string;time:string}{
  if(!zone)return {date:'',time:''};
  try {const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(s));const get=(k:string)=>p.find(x=>x.type===k)?.value??'';return {date:`${get('year')}-${get('month')}-${get('day')}`,time:`${get('hour')}:${get('minute')}`};}catch{return {date:'',time:''};}
 }
+/** Allowlisted facts of one confirmed quote snapshot; nothing else of the snapshot leaves the server. */
+export type QuoteWait = { waitTerms?: unknown; waitMinutes?: unknown; savedUnit?: unknown };
+export type WaitFacts = { chargeCents:number|null; billableMinutes:number|null; approvedMinutes:number|null; rateCents:number|null; unitMinutes:number|null; hourlyCents:number|null; minimum:boolean|null };
+const UNKNOWN_WAIT:WaitFacts={chargeCents:null,billableMinutes:null,approvedMinutes:null,rateCents:null,unitMinutes:null,hourlyCents:null,minimum:null};
+/** Wait facts of a confirmed invoice. Its lines are authoritative: no wait line means an explicit $0 wait; current provider defaults are never consulted. */
+export function invoiceWaitFacts(lines:Record<string,unknown>[],quote:QuoteWait|null):WaitFacts {
+ const waitLines=lines.filter(l=>/wait/i.test(text(l['label'])||text(l['kind'])));
+ const charge=waitLines.reduce((s,l)=>s+(num(l['cents'])??moneyCents(l['amount'])??0),0);
+ const terms=tripWaitTerms.safeParse(quote?.waitTerms);
+ if(terms.success){const unit=WAIT_UNITS[terms.data.unit],rate=terms.data.rateCents;return {chargeCents:charge,billableMinutes:billedWaitMinutes(terms.data),approvedMinutes:terms.data.minutes,rateCents:rate,unitMinutes:unit,hourlyCents:rate===null?null:Math.round(rate*60/unit),minimum:terms.data.oneHourMinimum};}
+ const approved=num(quote?.waitMinutes);
+ if(!waitLines.length)return {...UNKNOWN_WAIT,chargeCents:0,billableMinutes:0,approvedMinutes:approved??0};
+ const line=waitLines.length===1?waitLines[0]:undefined;const rate=num(line?.['rateCents']),quantity=num(line?.['quantity']);
+ const unit=quote?.savedUnit==='minute'?1:quote?.savedUnit==='half_hour'?30:quote?.savedUnit==='hour'?60:null;
+ return {chargeCents:charge,billableMinutes:unit!==null&&quantity!==null?quantity*unit:null,approvedMinutes:approved,rateCents:rate,unitMinutes:unit,hourlyCents:rate!==null&&unit!==null?Math.round(rate*60/unit):null,minimum:null};
+}
+export const waitRateText=(b:{waitRateCents:number|null;waitUnitMinutes:number|null})=>b.waitRateCents===null?NOT_RECORDED:`${itineraryMoney(b.waitRateCents)} ${b.waitUnitMinutes===null?'per billed unit':b.waitUnitMinutes===60?'per 1 hour':b.waitUnitMinutes===1?'per minute':`per ${b.waitUnitMinutes} minutes`}`;
 /** Pure allowlist. Never calculates fares or uses schedule's invented duration fallback. */
-export function patientBooking(r:Record<string,unknown>,rows:LegRow[]=[],invoice:Record<string,unknown>|null=null):PatientBooking {
+export function patientBooking(r:Record<string,unknown>,rows:LegRow[]=[],invoice:Record<string,unknown>|null=null,quote:QuoteWait|null=null):PatientBooking {
  const stops=Array.isArray(r['additional_stops'])?r['additional_stops'] as Record<string,unknown>[]:[];
  const zone=text(r['pickup_timezone']);const asked=requestedWait(r);const pickup=endpoint(r,'pickup'),dropoff=endpoint(r,'dropoff');
- const lines=Array.isArray(invoice?.['lines'])?invoice['lines'] as Record<string,unknown>[]:Array.isArray(r['cost_breakdown'])?r['cost_breakdown'] as Record<string,unknown>[]:[];
- const waitLines=lines.filter(l=>/wait/i.test(text(l['label'])||text(l['kind'])));
- const waitCharge=waitLines.length?waitLines.reduce((s,l)=>s+(num(l['cents'])??moneyCents(l['amount'])??0),0):num(r['confirmed_wait_charge_cents']);
+ // A confirmed invoice is the only source of confirmed wait; without one, recorded trip lines are used and anything else stays unknown.
+ const confirmed=Array.isArray(invoice?.['lines']);const legacyLines=!confirmed&&Array.isArray(r['cost_breakdown'])?r['cost_breakdown'] as Record<string,unknown>[]:null;
+ const wait:WaitFacts=confirmed?invoiceWaitFacts(invoice!['lines'] as Record<string,unknown>[],quote):legacyLines?.some(l=>/wait/i.test(text(l['label'])||text(l['kind'])))?{...UNKNOWN_WAIT,chargeCents:invoiceWaitFacts(legacyLines,null).chargeCents,billableMinutes:num(r['wait_minutes'])}:{...UNKNOWN_WAIT,billableMinutes:num(r['wait_minutes'])};
+ const waitCharge=wait.chargeCents;
  const total=num(invoice?.['totalCents'])??moneyCents(r['cost_total']);
- const transport=num(r['transport_cents'])??(total!==null&&waitCharge!==null?total-waitCharge:null);
+ const transport=total!==null&&waitCharge!==null?total-waitCharge:null;
  const miles=Array.isArray(r['leg_miles'])?r['leg_miles']:[];const fares=Array.isArray(r['leg_fares_cents'])?r['leg_fares_cents']:[];
  const topology=bookingLegs({...r,id:text(r['trip_identity']??r['id']),round_trip:r['round_trip']===true||r['trip_type']==='round_trip'},rows);
  const legs=topology.map((l,i):ItineraryLeg=>{
@@ -41,7 +60,7 @@ export function patientBooking(r:Record<string,unknown>,rows:LegRow[]=[],invoice
   const assignment=(Array.isArray(r['patient_assignments'])?r['patient_assignments'] as Record<string,unknown>[]:[]).find(x=>x['key']===l.key);
   return {key:l.key,number:i+1,name:l.type==='round_trip'?(l.key==='outbound'?'Outbound':'Return'):l.type==='multi'?`Leg ${i+1}`:'One Way',date,pickupTime:l.start??'',arrivalDate:arr.date||(arrivalTime?date:''),arrivalTime,appointmentDate:appt?text(stop?.['appointmentDate'])||date:'',appointmentTime:appt,pickup:from,dropoff:to,miles:num(miles[i]),fareCents:num(fares[i]),requestedWaitMinutes:asked?.legKey===l.key?asked.minutes:null,status:legRow?.status??text(r['status']),driver:text(assignment?.['driver']),vehicle:text(assignment?.['vehicle']),timezone:zone};
  });
- return {id:text(r['id']),reference:text(r['display_id']??r['mfn_id']),patient:[text(r['patient_first_name']),text(r['patient_last_name'])].filter(Boolean).join(' '),date:text(r['pickup_date']),type:stops.length?'Multi Trip':r['round_trip']===true||r['trip_type']==='round_trip'?'Round Trip':'One Way',service:({ambulatory:'Ambulatory',wheelchair:'Wheelchair',gurney:'Stretcher'} as Record<string,string>)[text(r['transport_type'])]??text(r['transport_type']),status:text(r['status']),timezone:zone,provider:text(invoice?.['providerName']??r['provider_name']),providerPhone:text(invoice?.['providerPhone']??r['provider_phone']),bookedBy:text(r['trip_billing_first_name'])+' '+text(r['trip_billing_last_name']),contactEmail:text(r['trip_billing_email']),contactPhone:text(r['trip_billing_phone']),pickupOptions:text(r['service_level']).replaceAll('_',' '),mobility:r['needs_wheelchair']===true?'Wheelchair Required':text(r['mobility_notes']),totalCents:total,transportCents:transport,waitChargeCents:waitCharge,billableWaitMinutes:num(r['wait_minutes']),waitRateHour:null,requestedWaitMinutes:asked?.minutes??null,waitLocation:asked?waitStopLabel(asked):'',legs};
+ return {id:text(r['id']),reference:text(r['display_id']??r['mfn_id']),patient:[text(r['patient_first_name']),text(r['patient_last_name'])].filter(Boolean).join(' '),date:text(r['pickup_date']),type:stops.length?'Multi Trip':r['round_trip']===true||r['trip_type']==='round_trip'?'Round Trip':'One Way',service:({ambulatory:'Ambulatory',wheelchair:'Wheelchair',gurney:'Stretcher'} as Record<string,string>)[text(r['transport_type'])]??text(r['transport_type']),status:text(r['status']),timezone:zone,provider:text(invoice?.['providerName']??r['provider_name']),providerPhone:text(invoice?.['providerPhone']??r['provider_phone']),bookedBy:text(r['trip_billing_first_name'])+' '+text(r['trip_billing_last_name']),contactEmail:text(r['trip_billing_email']),contactPhone:text(r['trip_billing_phone']),pickupOptions:text(r['service_level']).replaceAll('_',' '),mobility:r['needs_wheelchair']===true?'Wheelchair Required':text(r['mobility_notes']),totalCents:total,transportCents:transport,waitChargeCents:waitCharge,billableWaitMinutes:wait.billableMinutes,approvedWaitMinutes:wait.approvedMinutes,waitRateCents:wait.rateCents,waitUnitMinutes:wait.unitMinutes,waitMinimum:wait.minimum,waitRateHour:wait.hourlyCents===null?null:wait.hourlyCents/100,requestedWaitMinutes:asked?.minutes??null,waitLocation:asked?waitStopLabel(asked):'',legs};
 }
 export function upcomingBookings(bookings:PatientBooking[],now=new Date()):PatientBooking[]{return bookings.filter(b=>!['canceled','cancelled','declined'].includes(b.status.toLowerCase())&&b.legs.some(l=>{let today='';try{today=new Intl.DateTimeFormat('en-CA',{timeZone:l.timezone||'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}catch{return false;}return !['completed','canceled','cancelled'].includes(l.status.toLowerCase())&&(!l.date||l.date>=today);})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));}
 export function itinerarySelection(bookings:PatientBooking[],ids:readonly string[]){const wanted=new Set(ids);const rows=bookings.filter(b=>wanted.has(b.id));return {rows,count:rows.length,legs:rows.reduce((s,b)=>s+b.legs.length,0),totalCents:rows.some(b=>b.totalCents===null)?null:rows.reduce((s,b)=>s+(b.totalCents??0),0)};}

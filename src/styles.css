@@ -1293,7 +1293,7 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 
 /* Shared patient-facing itinerary worksheet; addresses remain complete. */
 .theme-portal .itinerary-table { width:100%; border-collapse:collapse; font-size: .82rem; text-align:left; }
-.theme-portal .itinerary-table th, .theme-portal .itinerary-table td { border:1px solid var(--ds-border); padding:6px 8px; vertical-align:top; }
+.theme-portal .itinerary-table th, .theme-portal .itinerary-table td { border:1px solid color-mix(in srgb, var(--ds-border) 60%, transparent); padding:.4375rem .625rem; vertical-align:top; }
 .theme-portal .itinerary-table thead, .theme-portal .itinerary-table tfoot { background:var(--ds-primary); color:var(--ds-surface); }
 .theme-portal .itinerary-table th { font-weight:600; }
 .theme-portal .itinerary-table td { min-width:70px; }
@@ -1301,4 +1301,10 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 
 @media(max-width:640px) { .theme-portal [aria-label^="Itinerary "] td[data-label]::before { content:attr(data-label); display:block; font-weight:600; color:var(--ds-primary); margin-bottom:4px; } }
 
-.theme-portal .patient-contact-options label { margin-right:16px; margin-bottom:8px; }
+.theme-portal .patient-contact-options { display:flex; flex-wrap:wrap; column-gap:1.75rem; row-gap:.75rem; padding-block:.25rem; }
+.theme-portal .patient-contact-options legend { margin-bottom:.625rem; }
+/* Pass 8: People actions share the Fleet spacing between form and table controls. */
+.theme-portal .people-table-actions { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.75rem 1rem; padding-block:.25rem; }
+.theme-portal .people-name-link { font-weight:700; color:var(--ds-link, var(--ds-primary)); text-decoration:underline; text-underline-offset:2px; text-align:left; }
+.theme-portal .people-name-link:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+@media(max-width:640px) { .theme-portal .itinerary-amounts thead { display:none; } .theme-portal .itinerary-amounts tr { display:grid; grid-template-columns:1fr 1fr; } .theme-portal .itinerary-amounts td[data-label]::before { content:attr(data-label); display:block; font-weight:600; color:var(--ds-primary); } }

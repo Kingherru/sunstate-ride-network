@@ -7,7 +7,7 @@ import { listMyPayers } from '@/lib/payers.functions';
 import { listSavedPatients } from '@/lib/saved-patients.functions';
 import { setPayerLink } from '@/lib/people-links.functions';
 import { savePatientPeople } from '@/lib/patient-people.functions';
-import { buildPeople, contactName, formatPeopleLink, patientName, type PContact, type PPatient, type PPayer } from '@/lib/people-table';
+import { buildPeople, contactName, formatPeopleLink, patientName, type PContact, type PPatient, type PPayer, type PeopleRecord } from '@/lib/people-table';
 import { ContactDialog } from '@/components/dashboard/ContactsPanel';
 import { PayerDialog } from '@/components/dashboard/PayersPanel';
 import { PatientManagement } from './PatientManagement';
@@ -59,7 +59,11 @@ function PayerPatientLinks({ payerId, patients, onChanged }: { payerId: string; 
   return <fieldset className="min-w-0 space-y-2 rounded-ds-sm border border-ds-border p-3 sm:col-span-2"><legend className="ds-label px-1 text-ds-primary">Linked patients</legend><p className="ds-caption">Changes save immediately. Linking or unlinking a patient does not remove this payer’s contact link or special rates.</p>{patients.length ? patients.map(p => { const linked = p.default_payer_id === payerId; return <label key={p.id} className="ds-body flex items-center gap-2"><input type="checkbox" disabled={busy} checked={linked} onChange={() => void toggle(p, linked)} />{patientName(p)}</label>; }) : <p className="ds-support">Add a patient first, then reopen this payer to link it.</p>}</fieldset>;
 }
 
-/** Four-column provider/facility People list over the existing saved records. */
+const kindText = (k: 'patient' | 'contact' | 'payer') => k === 'patient' ? 'Patient' : k === 'contact' ? 'Contact' : 'Payer';
+const contactOf = (r: PeopleRecord) => ({ phone: r.patient?.phone ?? r.contact?.phone ?? r.payer?.phone ?? '', email: r.patient?.email ?? r.contact?.email ?? r.payer?.email ?? '' });
+/** Status is the saved record flag only; a record without one is never labelled active. */
+const statusOf = (r: PeopleRecord) => { const a = (r.patient ?? r.contact ?? r.payer)?.active; return a === true ? 'Active' : a === false ? 'Inactive' : 'Not recorded'; };
+/** Six-column provider/facility People grid over the existing saved records. */
 export function PeopleTable() {
   const preview = usePortalPreview(); const qc = useQueryClient();
   const canContact = useRecordEditAccess('contacts'), canPayer = useRecordEditAccess('payers');
@@ -70,8 +74,8 @@ export function PeopleTable() {
   const activePatients = patients.filter(p => (p.kind ?? 'patient') === 'patient' && p.active !== false);
   const { rows: allRows } = buildPeople(patients, contacts, payers);
   const [search,setSearch]=useState(''),[kind,setKind]=useState('all'),[page,setPage]=useState(0),[selectedPatient,setSelectedPatient]=useState<PPatient|null>(null);
-  const filtered=allRows.filter(r=>(kind==='all'||r.kind===kind)&&[r.name,r.id,r.patient?.email,r.contact?.email,r.payer?.email,r.patient?.phone,r.contact?.phone,r.payer?.phone,...r.links.map(l=>l.name)].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase()));
-  const rows=filtered.slice(page*20,(page+1)*20);
+  const filtered=allRows.filter(r=>(kind==='all'||r.kind===kind)&&[r.name,r.id,kindText(r.kind),statusOf(r),contactOf(r).email,contactOf(r).phone,contactOf(r).phone.replace(/\D/g,''),...r.links.map(l=>l.name)].filter(Boolean).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const lastPage=Math.max(0,Math.ceil(filtered.length/20)-1),shown=Math.min(page,lastPage);const rows=filtered.slice(shown*20,(shown+1)*20);
   const unassigned=allRows.filter(r=>r.kind==='payer'&&!r.links.some(l=>l.kind==='patient')); 
   const [editing, setEditing] = useState<Editing>(null);
   const payerOpts = payers.filter(p => p.active !== false).map(p => ({ id: p.id, name: p.name }));
@@ -97,16 +101,23 @@ export function PeopleTable() {
       </div>
     </div>
     {form}
-    <div className="flex flex-wrap gap-3"><label className="ds-support">Search<input className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Search people" placeholder="Name, email or account ID" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><label className="ds-support">Type<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="People type" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="all">All people</option><option value="patient">Patients</option><option value="contact">Contacts</option><option value="payer">Payers</option></select></label></div>
+    <div className="people-table-actions"><label className="ds-support">Search<input className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Search people" placeholder="Name, phone, email or linked record" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><label className="ds-support">Type<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="People type" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="all">All people</option><option value="patient">Patients</option><option value="contact">Contacts</option><option value="payer">Payers</option></select></label></div>
     {loading ? <p role="status" className="ds-support">Loading…</p> : pq.isError || cq.isError || yq.isError ? <p role="alert" className="ds-support">People are unavailable right now.</p>
-      : <RecordTable tableId="people-records" rows={rows} rowKey={r => r.key} empty="No people yet. Add a patient, contact or payer." columns={[
-        { id: 'name', label: 'Name', width: 270, minWidth: 220, wrap: true, render: r => <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-semibold">{r.kind==='patient'?<button className="text-ds-link underline" onClick={()=>setSelectedPatient(r.patient)}>{r.name}</button>:r.name}</span>{canEdit(r.kind, r.id) && <button type="button" className="fleet-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Edit</button>}</div> },
-        { id: 'type', label: 'Type', width: 130, minWidth: 110, render: r => r.kind === 'patient' ? 'Patient' : r.kind === 'contact' ? 'Contact' : 'Payer' },
-        { id: 'details', label: 'Contact details', width: 250, minWidth: 200, wrap: true, render: r => { const phone = r.patient?.phone ?? r.contact?.phone ?? r.payer?.phone, email = r.patient?.email ?? r.contact?.email ?? r.payer?.email; return phone || email ? <div className="space-y-0.5"><div>{phone || '—'}</div><div className="break-all">{email || '—'}</div></div> : <span className="text-ds-muted">—</span>; } },
-        { id: 'links', label: 'Linked records', width: 360, minWidth: 280, wrap: true, render: r => r.links.length ? <ul className="space-y-1">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <span className="text-ds-muted">None</span> },
+      : <RecordTable tableId="people-records" rows={rows} rowKey={r => r.key} empty="No people match. Add a patient, contact or payer." columns={[
+        { id: 'name', label: 'Name', width: 220, minWidth: 160, wrap: true, sortValue: r => r.name, render: r => r.kind === 'patient' ? <button type="button" className="people-name-link" aria-label={`Upcoming trips for ${r.name}`} onClick={() => { setEditing(null); setSelectedPatient(r.patient); }}>{r.name}</button> : <span className="font-semibold">{r.name}</span> },
+        { id: 'type', label: 'Type', width: 110, minWidth: 90, render: r => kindText(r.kind) },
+        { id: 'details', label: 'Contact', width: 230, minWidth: 170, wrap: true, render: r => { const { phone, email } = contactOf(r); return phone || email ? <div className="space-y-0.5"><div>{phone || '—'}</div><div className="break-all">{email || '—'}</div></div> : <span className="text-ds-muted">Not recorded</span>; } },
+        { id: 'links', label: 'Relationship', width: 300, minWidth: 200, wrap: true, render: r => r.links.length ? <ul className="space-y-0.5">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <span className="text-ds-muted">{r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records'}</span> },
+        { id: 'status', label: 'Status', width: 120, minWidth: 100, render: r => statusOf(r) },
+        { id: 'edit', label: 'Edit', width: 96, minWidth: 84, render: r => canEdit(r.kind, r.id) ? <button type="button" className="fleet-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Edit</button> : <span className="text-ds-muted">View only</span> },
       ]} />}
-    <div className="flex items-center gap-3"><button className="fleet-btn" disabled={!page} onClick={()=>setPage(p=>p-1)}>Previous people</button><span className="ds-support">Page {page+1} of {Math.max(1,Math.ceil(filtered.length/20))} · {filtered.length} people</span><button className="fleet-btn" disabled={(page+1)*20>=filtered.length} onClick={()=>setPage(p=>p+1)}>Next people</button></div>
-    {!!unassigned.length&&<section className="space-y-2"><h3 className="ds-label text-ds-primary">Payers to Assign</h3>{unassigned.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-ds-border py-2"><span>{r.name} · Available to link to a patient</span>{canPayer(r.id)&&<button className="fleet-btn" aria-label={`Assign payer ${r.name}`} onClick={()=>setEditing({kind:'payer',row:r.payer!})}>Assign payer</button>}</div>)}</section>}
+    <div className="people-table-actions"><button type="button" className="fleet-btn" disabled={!shown} onClick={()=>setPage(shown-1)}>Previous people</button><span className="ds-support" role="status">Page {shown+1} of {Math.max(1,Math.ceil(filtered.length/20))} · {filtered.length} people</span><button type="button" className="fleet-btn" disabled={shown>=lastPage} onClick={()=>setPage(shown+1)}>Next people</button></div>
+    {!!unassigned.length&&<section className="space-y-2 pt-2" aria-label="Payers to Assign"><h3 className="ds-label uppercase text-ds-primary">Payers to Assign</h3>
+      <RecordTable tableId="payers-to-assign" rows={unassigned} rowKey={r => r.key} columns={[
+        { id: 'payer', label: 'Payer', width: 260, minWidth: 180, wrap: true, render: r => <span className="font-semibold">{r.name}</span> },
+        { id: 'relationship', label: 'Relationship', width: 380, minWidth: 220, wrap: true, render: r => r.links.length ? `No patient linked · ${r.links.map(formatPeopleLink).join(', ')}` : 'No patient or contact linked' },
+        { id: 'action', label: 'Action', width: 150, minWidth: 130, render: r => canPayer(r.id) ? <button type="button" className="fleet-btn" aria-label={`Assign payer ${r.name}`} onClick={()=>setEditing({kind:'payer',row:r.payer!})}>Assign payer</button> : <span className="text-ds-muted">View only</span> },
+      ]} /></section>}
     {preview.active && <p className="ds-caption">Synthetic records only. Open / Edit shows the real forms; saves and relationship changes are disabled.</p>}
   </section>;
 }
