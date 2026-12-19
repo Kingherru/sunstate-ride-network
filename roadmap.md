@@ -1,3 +1,12 @@
+# Launch Pass 9 — Network detail, Connections, Media Library (done Dec 19, unpublished preview; hosted database change applied)
+- [x] Referral detail (Received and Sent): compact field/value grid and a leg worksheet with original leg numbers, direction labels, unknown vs. shared-after-acceptance values; shared resizing, column choices and stacked phone rows.
+- [x] Connections: Contractor relationships and Disconnect are full buttons; outgoing request action reads Withdraw; sharing defaults/overrides unchanged (already journaled 0182).
+- [x] Media Library: All / Documents / Images, gallery and list, one-row Category / Expiration / Upload, statuses Not Needed / Good / Expired, per-person expired-document alert with Dismiss for 7 days.
+- [x] Journaled `0190_media_library` applied: `provider_media`, `media_expiry_notices`, alert read/dismiss functions, three added storage rules. Hosted read-only check: both tables protected and empty, internal functions closed, buckets still private, 13 storage rules (10 earlier + 3).
+- [x] 81 focused tests pass (10 isolated media, 3 referral detail, plus related referral, connection, sharing and upload suites); desktop and phone preview checks pass.
+- [ ] Not exercised: a real signed-in upload, open or dismissal against hosted storage (would create production rows/files); sending/accepting a referral or connection between real accounts.
+- [ ] Limits: alerts appear on the Media Library page only (no bell entry, no email/text); credential alerts cover the owner's own business-linked credential documents; driver identification and vehicle files carry no expiration date so never alert; vehicle file slots remain staged.
+
 # Five-pass Network / Connections / Credentials / Marketplace / Earnings plan (approved Dec 16)
 Passes 2A–5 are recorded for later approval only: no implementation, migration or hosted change has been made for them.
 

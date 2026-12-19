@@ -28,7 +28,7 @@ import {usePortalPreview} from './preview-data';
 import {WorkspaceMessaging} from '@/components/messaging/WorkspaceMessaging';
 import {recoveryAction} from '@/lib/pilot-completion-rules';
 import { Link, useRouteContext } from '@tanstack/react-router';
-import { ReferralLegList } from './ReferralLegs';
+import { ReferralLegGrid, ReferralFieldGrid, legDirectionLabel, referralLegTotals, selectedReferralLegs } from './ReferralLegs';
 
 /** Same-tab link to the business's Directory profile by its permanent display ID; plain text when unknown. */
 export function BusinessDirectoryLink({ name, mfn }: { name: string | null | undefined; mfn?: string | null }) {
@@ -87,10 +87,24 @@ export function OfferResponse({ offer, source = false, onClose, actionsDisabled 
     finally { setRemoveBusy(false); }
   };
   const providerId = source ? sd?.receiver_mfn_id ?? offer.receiver_mfn_id : sd?.sender_mfn_id ?? offer.sender_mfn_id ?? offer.source_mfn_id;
+  const selectedLegs = selectedReferralLegs(sd?.referral_legs ?? offer.referral_legs), totals = referralLegTotals(sd?.referral_legs ?? offer.referral_legs, offer.estimated_miles);
   const body = <div className="space-y-5">
       <DsButton variant="ghost" size="sm" onClick={onClose}>← {backLabel}</DsButton>
-      <DetailSection title="Provider and referral"><dl className="grid gap-3 grid-cols-1 sm:grid-cols-2 ds-body [&_dt]:font-bold [&_dt]:text-ds-primary"><dt>Provider ID</dt><dd className="font-mono">{providerId || 'Not Available'}</dd><dt>Sending provider</dt><dd>{sd?.sender_business ? <BusinessDirectoryLink name={sd.sender_business} mfn={sd.sender_mfn_id} /> : offer.source_mfn_id}</dd><dt>Receiving provider</dt><dd>{sd?.receiver_business ?? offer.receiver_business ?? (preview.active ? 'Sunshine Coast Transport (Demo)' : source ? 'Selected provider' : 'Your provider workspace')}</dd><dt>Current status</dt><dd>{label(sd?.status ?? offer.status)}</dd><dt>Trip type</dt><dd>{label(sd?.trip_type ?? offer.trip_type)}</dd><dt>Transportation Type</dt><dd>{label(sd?.transport_type ?? offer.transport_type ?? (offer.service_type || offer.capability))}</dd></dl></DetailSection>
-      <DetailSection tone="trip" title="Selected booking legs"><ReferralLegList legs={sd?.referral_legs ?? offer.referral_legs} /><p className="ds-support mt-3">Local timezone: {sd?.pickup_timezone ?? 'Timezone review required'} · Capability: {offer.capability}</p></DetailSection>
+      <DetailSection title="Provider and referral"><ReferralFieldGrid label="Referral details" fields={[
+        ['Original provider ID', <span className="font-mono">{offer.source_mfn_id || 'Not recorded'}</span>],
+        ['Referral ID', <span className="font-mono">{sd?.offer_mfn_id ?? offer.mfn_id ?? 'Not recorded'}</span>],
+        ['Sender', <>{sd?.sender_business ? <BusinessDirectoryLink name={sd.sender_business} mfn={sd.sender_mfn_id} /> : preview.active && source ? 'Your provider workspace' : 'Name not recorded'}<span className="ds-caption block font-mono">{sd?.sender_mfn_id ?? offer.sender_mfn_id ?? offer.source_mfn_id ?? 'ID not recorded'}</span></>],
+        ['Receiver', <><span className="block">{sd?.receiver_business ?? offer.receiver_business ?? (preview.active ? 'Sunshine Coast Transport (Demo)' : source ? 'Selected provider' : 'Your provider workspace')}</span><span className="ds-caption block font-mono">{sd?.receiver_mfn_id ?? offer.receiver_mfn_id ?? 'ID not recorded'}</span></>],
+        ['Status', label(sd?.status ?? offer.status)],
+        ['Trip type', (sd?.trip_type ?? offer.trip_type) ? label(sd?.trip_type ?? offer.trip_type) : 'Not recorded'],
+        ['Transportation type', (sd?.transport_type ?? offer.transport_type ?? (offer.service_type || offer.capability)) ? label(sd?.transport_type ?? offer.transport_type ?? (offer.service_type || offer.capability)) : 'Not recorded'],
+        ['Selected legs', selectedLegs.length ? selectedLegs.map(l => legDirectionLabel(l)).join('; ') : 'Not recorded'],
+        ['Appointment', totals.appointment],
+        ['Mileage', totals.mileage],
+        ['Offer', <><span className="portal-money font-semibold">{money(offer.amount_cents)}</span>{(sd?.original_offer_cents ?? offer.original_offer_cents) != null && <span className="ds-caption block">Original {money((sd?.original_offer_cents ?? offer.original_offer_cents) as number)}</span>}</>],
+        ['Offer expires', new Date(offer.expires_at).toLocaleString()],
+      ]} /></DetailSection>
+      <DetailSection tone="trip" title="Selected booking legs"><ReferralLegGrid tableId={`referral-detail-legs-${source ? 'sent' : 'received'}`} legs={sd?.referral_legs ?? offer.referral_legs} /><p className="ds-support mt-3">Local timezone: {sd?.pickup_timezone ?? 'Timezone review required'} · Capability: {offer.capability}</p></DetailSection>
       <DetailSection tone="payment" title="Negotiated Payment"><dl className="grid gap-3 grid-cols-1 sm:grid-cols-2 ds-body [&_dt]:font-bold [&_dt]:text-ds-primary"><dt>Current negotiated payment</dt><dd className="ds-money"><span className="portal-money">{money(offer.amount_cents)}</span></dd><dt>Original Offer</dt><dd className="portal-money">{money(sd?.original_offer_cents ?? offer.original_offer_cents ?? offer.amount_cents)}</dd>{sd && <><dt>2% Network fee (sender)</dt><dd className="portal-money">{money(sd.network_fee_cents)}</dd><dt>Processing fee</dt><dd>{sd.processing_fee_rule}</dd><dt>Sender total before processing</dt><dd className="portal-money">{money(sd.sender_total_before_processing_cents)}</dd></>}<dt>Expires</dt><dd className="font-bold">{new Date(offer.expires_at).toLocaleString()}</dd>{sd?.viewer === 'sender' && <><dt>Payment responsibility</dt><dd>{sd.payment_ack_at ? `Acknowledged ${new Date(sd.payment_ack_at).toLocaleString()}` : 'Not Provided'}</dd></>}</dl></DetailSection>
       <p className="ds-body rounded-ds-sm ds-status-yellow px-3 py-2 font-semibold">{PAYMENT_RESPONSIBILITY_WARNING}</p>
       {sd&&<DetailSection title={`Message ${source?'receiving':'sending'} provider`}>{sd.pilot_reason&&<p className="ds-status-yellow p-2">{sd.pilot_reason}</p>}<DsButton variant="secondary" disabled={!sd.can_message||messageBusy} title={!sd.can_message?'Workspace messaging permission required':undefined} onClick={async()=>{if(preview.active){setConversation({conversationId:'demo-p1',workspaceId:'preview-ws'});return;}setMessageBusy(true);try{setConversation(await openConversation({data:{offerId:offer.id}}));}catch(e){toast.error(e instanceof Error?e.message:'Conversation unavailable.');}finally{setMessageBusy(false);}}}>Message {source?'Provider':'Sender'}</DsButton>{conversation&&<WorkspaceMessaging mode="portal" workspaceId={conversation.workspaceId} initialConversationId={conversation.conversationId}/>}<p className="ds-support mt-3">{recoveryAction(sd.events.at(-1)?.event_type??sd.status)}</p></DetailSection>}

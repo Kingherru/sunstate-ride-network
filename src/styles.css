@@ -1332,3 +1332,15 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 @media(max-width:767px){.theme-portal .sched-tip-host:focus-within .sched-tip{display:block;left:0;right:auto}}
 .theme-portal .sched-more{font-size:.75rem;font-weight:700;color:var(--ds-primary);text-decoration:underline;padding:.125rem .25rem;border-radius:3px}
 .theme-portal .sched-more:focus-visible{outline:2px solid var(--ds-focus);outline-offset:1px}
+
+/* Pass 9: referral field / value grid with the Fleet table's cell padding and separators. */
+.theme-portal .referral-field-grid { display:grid; grid-template-columns:minmax(0,1fr); margin:0; border-top:1px solid color-mix(in srgb, var(--ds-border) 60%, transparent); background:var(--ds-surface); font-size:.8125rem; }
+.theme-portal .referral-field { display:grid; grid-template-columns:minmax(7.5rem,38%) minmax(0,1fr); min-width:0; border-bottom:1px solid color-mix(in srgb, var(--ds-border) 60%, transparent); }
+.theme-portal .referral-field > :is(.referral-field-name,.referral-field-value) { display:block; margin:0; min-width:0; padding:.4375rem .625rem; overflow-wrap:anywhere; }
+.theme-portal .referral-field > .referral-field-name { font-weight:700; color:var(--ds-primary); }
+.theme-portal .referral-field-value > span.block { display:block; }
+.theme-portal .referral-field > .referral-field-value { box-shadow:inset 1px 0 0 color-mix(in srgb, var(--ds-border) 55%, transparent); }
+@media (min-width:1024px){ .theme-portal .referral-field-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .theme-portal .referral-field:nth-child(even) { box-shadow:inset 1px 0 0 color-mix(in srgb, var(--ds-border) 55%, transparent); } }
+.theme-portal .media-upload-row .portal-label { margin-bottom:0; }
+.theme-portal .media-upload-row { display:grid; grid-template-columns:minmax(0,1fr); align-items:end; gap:.75rem; }
+@media (min-width:1024px){ .theme-portal .media-upload-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; } }
