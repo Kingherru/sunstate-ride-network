@@ -8,10 +8,12 @@ import { useAdminLevel } from '@/lib/use-admin-level';
 import type { RequestDetailRow } from '@/lib/portal-requests.functions';
 import { DetailSection } from './DetailSection';
 
-const EDITABLE: { key: string; label: string; area?: boolean; delivery?: boolean; passenger?: boolean }[] = [
+const EDITABLE: { key: string; label: string; area?: boolean; delivery?: boolean; passenger?: boolean; max?: number }[] = [
   { key: 'pickup_address', label: 'Pickup location' }, { key: 'pickup_address_details', label: 'Pickup location details' },
+  { key: 'pickup_unit', label: 'Pickup unit / suite', passenger: true, max: 60 }, { key: 'pickup_access_code', label: 'Pickup building access code', passenger: true, max: 40 },
   { key: 'pickup_city', label: 'Pickup city' }, { key: 'pickup_zip', label: 'Pickup ZIP' },
   { key: 'dropoff_address', label: 'Drop-off / destination' }, { key: 'dropoff_city', label: 'Destination city' }, { key: 'dropoff_zip', label: 'Destination ZIP' },
+  { key: 'dropoff_unit', label: 'Drop-off unit / suite', passenger: true, max: 60 }, { key: 'dropoff_access_code', label: 'Drop-off building access code', passenger: true, max: 40 },
   { key: 'pickup_date', label: 'Pickup date (YYYY-MM-DD)' }, { key: 'pickup_time', label: 'Pickup time (HH:MM)' },
   { key: 'appointment_time', label: 'Appointment time (HH:MM)', passenger: true },
   { key: 'patient_phone', label: 'Contact phone' }, { key: 'patient_email', label: 'Contact email' },
@@ -74,7 +76,7 @@ export function AdminRequestActions({ r, delivery }: { r: RequestDetailRow; deli
       {mode && (
         <div className="mt-4 rounded-ds border border-ds-border bg-ds-surface p-4">
           <h3 className="ds-label uppercase text-ds-primary">{mode === 'edit' ? 'Edit request' : mode === 'deny' ? 'Deny request' : 'Deactivate request'}</h3>
-          {mode === 'edit' && <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{fields.map((f) => <DsField key={f.key} label={f.label}>{(p) => f.area ? <DsTextarea {...p} maxLength={500} value={form[f.key] ?? ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} /> : <DsInput {...p} maxLength={200} value={form[f.key] ?? ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />}</DsField>)}</div>}
+          {mode === 'edit' && <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{fields.map((f) => <DsField key={f.key} label={f.label}>{(p) => f.area ? <DsTextarea {...p} maxLength={500} value={form[f.key] ?? ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} /> : <DsInput {...p} maxLength={f.max ?? 200} autoComplete={f.max ? "off" : undefined} value={form[f.key] ?? ''} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />}</DsField>)}</div>}
           <div className="mt-3"><DsField label={needsReason ? 'Reason (required)' : 'Reason for change (optional)'}>{(p) => <DsTextarea {...p} maxLength={500} placeholder="No medical details" value={reason} onChange={(e) => setReason(e.target.value)} />}</DsField></div>
           {mode === 'deactivate' && <p className="ds-support mt-2">Deactivation is a soft removal. The request, trips, payments, messages and history are never deleted.</p>}
           {!confirming

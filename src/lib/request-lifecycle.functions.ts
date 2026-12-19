@@ -1,3 +1,4 @@
+import { ENDPOINT_PART_COLUMNS, ENDPOINT_PART_LIMIT } from './trip-endpoint-parts';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
@@ -35,7 +36,7 @@ export const markRequestViewed = createServerFn({ method: 'POST' })
     return { recorded: ok === true };
   });
 
-export const REQUEST_EDIT_FIELDS = ['pickup_address','pickup_address_details','pickup_city','pickup_zip','dropoff_address','dropoff_city','dropoff_zip','pickup_date','pickup_time','appointment_time','patient_phone','patient_email','special_instructions','delivery_instructions','mobility_notes'] as const;
+export const REQUEST_EDIT_FIELDS = ['pickup_address','pickup_address_details','pickup_city','pickup_zip','dropoff_address','dropoff_city','dropoff_zip','pickup_date','pickup_time','appointment_time','patient_phone','patient_email','special_instructions','delivery_instructions','mobility_notes','pickup_unit','pickup_access_code','dropoff_unit','dropoff_access_code'] as const;
 export const adminRequestAction = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
@@ -43,7 +44,7 @@ export const adminRequestAction = createServerFn({ method: 'POST' })
     action: z.enum(['edit', 'deny', 'deactivate']),
     reason: z.string().trim().max(500).optional(),
     patch: z.record(z.enum(REQUEST_EDIT_FIELDS), z.string().trim().max(500).nullable()).optional(),
-  }).parse(d))
+  }).refine(v => ENDPOINT_PART_COLUMNS.every(k => (v.patch?.[k] ?? '').length <= ENDPOINT_PART_LIMIT[k]), 'Unit up to 60 characters, access code up to 40.').parse(d))
   .handler(async ({ data, context }) => {
     if (data.action !== 'edit' && (data.reason ?? '').length < 3) return { ok: false as const, error: 'A reason is required.' };
     const patch = Object.fromEntries(Object.entries(data.patch ?? {}).map(([k, v]) => [k, v === '' ? null : v]));

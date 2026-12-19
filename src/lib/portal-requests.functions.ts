@@ -1,3 +1,4 @@
+import { endpointPartsForm } from './trip-endpoint-parts';
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -188,7 +189,7 @@ export const copyRequestToDraft = createServerFn({ method: "POST" })
           patientPhone: r.patient_phone ?? "", patientEmail: r.patient_email ?? "",
           pickupState:r.pickup_state??undefined,dropoffState:r.dropoff_state??undefined,pickupZip:r.pickup_zip??"",dropoffZip:r.dropoff_zip??"",pickupCounty:r.pickup_county??"",dropoffCounty:r.dropoff_county??"",pickupTimezone:r.pickup_timezone??"",dropoffTimezone:r.dropoff_timezone??"",
           pickupAddress: r.pickup_address ?? "", pickupAddressDetails: r.pickup_address_details ?? "", pickupCity: r.pickup_city ?? "",
-          pickupUnit: r.pickup_unit ?? "", pickupAccessCode: r.pickup_access_code ?? "", dropoffUnit: r.dropoff_unit ?? "", dropoffAccessCode: r.dropoff_access_code ?? "",
+          ...endpointPartsForm(r),
           pickupDate: "", pickupTime: "", appointmentTime: "",
           dropoffAddress: r.dropoff_address ?? "", dropoffCity: r.dropoff_city ?? "",
           transportType: r.transport_type ?? "ambulatory",

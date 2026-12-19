@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ENDPOINT_PART_COLUMNS, changedFieldPatch } from '@/lib/trip-endpoint-parts';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -30,6 +31,7 @@ type Row = {
   reservation_state?: string | null;
   pickup_address: string;
   pickup_address_details?: string | null;
+  pickup_unit?: string | null; pickup_access_code?: string | null; dropoff_unit?: string | null; dropoff_access_code?: string | null;
   pickup_city: string | null;
   pickup_zip?: string | null;
   dropoff_address: string;
@@ -211,6 +213,7 @@ export function ReservationReviewDialog({
   const [draft, setDraft] = useState(() => ({
     pickup_address: row.pickup_address ?? "",
     pickup_address_details: row.pickup_address_details ?? "",
+    pickup_unit: row.pickup_unit ?? "", pickup_access_code: row.pickup_access_code ?? "", dropoff_unit: row.dropoff_unit ?? "", dropoff_access_code: row.dropoff_access_code ?? "",
     pickup_city: row.pickup_city ?? "",
     pickup_zip: row.pickup_zip ?? "",
     dropoff_address: row.dropoff_address ?? "",
@@ -325,12 +328,8 @@ export function ReservationReviewDialog({
     if (preview.active) { previewBlocked(); return; }
     setBusy("save");
     try {
-      const patch: Record<string, unknown> = {};
-      for (const k of Object.keys(draft) as (keyof typeof draft)[]) {
-        const v = draft[k];
-        const prev = (row as any)[k] ?? "";
-        if (String(v ?? "") !== String(prev ?? "")) patch[k] = v === "" ? null : v;
-      }
+      const patch = changedFieldPatch(draft, row as Record<string, unknown>);
+      if (isDelivery) for (const k of ENDPOINT_PART_COLUMNS) delete patch[k];
       if (Object.keys(patch).length === 0) {
         setEditing(false);
         return;
@@ -539,10 +538,12 @@ export function ReservationReviewDialog({
                 {row.pickup_address}
                 {row.pickup_address_details && <div className="text-xs text-muted-foreground">{row.pickup_address_details}</div>}
                 <div className="text-xs text-muted-foreground">{[row.pickup_city, row.pickup_zip].filter(Boolean).join(", ")}</div>
+                {!isDelivery && (row.pickup_unit || row.pickup_access_code) && <div className="text-xs text-muted-foreground" data-endpoint-parts="pickup">{[row.pickup_unit && `Unit / suite: ${row.pickup_unit}`, row.pickup_access_code && `Access code: ${row.pickup_access_code}`].filter(Boolean).join(" · ")}</div>}
               </Field>
               <Field label="Drop-off Address">
                 {row.dropoff_address}
                 <div className="text-xs text-muted-foreground">{[row.dropoff_city, row.dropoff_zip].filter(Boolean).join(", ")}</div>
+                {!isDelivery && (row.dropoff_unit || row.dropoff_access_code) && <div className="text-xs text-muted-foreground" data-endpoint-parts="dropoff">{[row.dropoff_unit && `Unit / suite: ${row.dropoff_unit}`, row.dropoff_access_code && `Access code: ${row.dropoff_access_code}`].filter(Boolean).join(" · ")}</div>}
               </Field>
               <Field label="Pickup Date">{formatDateLong(row.pickup_date)}</Field>
               <Field label="Pickup Time">{formatTime12(row.pickup_time)}</Field>
@@ -590,6 +591,12 @@ export function ReservationReviewDialog({
             <Section title="Pickup & Drop-off">
               <Input label="Pickup Address" value={draft.pickup_address} onChange={(v) => setDraft({ ...draft, pickup_address: v })} />
               <Input label="Drop-off Address" value={draft.dropoff_address} onChange={(v) => setDraft({ ...draft, dropoff_address: v })} />
+              {!isDelivery && <>
+                <Input label="Pickup unit / suite" value={draft.pickup_unit} onChange={(v) => setDraft({ ...draft, pickup_unit: v.slice(0, 60) })} />
+                <Input label="Drop-off unit / suite" value={draft.dropoff_unit} onChange={(v) => setDraft({ ...draft, dropoff_unit: v.slice(0, 60) })} />
+                <Input label="Pickup building access code" value={draft.pickup_access_code} onChange={(v) => setDraft({ ...draft, pickup_access_code: v.slice(0, 40) })} />
+                <Input label="Drop-off building access code" value={draft.dropoff_access_code} onChange={(v) => setDraft({ ...draft, dropoff_access_code: v.slice(0, 40) })} />
+              </>}
               <Input label="Pickup City" value={draft.pickup_city} onChange={(v) => setDraft({ ...draft, pickup_city: v })} />
               <Input label="Drop-off City" value={draft.dropoff_city} onChange={(v) => setDraft({ ...draft, dropoff_city: v })} />
               <Input label="Pickup ZIP" value={draft.pickup_zip} onChange={(v) => setDraft({ ...draft, pickup_zip: v })} />

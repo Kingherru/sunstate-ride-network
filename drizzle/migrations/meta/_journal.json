@@ -1366,6 +1366,13 @@
       "when": 1797712603317,
       "tag": "0194_main_endpoint_parts_license_state",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797713142631,
+      "tag": "0195_admin_request_edit_endpoint_parts",
+      "breakpoints": true
     }
   ]
 }
