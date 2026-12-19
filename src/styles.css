@@ -1348,3 +1348,4 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .driver-fleet-grid > div { min-width:0; padding:var(--portal-table-pad-y) var(--portal-table-pad-x); box-shadow:inset -1px -1px 0 var(--portal-table-rule); }
 .theme-portal .driver-fleet-grid dt { font-weight:700; color:var(--ds-primary); }
 .theme-portal .driver-fleet-grid dd { margin:0; overflow-wrap:anywhere; }
+.theme-portal .finance-worksheet .portal-record-table thead th .portal-column-sort{min-height:0!important;height:auto!important;padding:0!important;font-size:inherit!important;font-weight:inherit;line-height:inherit;max-width:100%}
