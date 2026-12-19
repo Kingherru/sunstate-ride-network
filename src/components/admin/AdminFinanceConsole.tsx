@@ -107,7 +107,7 @@ export function AdminFinanceConsole() {
       </div>
 
       <div className="overflow-x-auto border border-border rounded-sm">
-        <table className="w-full text-sm">
+        <table className="portal-data-table w-full text-sm">
           <thead className="bg-muted/50 text-[10px] uppercase tracking-wider">
             <tr>
               <th className="text-left px-3 py-2">Trip</th>

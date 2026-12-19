@@ -122,7 +122,7 @@ export function AdminDirectReferralsPanel() {
       </div>
 
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="portal-data-table w-full text-sm">
           <thead className="bg-secondary/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="text-left p-3">Trip ID</th>

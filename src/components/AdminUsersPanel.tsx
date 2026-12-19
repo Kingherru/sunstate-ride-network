@@ -170,7 +170,7 @@ export function AdminUsersPanel() {
         <p className="text-sm text-red-600">Could not load users: {(usersQ.error as any).message}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="portal-data-table w-full text-sm">
             <thead className="text-left text-[10px] uppercase tracking-widest text-muted-foreground border-b border-border">
               <tr>
                 <th className="py-2 pr-3">Email</th>

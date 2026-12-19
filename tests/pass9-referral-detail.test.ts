@@ -10,8 +10,8 @@ it('two selected legs of a Multi Trip list only those original numbers, once eac
   expect(rows.map(legDirectionLabel)).toEqual(['Leg 2 of 4 · Multi Trip stop', 'Leg 4 of 4 · Multi Trip stop']);
 });
 it('appointment and mileage come from the recorded selected legs; missing values stay unknown instead of zero', () => {
-  expect(referralLegTotals([leg(1, 'outbound', 2)], null)).toEqual({ appointment: 'Not recorded', mileage: 'Not recorded' });
-  expect(referralLegTotals([leg(1, 'outbound', 2, { estimatedMiles: 6.2 })], 14)).toEqual({ appointment: 'Not recorded', mileage: '6.2 mi (selected legs)' });
-  expect(referralLegTotals([leg(2, 'leg_2', 4, { appointmentTime: '10:15:00', estimatedMiles: 5.5 }), leg(4, 'leg_4', 4, { estimatedMiles: null })], 14)).toEqual({ appointment: '10:15', mileage: '14 mi (referral)' });
-  expect(referralLegTotals(undefined, undefined)).toEqual({ appointment: 'Not recorded', mileage: 'Not recorded' });
+  expect(referralLegTotals([leg(1, 'outbound', 2)], null)).toMatchObject({ appointment: 'Not recorded', mileage: 'Not recorded' });
+  expect(referralLegTotals([leg(1, 'outbound', 2, { estimatedMiles: 6.2 })], 14)).toMatchObject({ appointment: 'Not recorded', mileage: '6.2 mi (selected legs)' });
+  expect(referralLegTotals([leg(2, 'leg_2', 4, { appointmentTime: '10:15:00', estimatedMiles: 5.5 }), leg(4, 'leg_4', 4, { estimatedMiles: null })], 14)).toMatchObject({ appointment: '10:15 AM', mileage: '14 mi (referral)' });
+  expect(referralLegTotals(undefined, undefined)).toEqual({ dateTime: 'Not recorded', appointment: 'Not recorded', mileage: 'Not recorded' });
 });

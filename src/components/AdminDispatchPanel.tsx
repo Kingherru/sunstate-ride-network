@@ -218,7 +218,7 @@ export function AdminDispatchPanel() {
           <div className="text-sm text-muted-foreground">No schedule entries submitted yet.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="portal-data-table w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                 <tr>
                   <th className="py-2 pr-3">Date</th>
@@ -270,7 +270,7 @@ function ZoneDispatcher({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="portal-data-table w-full text-sm">
         <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
           <tr>
             <th className="py-2 pr-3">Trip ID</th>
@@ -417,7 +417,7 @@ function TripRow({
             ) : (sugQ.data ?? []).length === 0 ? (
               <div className="text-xs text-muted-foreground">No eligible providers found.</div>
             ) : (
-              <table className="w-full text-xs">
+              <table className="portal-data-table w-full text-xs">
                 <thead className="text-left text-muted-foreground">
                   <tr>
                     <th className="pr-2">Provider</th>
@@ -688,7 +688,7 @@ function ZipFallbackSection({
           <div className="text-sm text-muted-foreground">No unmapped ZIPs. Every record is routed to a zone.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="portal-data-table w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                 <tr>
                   <th className="py-2 pr-3">ZIP</th>

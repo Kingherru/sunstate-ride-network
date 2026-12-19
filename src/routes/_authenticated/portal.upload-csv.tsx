@@ -177,7 +177,7 @@ export function PortalUploads() {
             <li>Possible duplicates (skipped): <strong>{dups.length}</strong></li>
           </ul>
           <div className="mt-4 max-h-80 overflow-auto rounded-ds-sm border border-ds-border bg-ds-surface">
-            <table className="ds-support w-full text-left">
+            <table className="portal-data-table ds-support w-full text-left">
               <thead><tr className="border-b border-ds-border"><th className="whitespace-nowrap p-2.5">Create</th><th className="whitespace-nowrap p-2.5">Row</th><th className="whitespace-nowrap p-2.5">Date</th><th className="whitespace-nowrap p-2.5">Service</th><th className="whitespace-nowrap p-2.5">Status</th></tr></thead>
               <tbody>{rows.map((r) => <tr key={r.row} className="border-b border-ds-border last:border-b-0">
                 <td className="p-2.5"><input type="checkbox" aria-label={`Create draft from row ${r.row}`} disabled={!r.ok || r.dup !== undefined||priorDuplicates.includes(r.row)} checked={chosen.has(r.row)} onChange={(e) => { const n = new Set(chosen); e.target.checked ? n.add(r.row) : n.delete(r.row); setChosen(n); }} /></td>

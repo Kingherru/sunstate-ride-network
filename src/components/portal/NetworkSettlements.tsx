@@ -17,7 +17,7 @@ import { usePortalQuery, usePortalMutation, usePortalPreview } from './preview-d
 import { MiniMonth } from './MiniMonth';
 import { CalendarDays } from 'lucide-react';
 import { organizationLabel } from '@/lib/account-types';
-import { settlementReconciliation, NOT_RECORDED } from '@/lib/network-settlement-rules';
+import { settlementReconciliation, settlementLedgerSide, settlementHoldLabel, settlementDate, NOT_RECORDED } from '@/lib/network-settlement-rules';
 
 const money = (c: number | null) => c == null ? 'Shown before payment' : `$${(c / 100).toFixed(2)}`;
 const when = (s: string | null) => s ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s)) + ' ET' : '—';
@@ -34,7 +34,6 @@ function ShortDateField({ label, value, onChange, onFocus }: { label: string; va
   return <DsField label={label}>{(fp) => <span className="finance-date-field"><CalendarDays aria-hidden="true" /><DsInput {...fp} inputMode="numeric" placeholder="MM/DD/YY" maxLength={8} value={text} onFocus={onFocus} onChange={e => setText(e.target.value)} onBlur={e => commit(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') commit(e.currentTarget.value); }} /></span>}</DsField>;
 }
 
-const shortWhen = (s: string | null) => s ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: '2-digit', day: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit' }).format(new Date(s)).replace(',', '') : '—';
 const GROUPS: { label: string; states: SettlementState[]; tone: string }[] = [
   { label: 'Pending Review', states: ['pending_completion', 'under_review'], tone: 'finance-soft-sky' },
   { label: 'Awaiting Payment', states: ['payment_due', 'overdue'], tone: 'finance-soft-sand' },
@@ -96,18 +95,18 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
     {activeGroup && <p role="status" className="ds-caption">Showing {activeGroup.label} · {shown.length} of {withState.length} <DsButton variant="ghost" size="sm" onClick={() => setGroup(null)}>Clear filter</DsButton></p>}
 
     {q.isLoading && !preview.active ? <p className="ds-body">Loading settlements…</p> : q.isError && !preview.active ? <p className="ds-body">Settlements are unavailable right now.</p> : withState.length === 0 ? <p className="ds-body">No Network settlements yet. A settlement appears when a referral is accepted.</p> :
-      <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body finance-worksheet"><RecordTable tableId="network-settlement-worksheet" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} columns={[
-        {id:'reference',label:'Number',minWidth:126,width:126,render:x=><DsButton variant="ghost" size="sm" className="finance-ref" onClick={()=>setOpen(x.r)}>{x.r.mfn_id}</DsButton>},
-        {id:'account_type',label:'Account type',minWidth:88,width:88,render:x=>accountType(x.r)},
-        {id:'name',label:'Name',minWidth:110,width:110,render:x=>x.r.counterparty_name??NOT_RECORDED},
-        {id:'account_id',label:'Account ID',minWidth:100,width:100,render:x=>x.r.counterparty_mfn_id??(x.r.side==='receiver'?x.r.sender_workspace_mfn_id:x.r.side==='sender'?x.r.receiver_workspace_mfn_id:null)??NOT_RECORDED},
-        {id:'direction',label:'Direction',minWidth:70,width:70,render:x=>settlementReconciliation(x.r).direction},
-        {id:'accepted',label:'Accepted amount',minWidth:84,width:84,render:x=><span className="portal-money">{cents(settlementReconciliation(x.r).acceptedCents)}</span>},
-        {id:'settlement',label:'Settlement amount',minWidth:88,width:88,render:x=><span className="portal-money">{cents(x.r.receiver_payout_cents)}</span>},
-        {id:'deadline',label:'Pay by',minWidth:104,width:104,render:x=>shortWhen(x.r.payment_deadline_at)},
-        {id:'release',label:'Release eligible',minWidth:104,width:104,render:x=>shortWhen(x.r.release_eligible_at)},
-        {id:'hold',label:'Hold',minWidth:52,width:52,render:x=>x.r.hold_days?`${x.r.hold_days} days`:'—'},
-        {id:'status',label:'Status',minWidth:96,width:96,render:x=><div className="space-y-1"><StatusPill status={SETTLEMENT_LABELS[x.s]} tone={ALERT_STATES.includes(x.s)||x.s==='under_review'?'red':['paid_out','transferred'].includes(x.s)?'green':x.s==='payment_due'?'yellow':'neutral'}/>{x.r.payout_status==='failed'&&<StatusPill status="Payout failed — needs attention" tone="red"/>}</div>},
+      <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body finance-worksheet"><RecordTable tableId="network-settlement-worksheet" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} initialHidden={['status']} columns={[
+        {id:'reference',label:'Number',minWidth:136,width:136,sortValue:x=>x.r.mfn_id,render:x=><DsButton variant="ghost" size="sm" className="finance-ref" onClick={()=>setOpen(x.r)}>{x.r.mfn_id}</DsButton>},
+        {id:'account_type',label:'Account type',minWidth:104,width:104,render:x=>accountType(x.r)},
+        {id:'name',label:'Name',minWidth:120,width:120,render:x=>x.r.counterparty_name??NOT_RECORDED},
+        {id:'account_id',label:'Account ID',minWidth:112,width:112,render:x=>x.r.counterparty_mfn_id??(x.r.side==='receiver'?x.r.sender_workspace_mfn_id:x.r.side==='sender'?x.r.receiver_workspace_mfn_id:null)??NOT_RECORDED},
+        {id:'direction',label:'Direction',minWidth:96,width:96,render:x=>settlementLedgerSide(x.r.side)},
+        {id:'accepted',label:'Accepted',minWidth:100,width:100,sortValue:x=>settlementReconciliation(x.r).acceptedCents,render:x=><span className="portal-money">{cents(settlementReconciliation(x.r).acceptedCents)}</span>},
+        {id:'settlement',label:'Settlement',minWidth:96,width:96,sortValue:x=>x.r.receiver_payout_cents,render:x=><span className="portal-money">{cents(x.r.receiver_payout_cents)}</span>},
+        {id:'deadline',label:'Pay by',minWidth:92,width:92,sortValue:x=>x.r.payment_deadline_at,render:x=><span title={when(x.r.payment_deadline_at)}>{settlementDate(x.r.payment_deadline_at)}</span>},
+        {id:'release',label:'Release eligible',minWidth:112,width:112,sortValue:x=>x.r.release_eligible_at,render:x=><span title={when(x.r.release_eligible_at)}>{settlementDate(x.r.release_eligible_at)}</span>},
+        {id:'hold',label:'Hold',minWidth:100,width:100,sortValue:x=>x.r.hold_days,render:x=>settlementHoldLabel(x.r.hold_days)},
+        {id:'status',label:'Status',minWidth:120,width:120,hideable:true,render:x=><div className="space-y-1"><StatusPill status={SETTLEMENT_LABELS[x.s]} tone={ALERT_STATES.includes(x.s)||x.s==='under_review'?'red':['paid_out','transferred'].includes(x.s)?'green':x.s==='payment_due'?'yellow':'neutral'}/>{x.r.payout_status==='failed'&&<StatusPill status="Payout failed — needs attention" tone="red"/>}</div>},
       ]}/></div></section>}
 
 
@@ -128,7 +127,8 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
           <section className="rounded-ds border border-ds-border bg-ds-sky p-3 space-y-1 ds-caption tabular-nums"><p className="ds-label uppercase">Accepted terms</p>
             <p>Receiver payout: <strong><span className="portal-money">{money(open.receiver_payout_cents)}</span></strong></p><p>Network fee (2%): <span className="portal-money">{money(open.network_fee_cents)}</span></p><p>Processing fee: <span className="portal-money">{money(open.processing_fee_cents)}</span></p><p>Sender total due: <strong><span className="portal-money">{money(open.sender_total_due_cents)}</span></strong>{open.processing_fee_cents == null && ' + processing'}</p><p className="text-ds-on-subtle">{PROCESSING_FEE_COPY}</p></section>
           <section className="rounded-ds border border-ds-peach-border bg-ds-peach p-3 space-y-1 ds-caption"><p className="ds-label uppercase">Timeline</p>
-            <p>Completed: {when(open.completed_at)}</p><p>Review ends: {when(open.review_window_ends_at)}</p><p>Payment deadline: <strong>{when(open.payment_deadline_at)}</strong></p><p>Paid: {when(open.payment_succeeded_at)}</p><p>Tier snapshot: {open.verification_tier_snapshot ? TIER_LABELS[open.verification_tier_snapshot] ?? open.verification_tier_snapshot : '—'}</p><p>Hold: {open.hold_days ? `${open.hold_days} days (${open.hold_days === 4 ? 'Super Verified' : 'standard'}, from stored snapshot)` : '—'}</p><p>Release eligible: {when(open.release_eligible_at)}</p><p>Transfer: {open.transfer_status ?? '—'} · Payout: {open.payout_status === 'failed' ? <StatusPill status="Payout failed — needs attention" tone="red" /> : open.payout_status ?? '—'}</p></section>
+            <p>Status: <strong>{SETTLEMENT_LABELS[effectiveSettlementState(open)]}</strong> · {settlementLedgerSide(open.side)}</p>
+            <p>Completed: {when(open.completed_at)}</p><p>Review ends: {when(open.review_window_ends_at)}</p><p>Payment deadline: <strong>{when(open.payment_deadline_at)}</strong></p><p>Paid: {when(open.payment_succeeded_at)}</p><p>Tier snapshot: {open.verification_tier_snapshot ? TIER_LABELS[open.verification_tier_snapshot] ?? open.verification_tier_snapshot : '—'}</p><p>Hold: {open.hold_days ? `${open.hold_days} days (${open.hold_days === 4 ? 'Super Verified' : 'standard'}, from stored snapshot)` : settlementHoldLabel(open.hold_days)}</p><p>Release eligible: {when(open.release_eligible_at)}</p><p>Transfer: {open.transfer_status ?? '—'} · Payout: {open.payout_status === 'failed' ? <StatusPill status="Payout failed — needs attention" tone="red" /> : open.payout_status ?? '—'}</p></section>
           <section className="rounded-ds border border-ds-border bg-ds-surface p-3 space-y-1 ds-caption"><p className="ds-label uppercase">History</p>
             {open.events.length ? open.events.map((e, i) => <p key={i}>{when(e.created_at)} — {e.event_type.replace(/_/g, ' ')}{e.actor_mfn_id ? ` · ${e.actor_mfn_id}` : ''}</p>) : <p>No events yet.</p>}</section>
         </div>

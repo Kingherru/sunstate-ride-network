@@ -248,7 +248,7 @@ function PacketsTab({ filter }: { filter: Status[] | null }) {
       )}
 
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="portal-data-table w-full text-sm">
           <thead className="text-left border-b border-border text-xs uppercase text-muted-foreground">
             <tr><th className="py-2 px-4">Title</th><th>Status</th><th>Reference #</th><th>Updated</th><th></th></tr>
           </thead>
@@ -436,7 +436,7 @@ function PacketDetail({ id, onBack }: { id: string; onBack: () => void }) {
         {showAddTrips && (
           <div className="border border-border rounded-sm p-3 max-h-80 overflow-auto">
             <p className="text-xs text-muted-foreground mb-2">Your recent completed trips — click to add.</p>
-            <table className="w-full text-sm">
+            <table className="portal-data-table w-full text-sm">
               <thead className="text-xs uppercase text-muted-foreground">
                 <tr><th className="text-left py-1">Trip</th><th>Date</th><th>Patient</th><th>Route</th><th></th></tr>
               </thead>

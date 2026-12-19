@@ -49,6 +49,16 @@ export const PASS_3OB_CONNECT_EVENTS = ['account.updated', 'payment_intent.succe
 
 /** Accepted award vs the settlement's agreed referral amount, in integer cents. Fees, charges and transfers are separate figures and never enter this. */
 export const NOT_RECORDED = 'Not recorded';
+/** Ledger side for the signed-in workspace: the receiver is owed (Receivable), the sender owes (Payable). */
+export function settlementLedgerSide(side: string | null | undefined): string { return side === 'receiver' ? 'Receivable' : side === 'sender' ? 'Payable' : NOT_RECORDED; }
+/** A stored zero hold is a known "None"; a missing hold stays unknown. */
+export function settlementHoldLabel(days: number | null | undefined): string { return days == null ? NOT_RECORDED : days === 0 ? 'None' : `${days} day${days === 1 ? '' : 's'}`; }
+/** Worksheet date as MM/DD/YY in the operating timezone; the raw value stays the sort key. */
+export function settlementDate(iso: string | null | undefined, zone = 'America/New_York'): string {
+  if (!iso) return NOT_RECORDED;
+  const d = new Date(iso); if (Number.isNaN(d.getTime())) return NOT_RECORDED;
+  return new Intl.DateTimeFormat('en-US', { timeZone: zone, month: '2-digit', day: '2-digit', year: '2-digit' }).format(d);
+}
 export function settlementReconciliation(r: { accepted_amount_cents?: number | null; receiver_payout_cents: number; posted_amount_cents?: number | null; agreement_kind?: string | null; awarded_legs?: number[] | null; settlement_count?: number | null; side: string }) {
   const accepted = Number.isInteger(r.accepted_amount_cents) ? (r.accepted_amount_cents as number) : null;
   const legs = Array.isArray(r.awarded_legs) && r.awarded_legs.length ? r.awarded_legs : null;

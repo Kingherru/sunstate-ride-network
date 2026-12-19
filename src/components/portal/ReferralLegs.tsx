@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 import type { ReferralAddress, ReferralLeg } from '@/lib/trip-network.functions';
 import { RecordTable, type RecordColumn } from './RecordTable';
+import { clockTime } from '@/lib/schedule-planning';
+
+export type ReferralClock = '12' | '24';
+/** Stored local wall time through the shared display formatter: 12-hour unless the viewer chose 24-hour. */
+export const referralTime = (value: string | null | undefined, clock: ReferralClock = '12') => value ? clockTime(value, clock) || 'Not recorded' : 'Not recorded';
+/** Date-only value as MM/DD/YY read straight from its text, so it never shifts to another day. */
+export const referralDate = (value: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? ''); return m ? `${m[2]}/${m[3]}/${m[1]!.slice(2)}` : 'Not recorded'; };
 
 export const shortTime = (value: string | null | undefined) => value ? value.slice(0, 5) : 'Not recorded';
 export function legAddressLine(address: ReferralAddress | undefined): string {
@@ -45,11 +52,13 @@ export function selectedReferralLegs(legs: ReferralLeg[] | undefined): ReferralL
   return [...(legs ?? [])].sort((a, b) => a.sequence - b.sequence || a.number - b.number).filter(l => !seen.has(l.number) && !!seen.add(l.number));
 }
 /** Recorded appointment and mileage for the selected legs only; a missing value stays "Not recorded". */
-export function referralLegTotals(legs: ReferralLeg[] | undefined, offerMiles: number | null | undefined) {
+export function referralLegTotals(legs: ReferralLeg[] | undefined, offerMiles: number | null | undefined, clock: ReferralClock = '12') {
   const ls = selectedReferralLegs(legs), times = [...new Set(ls.map(l => l.appointmentTime).filter((t): t is string => !!t))];
   const every = ls.length > 0 && ls.every(l => l.estimatedMiles != null);
+  const when = [...new Set(ls.filter(l => l.date || l.pickupTime).map(l => `${referralDate(l.date)} · ${referralTime(l.pickupTime, clock)}`))];
   return {
-    appointment: times.length ? times.map(shortTime).join(', ') : NOT_RECORDED,
+    dateTime: when.length ? when.join('; ') : NOT_RECORDED,
+    appointment: times.length ? times.map(t => referralTime(t, clock)).join(', ') : NOT_RECORDED,
     mileage: every ? `${Math.round(ls.reduce((sum, l) => sum + (l.estimatedMiles ?? 0), 0) * 10) / 10} mi (selected legs)` : offerMiles != null ? `${offerMiles} mi (referral)` : NOT_RECORDED,
   };
 }
@@ -60,17 +69,17 @@ function AddressCell({ value }: { value: ReferralAddress | undefined }) {
   return <span><span className="block">{legAddressLine(value)}</span>{extra && <span className="ds-caption block">{extra}</span>}</span>;
 }
 /** Compact leg worksheet for one referral: only the selected original legs, with the shared resizing, column choices and stacked phone rows. */
-export function ReferralLegGrid({ legs, tableId, legacyFallback = 'Legacy referral: selected-leg details were not recorded.' }: { legs: ReferralLeg[] | undefined; tableId: string; legacyFallback?: string }) {
+export function ReferralLegGrid({ legs, tableId, clock = '12', legacyFallback = 'Legacy referral: selected-leg details were not recorded.' }: { legs: ReferralLeg[] | undefined; tableId: string; clock?: ReferralClock; legacyFallback?: string }) {
   const rows = selectedReferralLegs(legs);
   if (!rows.length) return <p className="ds-support">{legacyFallback}</p>;
   const columns: RecordColumn<ReferralLeg>[] = [
     { id: 'leg', label: 'Original leg', width: 110, minWidth: 100, wrap: true, render: l => <span className="font-semibold" data-referral-leg={l.number}>{legDirectionLabel(l)}</span> },
-    { id: 'date', label: 'Date', width: 90, minWidth: 85, hideable: true, wrap: true, render: l => l.date || NOT_RECORDED },
-    { id: 'pickup_time', label: 'Pickup time', width: 80, minWidth: 75, hideable: true, wrap: true, render: l => shortTime(l.pickupTime) },
+    { id: 'date', label: 'Date', width: 90, minWidth: 85, hideable: true, wrap: true, render: l => referralDate(l.date) },
+    { id: 'pickup_time', label: 'Pickup time', width: 92, minWidth: 84, hideable: true, wrap: true, render: l => referralTime(l.pickupTime, clock) },
     { id: 'pickup', label: 'Pickup address', width: 150, minWidth: 130, wrap: true, render: l => <AddressCell value={l.pickup} /> },
-    { id: 'appointment', label: 'Appointment', width: 88, minWidth: 80, hideable: true, wrap: true, render: l => shortTime(l.appointmentTime) },
+    { id: 'appointment', label: 'Appointment', width: 88, minWidth: 80, hideable: true, wrap: true, render: l => referralTime(l.appointmentTime, clock) },
     { id: 'dropoff', label: 'Drop-off address', width: 150, minWidth: 130, wrap: true, render: l => <AddressCell value={l.dropoff} /> },
-    { id: 'dropoff_time', label: 'Est. drop-off', width: 88, minWidth: 80, hideable: true, wrap: true, render: l => shortTime(l.estimatedDropoffTime) },
+    { id: 'dropoff_time', label: 'Est. drop-off', width: 88, minWidth: 80, hideable: true, wrap: true, render: l => referralTime(l.estimatedDropoffTime, clock) },
     { id: 'miles', label: 'Mileage', width: 90, minWidth: 84, hideable: true, wrap: true, render: l => l.estimatedMiles == null ? NOT_RECORDED : `${l.estimatedMiles} mi` },
   ];
   return <RecordTable<ReferralLeg> tableId={tableId} rows={rows} rowKey={l => l.id} columns={columns} empty={legacyFallback} />;
