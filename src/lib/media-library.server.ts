@@ -23,6 +23,24 @@ export async function uploadMedia(context: any, form: FormData) {
  if(error){const {error:cleanup}=await context.supabase.storage.from(MEDIA_BUCKET).remove([path]);throw new Error(cleanup?'Record save failed; private upload cleanup is pending.':'File record was not saved; upload removed.');}
  return {id};
 }
+/** Replaces one general library file in place under the same access check: the new private file is stored first, the record moves to it in a single guarded update, then the old file is removed. A failed or stale replacement keeps the previous file. */
+export async function replaceMedia(context:any,form:FormData){
+ const input=z.object({id:z.string().uuid(),expiresOn:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()}).strict().parse(JSON.parse(String(form.get('record'))));
+ const file=form.get('file'); if(!(file instanceof File))throw new Error('Choose a file.');
+ validatePrivateDocument(file.type,new Uint8Array(await file.arrayBuffer()));
+ const db=context.supabase;
+ const {data:row,error}=await db.from('provider_media').select('*').eq('id',input.id).maybeSingle();
+ if(error||!row)throw new Error('Private file unavailable.');
+ await requireMediaAccess(context,row.workspace_id,row.driver_id??null);
+ const path=`media/${row.workspace_id}/${crypto.randomUUID()}`;
+ const {error:uploadError}=await db.storage.from(MEDIA_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(uploadError)throw new Error('Private upload failed.');
+ const patch:Record<string,unknown>={storage_path:path,file_name:file.name.slice(0,200),content_type:file.type};
+ if(input.expiresOn!==undefined)patch['expires_on']=input.expiresOn;
+ const {data:saved,error:saveError}=await db.from('provider_media').update(patch).eq('id',input.id).eq('storage_path',row.storage_path).select('id').maybeSingle();
+ if(saveError||!saved){const {error:cleanup}=await db.storage.from(MEDIA_BUCKET).remove([path]);throw new Error(cleanup?'File was not replaced; private cleanup is pending. The previous file is unchanged.':'File changed before replacement. Reload and retry. The previous file is unchanged.');}
+ const {error:oldError}=await db.storage.from(MEDIA_BUCKET).remove([row.storage_path]);
+ return {id:input.id,cleanupPending:!!oldError};
+}
 export async function listMedia(context:any, workspace:string):Promise<MediaRow[]> {
  // RLS decides each row; source references retain their original permissions and physical file.
  const db=context.supabase;

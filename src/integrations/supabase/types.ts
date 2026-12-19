@@ -9883,6 +9883,54 @@ export type Database = {
         }
         Relationships: []
       }
+      vehicle_media: {
+        Row: {
+          content_type: string
+          created_at: string
+          file_name: string
+          id: string
+          slot: string
+          storage_path: string
+          updated_at: string | null
+          uploaded_by: string
+          vehicle_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_type: string
+          created_at?: string
+          file_name: string
+          id?: string
+          slot: string
+          storage_path: string
+          updated_at?: string | null
+          uploaded_by?: string
+          vehicle_id: string
+          workspace_id: string
+        }
+        Update: {
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          id?: string
+          slot?: string
+          storage_path?: string
+          updated_at?: string | null
+          uploaded_by?: string
+          vehicle_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_media_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vehicle_private_identifiers: {
         Row: {
           vehicle_id: string
@@ -11937,6 +11985,18 @@ export type Database = {
           trip_id: string
         }[]
       }
+      my_driver_fleet: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          driver_id: string
+          license_expiry: string
+          license_file_at: string
+          license_last4: string
+          license_on_file: boolean
+          provider_name: string
+          vehicles: Json
+        }[]
+      }
       my_driver_invitations: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -13257,6 +13317,10 @@ export type Database = {
         Returns: boolean
       }
       vehicle_masked_vin: { Args: { _vehicle: string }; Returns: string }
+      vehicle_media_access: {
+        Args: { _vehicle: string; _ws: string }
+        Returns: boolean
+      }
       verification_normalize_name: { Args: { _name: string }; Returns: string }
       verify_course_certificate: {
         Args: { _token: string }

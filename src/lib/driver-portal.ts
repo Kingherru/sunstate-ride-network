@@ -13,6 +13,10 @@ export type DriverEarning = Pick<DriverLeg, 'id' | 'leg_date' | 'status' | 'comp
 export type DriverAdjustment = { id: string; driver_id: string; applied_on: string; amount_cents: number; provider_name?: string | null };
 export type DriverSettings = { first_name: string; last_name: string; phone: string; email: string | null; pending_email: string | null; clock: '12' | '24'; home_address: string; home_city: string; home_state: string; home_zip: string };
 /** Calendar navigation uses date-only arithmetic, not UTC conversion of the driver's local day. */
+/** Today's date in the established operating zone (Florida launch region), so Today never jumps a day ahead or behind the device or server clock. */
+export function todayInZone(now = new Date(), zone = 'America/New_York'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
 export function todayLocal(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
@@ -21,7 +25,8 @@ export function shiftDay(day: string, amount: number): string {
 }
 export function calendarRange(day: string, view: CalendarView): { from: string; to: string } {
   if (view === 'day') return { from: day, to: day };
-  if (view === 'week') { const from = periodKey(day, 'weekly'); return { from, to: shiftDay(from, 6) }; }
+  // Schedule weeks run Sunday through Saturday; earnings and payroll weeks keep their own Monday start (periodKey).
+  if (view === 'week') { const from = shiftDay(day, -new Date(`${day}T12:00:00Z`).getUTCDay()); return { from, to: shiftDay(from, 6) }; }
   const from = `${day.slice(0, 7)}-01`, d = new Date(`${from}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0);
   return { from, to: d.toISOString().slice(0, 10) };
 }
@@ -112,3 +117,12 @@ export function withLegWaits(legs: DriverLeg[], waits: { leg_id: string; request
   const byLeg = new Map(waits.map(w => [w.leg_id, w.requested_wait_minutes]));
   return legs.map(l => byLeg.has(l.id) && l.to_address != null && !['fulfilled', 'withdrawn', 'declined'].includes(String(l.response_status)) ? { ...l, requested_wait_minutes: byLeg.get(l.id)! } : l);
 }
+
+export type DriverFleetVehicle = { id: string; unit: string | null; make: string | null; model: string | null; year: number | null; plate: string | null; type: string | null; primary: boolean };
+/** The signed-in driver's own licence summary and assigned active vehicles for one connected provider, as the provider's Fleet records hold them. */
+export type DriverFleet = { driver_id: string; provider_name: string | null; license_on_file: boolean; license_last4: string | null; license_expiry: string | null; license_file_at: string | null; vehicles: DriverFleetVehicle[] };
+/** Not recorded (no date saved), Good through the expiry date, Expired afterwards. */
+export function licenseStatus(expiry: string | null, today: string): 'Not recorded' | 'Good' | 'Expired' { return !expiry ? 'Not recorded' : expiry < today ? 'Expired' : 'Good'; }
+/** Only the last four characters are ever shown. */
+export function maskedLicense(f: Pick<DriverFleet, 'license_on_file' | 'license_last4'>): string { return !f.license_on_file ? 'Not recorded' : f.license_last4 ? `•••• ${f.license_last4}` : 'On file (hidden)'; }
+export function vehicleLine(v: DriverFleetVehicle): string { return [v.year, v.make, v.model].filter(Boolean).join(' ') || 'Make / model not recorded'; }

@@ -1,4 +1,4 @@
--- Version 1, UNAPPLIED: one optional insurance slot and three independent optional photos per vehicle.
+-- NOTE (Pass 10): applied unchanged as drizzle/migrations/0192_vehicle_media_slots.sql. Do not apply this file again.
 -- Apply after 20261212_compact_upload_rows_v1.sql. No hosted data, bucket, configuration or delivery changes.
 BEGIN;
 CREATE FUNCTION public.vehicle_media_access(_ws uuid,_vehicle uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$

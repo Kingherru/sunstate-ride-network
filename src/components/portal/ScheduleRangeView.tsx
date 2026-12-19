@@ -14,6 +14,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { useRequestDetails } from "./request-detail-context";
 import { usePortalQuery } from "./preview-data";
 import { cn } from "@/lib/utils";
+import { todayInZone } from "@/lib/driver-portal";
 import {scheduleTimeLabel,scheduleInterval,needsTimezoneReview,type RegionalRecord} from "@/lib/regional-projections";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -21,11 +22,12 @@ const parse = (s: string) => new Date(s + "T00:00:00Z");
 const shift = (s: string, days: number) => { const d = parse(s); d.setUTCDate(d.getUTCDate() + days); return iso(d); };
 function rangeFor(view: "week" | "month", anchor: string) {
   const d = parse(anchor);
-  if (view === "week") { const s = shift(anchor, -((d.getUTCDay() + 6) % 7)); return { start: s, end: shift(s, 6) }; }
+  if (view === "week") { const s = shift(anchor, -d.getUTCDay()); return { start: s, end: shift(s, 6) }; }
   const first = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
   const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
-  const s = shift(iso(first), -((first.getUTCDay() + 6) % 7));
-  return { start: s, end: shift(iso(last), (7 - ((last.getUTCDay() + 6) % 7) - 1)), month: d.getUTCMonth() };
+  // Sunday-through-Saturday grid, matching the Driver schedule.
+  const s = shift(iso(first), -first.getUTCDay());
+  return { start: s, end: shift(iso(last), 6 - last.getUTCDay()), month: d.getUTCMonth() };
 }
 type Row = RegionalRecord & { id: string; pickup_date: string; pickup_time: string | null; patient_first_name: string | null; patient_last_name: string | null; pickup_city: string | null; dropoff_city: string | null; driver_id: string | null; vehicle_id: string | null; status: string | null; scheduled_start_time: string | null; assignment_end_time?: string | null };
 export type Attention = "no_driver" | "no_vehicle" | "conflict" | "inactive" | "timezone";
@@ -34,7 +36,7 @@ const ATTN: Record<Attention, string> = { no_driver: "Unassigned driver", no_veh
 /** Week and month views over the same authorized trip data as the day board. Read-only; assignment stays on the day board. */
 export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
   const [selected, setSelected] = useState<ScheduleLeg | null>(null); const [expanded, setExpanded] = useState<string | null>(null);
-  const [anchor, setAnchor] = useState(iso(new Date()));
+  const [anchor, setAnchor] = useState(todayInZone());
   const [driver, setDriver] = useState("all"); const [vehicle, setVehicle] = useState("all");
   const [status, setStatus] = useState("all"); const [attention, setAttention] = useState(false); const [inactive, setInactive] = useState(false); const [q, setQ] = useState("");
   const r = rangeFor(view, anchor);
@@ -83,7 +85,7 @@ export function ScheduleRangeView({ view }: { view: "week" | "month" }) {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" aria-label="Previous" onClick={() => step(-1)} className="ds-glass-btn min-h-[46px] px-3"><ChevronLeft className="size-4" /></button>
-      <button type="button" onClick={() => setAnchor(iso(new Date()))} className="ds-glass-btn min-h-[46px] text-xs">Today</button>
+      <button type="button" onClick={() => setAnchor(todayInZone())} className="ds-glass-btn min-h-[46px] text-xs">Today</button>
       <button type="button" aria-label="Next" onClick={() => step(1)} className="ds-glass-btn min-h-[46px] px-3"><ChevronRight className="size-4" /></button>
       <input type="date" aria-label="Go to date" value={anchor} onChange={(e) => e.target.value && setAnchor(e.target.value)} className="portal-control" />
       <p className="ds-label text-ds-primary">{label}</p>

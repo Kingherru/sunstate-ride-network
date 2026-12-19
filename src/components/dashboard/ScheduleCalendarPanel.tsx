@@ -1,3 +1,4 @@
+import { todayInZone } from "@/lib/driver-portal";
 import { dayVehicleFor, matchesVehicle } from '@/lib/schedule-range-query';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,7 +29,7 @@ const LEG_MIME = "application/x-mfn-leg", DRIVER_MIME = "application/x-mfn-day-d
 const HOUR_PX = 96, PX = HOUR_PX / 60; // 1.6px per minute: a 7:34 leg sits exactly 4 minutes (6.4px) below the 7:30 tick.
 
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => todayInZone();
 const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const fmtDate = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 type BoardDriver = { id: string; name: string; city: string | null; kind: "provider" | "contractor" | "referral"; vehicle: string | null; reason: string | null; raw: any };
