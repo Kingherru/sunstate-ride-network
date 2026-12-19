@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning, DriverConnection, DriverAdjustment, DriverFleet } from './driver-portal';
 import { readDriverPages } from './driver-read';
-import { withLegWaits } from './driver-portal';
+import { withLegWaits, withLegEndpoints, type LegEndpoint } from './driver-portal';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), id = z.object({ id: z.string().uuid() }).strict();
 const rpc = async (c: any, fn: string, args?: Record<string, unknown>) => { const { data, error } = await c.supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
 const paged = <T,>(c: any, fn: string, order: string, args?: Record<string, unknown>) => readDriverPages<T>(async (from, to) => {
@@ -16,8 +16,8 @@ const paged = <T,>(c: any, fn: string, order: string, args?: Record<string, unkn
 export const getMyDriverPortal = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ from: day, to: day }).parse(i))
   .handler(async ({ data, context }) => {
-    const [invites, profiles, legs, settings, waits] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule_responses', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings'), rpc(context, 'my_driver_leg_wait_requests', { _from: data.from, _to: data.to })]);
-    return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: withLegWaits((legs ?? []) as DriverLeg[], (waits ?? []) as { leg_id: string; requested_wait_minutes: number }[]), settings: settings as DriverSettings };
+    const [invites, profiles, legs, settings, waits, endpoints] = await Promise.all([rpc(context, 'my_driver_invitations'), rpc(context, 'my_driver_profiles'), paged<DriverLeg>(context, 'my_driver_schedule_responses', 'leg_date', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_settings'), rpc(context, 'my_driver_leg_wait_requests', { _from: data.from, _to: data.to }), rpc(context, 'my_driver_leg_endpoints', { _from: data.from, _to: data.to })]);
+    return { invites: (invites ?? []) as { id: string; provider_name: string | null; driver_name: string; invited_at: string }[], profiles: (profiles ?? []) as DriverProfile[], legs: withLegEndpoints(withLegWaits((legs ?? []) as DriverLeg[], (waits ?? []) as { leg_id: string; requested_wait_minutes: number }[]), (endpoints ?? []) as { leg_id: string; pickup: LegEndpoint | null; dropoff: LegEndpoint | null }[]), settings: settings as DriverSettings };
   });
 /** The driver's own licence summary and assigned vehicles. A failed read is reported as a failure, never as "no vehicle". */
 export const getMyDriverFleet = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])

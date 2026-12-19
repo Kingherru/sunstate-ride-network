@@ -5,15 +5,15 @@ import { useDriverTab } from './DriverShell';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { WorkspaceMessaging } from '@/components/messaging/WorkspaceMessaging';
 import { NotificationsPanel } from '@/components/dashboard/NotificationsPanel';
-import { DriverSettingsView } from './DriverSettingsView';
+import { DriverSettingsView, type DriverFleetState } from './DriverSettingsView';
 import { DriverLegResponse } from './DriverLegResponse';
 import { DsButton, DsInput } from '@/components/ds/controls';
 import { driverPayEntries, type ApprovedShift, type PayLeg, type W2Terms } from '@/lib/driver-pay';
-import { calendarRange, shiftDay, clockTime, localDay, navigateCalendar, todayLocal, todayInZone, driverEarningsReport, earningsCells, stepEarningsPeriod, type DriverAdjustment, type CalendarView, type DriverConnection, type DriverEarning, type DriverLeg, type DriverProfile, type DriverSettings, type Period } from '@/lib/driver-portal';
+import { calendarRange, shiftDay, clockTime, localDay, navigateCalendar, todayLocal, todayInZone, endpointLines, driverEarningsReport, earningsCells, stepEarningsPeriod, type DriverAdjustment, type CalendarView, type DriverConnection, type DriverEarning, type DriverLeg, type DriverProfile, type DriverSettings, type Period } from '@/lib/driver-portal';
 import { DriverConnectionsView } from './DriverConnectionsView';
 import type { DriverSettingsInput } from '@/lib/driver-portal.functions';
 
-export type DriverPortalData = { invites: { id: string; provider_workspace_id?: string; provider_name: string | null; driver_name: string; invited_at: string; employment_type?: string | null }[]; profiles: DriverProfile[]; legs: DriverLeg[]; settings?: DriverSettings; earnings?: DriverEarning[]; adjustments?: DriverAdjustment[]; connections?: DriverConnection[]; w2?: { terms: W2Terms[]; shifts: ApprovedShift[] } };
+export type DriverPortalData = { invites: { id: string; provider_workspace_id?: string; provider_name: string | null; driver_name: string; invited_at: string; employment_type?: string | null }[]; profiles: DriverProfile[]; legs: DriverLeg[]; settings?: DriverSettings; earnings?: DriverEarning[]; adjustments?: DriverAdjustment[]; connections?: DriverConnection[]; w2?: { terms: W2Terms[]; shifts: ApprovedShift[] }; fleet?: DriverFleetState };
 const fullDate = (day: string) => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 const shortDate = (day: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 const monthName = (day: string) => new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day.slice(0, 7)}-01T12:00:00Z`));
@@ -46,8 +46,8 @@ export function DriverPortalView({ data, readOnly, busy, loading, earningsLoadin
       {loading ? <p role="status" className="ds-support py-3">Loading assigned legs…</p> : !legs.length ? <p className="ds-support py-3">No assigned legs for this {view}.</p> : <div className="overflow-x-auto"><table className="driver-leg-grid" aria-label={`Assigned legs, ${view}`}><thead><tr><th scope="col">Date / leg</th><th scope="col">Patient</th><th scope="col">Pickup</th><th scope="col">Estimated drop-off</th><th scope="col">Provider</th><th scope="col">Driver payout / status</th></tr></thead><tbody>{legs.map(l => { const gone = l.response_status === 'fulfilled' || l.response_status === 'withdrawn' || l.response_status === 'declined'; const pays = l.response_required || l.payout_kind === 'referral' || data.profiles.some(p => p.driver_id === l.driver_id && p.employment_type === 'independent_contractor'); const nextDay = !!l.start_time && !!l.end_time && l.end_time < l.start_time; return <tr key={l.id} data-leg={l.leg_key}>
         <td data-label="Date / leg">{shortDate(l.leg_date)}<div className="ds-caption">{legLabel(l.leg_key)}</div></td>
         <td data-label="Patient">{gone ? 'No longer assigned' : [l.patient_first_name ?? l.patient, l.patient_last_name].filter(Boolean).join(' ') || 'Not recorded'}</td>
-        <td data-label="Pickup"><strong>{clockTime(l.start_time, clock)}</strong><div>{[l.from_address, l.from_city].filter(Boolean).join(', ') || (gone ? '—' : 'Not recorded')}</div></td>
-        <td data-label="Estimated drop-off"><strong>{l.end_time ? clockTime(l.end_time, clock) : 'Not recorded'}</strong>{nextDay && <span className="ds-caption"> · {shortDate(shiftDay(l.leg_date, 1))}</span>}<div>{[l.to_address, l.to_city].filter(Boolean).join(', ') || (gone ? '—' : 'Not recorded')}</div>{l.requested_wait_minutes ? <div data-requested-wait className="ds-caption mt-1 font-semibold">Requested wait at this stop: {formatWait(l.requested_wait_minutes)}</div> : null}</td>
+        <td data-label="Pickup"><strong>{clockTime(l.start_time, clock)}</strong><div data-endpoint="pickup">{endpointLines(l.from_address, l.from_city, l.from_parts).map((t, i) => <div key={i}>{t}</div>)}{!l.from_address && !l.from_city && (gone ? '—' : 'Not recorded')}</div></td>
+        <td data-label="Estimated drop-off"><strong>{l.end_time ? clockTime(l.end_time, clock) : 'Not recorded'}</strong>{nextDay && <span className="ds-caption"> · {shortDate(shiftDay(l.leg_date, 1))}</span>}<div data-endpoint="dropoff">{endpointLines(l.to_address, l.to_city, l.to_parts).map((t, i) => <div key={i}>{t}</div>)}{!l.to_address && !l.to_city && (gone ? '—' : 'Not recorded')}</div>{l.requested_wait_minutes ? <div data-requested-wait className="ds-caption mt-1 font-semibold">Requested wait at this stop: {formatWait(l.requested_wait_minutes)}</div> : null}</td>
         <td data-label="Provider">{l.provider_name ?? 'Provider'}</td>
         <td data-label="Driver payout / status">{pays ? <DriverLegResponse leg={l} readOnly={readOnly} busy={busy} onRespond={onRespond} /> : null}<div className="ds-caption">{l.response_status === 'fulfilled' ? 'Fulfilled' : l.status === 'completed' ? 'Completed' : pays ? 'Scheduled' : 'Assigned · Scheduled'}</div></td>
       </tr>; })}</tbody></table></div>}
@@ -69,6 +69,6 @@ export function DriverPortalView({ data, readOnly, busy, loading, earningsLoadin
         <tfoot><tr>{cells.foot.map((c, i) => i === 0 ? <th key={i} scope="row" colSpan={2} className="text-left">{c}</th> : i === 1 ? null : <td key={i} className="text-right tabular-nums" {...(i === 5 ? { 'data-testid': 'earnings-total' } : {})}>{c}</td>)}</tr></tfoot>
       </table></div>}
     </section>}
-    {tab === 'settings' && data.settings && <DriverSettingsView key={JSON.stringify([data.settings, data.profiles])} settings={data.settings} profiles={data.profiles} readOnly={readOnly} busy={busy} onSave={onSave} onLeave={onLeave} />}
+    {tab === 'settings' && data.settings && <DriverSettingsView key={JSON.stringify([data.settings, data.profiles])} settings={data.settings} profiles={data.profiles} fleet={data.fleet} readOnly={readOnly} busy={busy} onSave={onSave} onLeave={onLeave} />}
   </div>;
 }

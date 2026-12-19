@@ -1,11 +1,41 @@
 import { useState } from 'react';
 import { DsButton, DsCheckbox, DsField, DsInput, DsSelect } from '@/components/ds/controls';
 import { SecureEmailChange } from '@/components/portal/SecureEmailChange';
-import { DAY_NAMES, type DriverProfile, type DriverSettings } from '@/lib/driver-portal';
+import { DAY_NAMES, licenseStatus, maskedLicense, todayInZone, vehicleLine, type DriverFleet, type DriverProfile, type DriverSettings } from '@/lib/driver-portal';
 import { driverSettingsInput, type DriverSettingsInput } from '@/lib/driver-portal.functions';
 
-export function DriverSettingsView({ settings, profiles, readOnly, busy, onSave, onLeave }: {
-  settings: DriverSettings; profiles: DriverProfile[]; readOnly?: boolean; busy?: boolean;
+export type DriverFleetState = { state: 'loading' } | { state: 'error' } | { state: 'ok'; rows: DriverFleet[] };
+const MMDDYYYY = (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`;
+/** Read-only Fleet facts for the signed-in driver: licence and assigned vehicles exactly as each provider's Fleet holds them. Nothing here is editable. */
+function DriverFleetSummary({ fleet }: { fleet?: DriverFleetState }) {
+  const today = todayInZone();
+  return <section aria-label="License and assigned vehicle" className="border-b border-ds-border pb-4 space-y-3">
+    <h3 className="ds-label uppercase">Driver's license &amp; assigned vehicle</h3>
+    <p className="ds-caption">Kept by your provider in Fleet. Ask your provider to correct anything shown here.</p>
+    {!fleet || fleet.state === 'loading' ? <p role="status" className="ds-support">Loading license and vehicle…</p>
+      : fleet.state === 'error' ? <p role="alert" className="ds-support text-ds-error">License and vehicle details could not be loaded. This does not mean none are assigned — reload to try again.</p>
+      : !fleet.rows.length ? <p className="ds-support">No connected provider yet, so there is no license or vehicle to show.</p>
+      : fleet.rows.map(f => { const status = licenseStatus(f.license_expiry, today); return <div key={f.driver_id} className="space-y-2" data-driver-fleet={f.driver_id}>
+        <h4 className="ds-label">{f.provider_name ?? 'Provider'}</h4>
+        <dl className="driver-fleet-grid">
+          <div><dt>License number</dt><dd>{maskedLicense(f)}</dd></div>
+          <div><dt>Issuing state</dt><dd>Not recorded</dd></div>
+          <div><dt>Expiration</dt><dd>{f.license_expiry ? MMDDYYYY(f.license_expiry) : 'Not recorded'}</dd></div>
+          <div><dt>Status</dt><dd data-license-status className={status === 'Expired' ? 'font-semibold text-ds-error' : undefined}>{status}</dd></div>
+          <div><dt>License file</dt><dd>{f.license_file_at ? `On file with your provider (${MMDDYYYY(f.license_file_at.slice(0, 10))}). Your provider opens it.` : 'No file on record'}</dd></div>
+        </dl>
+        {f.vehicles.length ? <ul className="space-y-2" aria-label={`Vehicles assigned by ${f.provider_name ?? 'provider'}`}>{f.vehicles.map(v => <li key={v.id}><dl className="driver-fleet-grid" data-driver-vehicle>
+          <div><dt>Vehicle{v.primary ? ' (primary)' : ''}</dt><dd>{vehicleLine(v)}</dd></div>
+          <div><dt>Unit</dt><dd>{v.unit || 'Not recorded'}</dd></div>
+          <div><dt>Plate</dt><dd>{v.plate || 'Not recorded'}</dd></div>
+          <div><dt>Type</dt><dd>{v.type ? v.type.replaceAll('_', ' ') : 'Not recorded'}</dd></div>
+        </dl></li>)}</ul> : <p className="ds-support" data-no-vehicle>No vehicle assigned</p>}
+      </div>; })}
+  </section>;
+}
+
+export function DriverSettingsView({ settings, profiles, fleet, readOnly, busy, onSave, onLeave }: {
+  settings: DriverSettings; profiles: DriverProfile[]; fleet?: DriverFleetState; readOnly?: boolean; busy?: boolean;
   onSave?: (data: DriverSettingsInput) => Promise<void>; onLeave?: (id: string) => void;
 }) {
   const baseline: DriverSettingsInput = {
@@ -20,6 +50,7 @@ export function DriverSettingsView({ settings, profiles, readOnly, busy, onSave,
   const field = (label: string, key: 'first' | 'last' | 'phone', type = 'text') => <DsField label={label}>{p => <DsInput {...p} type={type} value={form[key]} maxLength={key === 'phone' ? 32 : 80} onChange={e => setForm({ ...form, [key]: e.target.value })} />}</DsField>;
   return <section className="portal-business-section p-4 sm:p-5 space-y-4" aria-label="Driver settings">
     <h2 className="ds-subheading uppercase border-b border-ds-border pb-3">Settings</h2>
+    <DriverFleetSummary fleet={fleet} />
     <form onSubmit={async e => { e.preventDefault(); if (readOnly || busy || !dirty) return; setError(''); try { await onSave?.(driverSettingsInput.parse(form)); } catch (err) { setError(err instanceof Error ? err.message : 'Settings could not be saved.'); } }} className="space-y-4">
       <fieldset disabled={readOnly || busy} className="space-y-4 min-w-0">
         <div className="grid gap-3 sm:grid-cols-2">{field('First name', 'first')}{field('Last name', 'last')}{field('Phone', 'phone', 'tel')}

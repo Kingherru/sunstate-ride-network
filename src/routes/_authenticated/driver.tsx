@@ -5,8 +5,8 @@ import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { DriverShell, useDriverTab } from '@/components/driver/DriverShell';
 import { DriverPortalView } from '@/components/driver/DriverPortalView';
-import { acceptDriverInvitation, getMyDriverPortal, getMyDriverEarnings, getMyDriverAdjustments, getMyDriverConnections, getMyDriverConnectionInvitations, saveMyDriverSettings, revokeDriverAccount, respondToDriverLeg } from '@/lib/driver-portal.functions';
-import { calendarRange, todayLocal } from '@/lib/driver-portal';
+import { acceptDriverInvitation, getMyDriverPortal, getMyDriverEarnings, getMyDriverAdjustments, getMyDriverConnections, getMyDriverConnectionInvitations, getMyDriverFleet, saveMyDriverSettings, revokeDriverAccount, respondToDriverLeg } from '@/lib/driver-portal.functions';
+import { calendarRange, todayInZone } from '@/lib/driver-portal';
 import { getMyW2Pay } from '@/lib/driver-pay.functions';
 import { listDriverMessaging } from '@/lib/driver-messaging.functions';
 
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_authenticated/driver')({
   component: DriverPortalPage,
 });
 function DriverPortalPage() {
-  const [range, setRange] = useState(() => calendarRange(todayLocal(), 'day'));
+  const [range, setRange] = useState(() => calendarRange(todayInZone(), 'day'));
   const changeRange = useCallback((r: { from: string; to: string }) => setRange(old => old.from === r.from && old.to === r.to ? old : r), []);
   const get = useServerFn(getMyDriverPortal), earnings = useServerFn(getMyDriverEarnings), save = useServerFn(saveMyDriverSettings), accept = useServerFn(acceptDriverInvitation), leave = useServerFn(revokeDriverAccount), respond = useServerFn(respondToDriverLeg);
   const tab = useDriverTab(), qc = useQueryClient(), [busy, setBusy] = useState(false);
@@ -23,6 +23,8 @@ function DriverPortalPage() {
   const connectionsFn = useServerFn(getMyDriverConnections), connectionInvitesFn = useServerFn(getMyDriverConnectionInvitations);
   const connections = useQuery({ queryKey: ['driver-connections'], queryFn: () => connectionsFn(), enabled: tab === 'connections', refetchOnWindowFocus: true });
   const connectionInvites = useQuery({ queryKey: ['driver-connection-invitations'], queryFn: () => connectionInvitesFn(), enabled: tab === 'connections', refetchOnWindowFocus: true });
+  // Fleet facts are re-read on focus so a reassigned or removed vehicle shows without signing in again.
+  const fleetFn = useServerFn(getMyDriverFleet), fleet = useQuery({ queryKey: ['driver-portal', 'fleet'], queryFn: () => fleetFn(), enabled: tab === 'settings', refetchOnWindowFocus: true, refetchInterval: 60000 });
   const w2Fn = useServerFn(getMyW2Pay), inboxFn = useServerFn(listDriverMessaging);
   // Same cache key as the Messaging tab, so reading or Mark All as Read updates this badge too.
   const inbox = useQuery({ queryKey: ['driver-messaging', 'driver'], queryFn: () => inboxFn({ data: { workspaceId: null } }), staleTime: 60000, retry: false, refetchOnWindowFocus: true });
@@ -36,7 +38,7 @@ function DriverPortalPage() {
     <h1 className="sr-only">Driver Portal</h1>
     {q.isLoading && <p role="status">Loading…</p>}
     {(q.isError || (tab === 'earnings' && (pay.isError || adjustments.isError)) || (tab === 'connections' && (connections.isError || connectionInvites.isError))) && <p role="alert">Your driver information is unavailable right now.</p>}
-    {q.data && !q.isError && <DriverPortalView data={{ ...q.data, ...(connectionInvites.data ? { invites: connectionInvites.data } : {}), earnings: pay.data ?? [], adjustments: adjustments.data ?? [], ...(connections.data ? { connections: connections.data } : {}), ...(w2.data ? { w2: w2.data } : {}) }} busy={busy} loading={q.isFetching} earningsLoading={pay.isLoading || adjustments.isLoading} onRangeChange={changeRange}
+    {q.data && !q.isError && <DriverPortalView data={{ ...q.data, ...(connectionInvites.data ? { invites: connectionInvites.data } : {}), earnings: pay.data ?? [], adjustments: adjustments.data ?? [], ...(connections.data ? { connections: connections.data } : {}), ...(w2.data ? { w2: w2.data } : {}), fleet: fleet.isError ? { state: 'error' } : fleet.data ? { state: 'ok', rows: fleet.data } : { state: 'loading' } }} busy={busy} loading={q.isFetching} earningsLoading={pay.isLoading || adjustments.isLoading} onRangeChange={changeRange}
       onRespond={(offerId, accept) => { void act(() => respond({ data: { offerId, accept } }), accept ? 'Leg accepted.' : 'Leg declined and returned to the provider.').catch(() => {}); }}
       onSave={data => act(() => save({ data }), 'Driver settings saved.')}
       onAccept={id => { void act(() => accept({ data: { id } }), 'Connected to the provider.').catch(() => {}); }}

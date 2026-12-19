@@ -1352,6 +1352,13 @@
       "when": 1797711467192,
       "tag": "0192_vehicle_media_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797711845200,
+      "tag": "0193_driver_leg_endpoints",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { usePortalPreview, usePortalMutation, usePortalQuery, previewBlocked } from "@/components/portal/preview-data";
 import { useRequestDetails } from "@/components/portal/request-detail-context";
+import { MediaExpiryAlerts } from "@/components/portal/MediaExpiryAlerts";
 import {
   Select,
   SelectContent,
@@ -226,6 +227,9 @@ export function NotificationsPanel() {
           </Button>
         </div>
       </div>
+
+      {/* Current expired documents: the same per-person record as Media Library, composed at read time (no copies, nothing sent). */}
+      <MediaExpiryAlerts />
 
       {/* Toolbar: search + filters */}
       <div className="grid gap-3 md:grid-cols-[1fr_auto_auto]">

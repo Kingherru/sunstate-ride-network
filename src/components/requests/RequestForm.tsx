@@ -781,7 +781,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
               <legend className="ds-label mb-2 text-ds-primary">Pickup options</legend>
               <div className="trip-checkbox-grid">{PICKUP_OPTIONS.map(option=><DsCheckbox key={option} label={option} checked={readPickupOptions(form.mobilityNotes).includes(option)} onChange={e=>{const cur=readPickupOptions(form.mobilityNotes);upd('mobilityNotes',writePickupOptions(form.mobilityNotes,e.target.checked?[...cur,option]:cur.filter(v=>v!==option)));}}/>)}</div>
             </fieldset>
-            {!locationResolved(form.pickupState, form.pickupZip) && <div data-manual-location="pickup" className="space-y-2"><p className="ds-caption">Address not matched by map lookup — enter the state and ZIP manually.</p><RegionalAddressFields hideAdvanced={!!commerce?.provider} value={form} side="pickup" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
+            {<div data-manual-location="pickup" data-location-resolved={locationResolved(form.pickupState, form.pickupZip) || undefined} className="space-y-2"><p className="ds-caption">{locationResolved(form.pickupState, form.pickupZip) ? 'State and ZIP from the selected address — correct them if needed.' : 'Address not matched by map lookup — enter the state and ZIP manually.'}</p><RegionalAddressFields hideAdvanced={!!commerce?.provider || locationResolved(form.pickupState, form.pickupZip)} value={form} side="pickup" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
           </fieldset>
 
           {/* Dropoff */}
@@ -800,14 +800,14 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
                 className={inputCls}
               />
             </Field>
-            {(!form.dropoffCity || !locationResolved(form.dropoffState, form.dropoffZip) || errors.dropoffCity) && <Field label="Drop-Off City" required error={errors.dropoffCity}>
+            {<Field label="Drop-Off City" required error={errors.dropoffCity}>
               <input className={inputCls} value={form.dropoffCity} onChange={(e) => upd("dropoffCity", e.target.value)} list="fl-cities" />
             </Field>}
             {form.tripType === 'multi_trip' ? <div role="status" data-total-trip-time className="space-y-1"><span className="ds-label">Estimated Total Trip Time</span><p className="ds-body font-semibold">{routed.totalSeconds != null ? `${formatMinutes(routed.totalSeconds)} (estimated driving time)` : routed.status === 'loading' ? 'Calculating…' : 'Review Required — complete route duration unavailable.'}</p><p className="ds-caption">Driving time for every current leg; excludes appointments, waiting and stops.</p></div> : <Field label="Estimated Drop-Off Time" error={errors.dropoffTime}>
               <TimeSelect label="Estimated Drop-Off Time" value={form.dropoffTime ?? ""} onChange={(v) => { manualArrival.current = true; autoArrival.current = false; setDropoffManual(true); setForm(f=>({...f,dropoffTime:v,dropoffDate:v ? (f.dropoffDate || f.pickupDate) : ''})); }} />
               <p role="status" className="mt-1 text-xs text-ds-text-2">{dropoffManual ? 'Manual estimate — retained when the route changes.' : routeEstimate ? `Estimated from outbound Google Maps driving time.${arrivalDate && arrivalDate !== form.pickupDate ? ` Arrival ${formatUsDate(arrivalDate)} (next day).` : ''} Final timing is confirmed by the provider.` : routed.status === 'loading' ? 'Calculating route duration… You can enter a manual estimate.' : 'Review Required — route estimate unavailable. Enter a manual estimate or leave blank for provider review.'}</p>
             </Field>}
-            {!locationResolved(form.dropoffState, form.dropoffZip) && <div data-manual-location="dropoff" className="space-y-2"><p className="ds-caption">Address not matched by map lookup — enter the state and ZIP manually.</p><RegionalAddressFields hideAdvanced={!!commerce?.provider} hideTimezone={commerce?.provider} value={form} side="dropoff" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
+            {<div data-manual-location="dropoff" data-location-resolved={locationResolved(form.dropoffState, form.dropoffZip) || undefined} className="space-y-2"><p className="ds-caption">{locationResolved(form.dropoffState, form.dropoffZip) ? 'State and ZIP from the selected address — correct them if needed.' : 'Address not matched by map lookup — enter the state and ZIP manually.'}</p><RegionalAddressFields hideAdvanced={!!commerce?.provider || locationResolved(form.dropoffState, form.dropoffZip)} hideTimezone={commerce?.provider} value={form} side="dropoff" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
             {!commerce && !childCare && form.pickupState==='FL' && form.dropoffState==='FL' && (
               <PriceEstimate
                 pickupZip={pickupMeta.zip}
@@ -923,7 +923,11 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
                       <Field label={`Leg ${i + 2} date`}><DatePickerField value={stop.date || form.pickupDate} onChange={v => setStop({ date: v })} booking usFormat /></Field>
                       <Field label={`Leg ${i + 2} pickup time`}><TimeSelect label={`Leg ${i + 2} pickup time`} value={stop.pickupTime ?? ""} onChange={(v) => setStop({ pickupTime: v })} /></Field>
                     </div>
-                    {!locationResolved(stop.state, stop.zip) && stop.address.length > 2 && <RegionalAddressFields hideAdvanced={!!commerce?.provider} hideTimezone={commerce?.provider} value={{pickupState:stop.state,pickupZip:stop.zip,pickupCounty:stop.county,pickupTimezone:stop.timezone}} side="pickup" onChange={fields=>setStop({...(fields.pickupState!==undefined?{state:fields.pickupState}:{}),...(fields.pickupZip!==undefined?{zip:fields.pickupZip}:{}),...(fields.pickupCounty!==undefined?{county:fields.pickupCounty}:{}),...(fields.pickupTimezone!==undefined?{timezone:fields.pickupTimezone as RideRequestInput['pickupTimezone']}:{})})}/>}
+                    <div className="grid gap-3 sm:grid-cols-2" data-stop-private-details>
+                      <Field label={`Leg ${i + 2} unit / suite (optional)`}><input className={inputCls} maxLength={60} value={stop.unit ?? ""} onChange={(e) => setStop({ unit: e.target.value })} /></Field>
+                      <Field label={`Leg ${i + 2} building access code (optional)`}><input className={inputCls} maxLength={40} autoComplete="off" value={stop.accessCode ?? ""} onChange={(e) => setStop({ accessCode: e.target.value })} /><p className="mt-1 text-xs text-ds-text-2">Shared only with the assigned provider and driver.</p></Field>
+                    </div>
+                    {stop.address.length > 2 && <RegionalAddressFields hideAdvanced={!!commerce?.provider || locationResolved(stop.state, stop.zip)} hideTimezone={commerce?.provider} value={{pickupState:stop.state,pickupZip:stop.zip,pickupCounty:stop.county,pickupTimezone:stop.timezone}} side="pickup" onChange={fields=>setStop({...(fields.pickupState!==undefined?{state:fields.pickupState}:{}),...(fields.pickupZip!==undefined?{zip:fields.pickupZip}:{}),...(fields.pickupCounty!==undefined?{county:fields.pickupCounty}:{}),...(fields.pickupTimezone!==undefined?{timezone:fields.pickupTimezone as RideRequestInput['pickupTimezone']}:{})})}/>}
                     {err && <p role="alert" className="text-xs text-ds-error">{err}</p>}
                   </li>);
                 })}

@@ -1344,3 +1344,9 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .media-upload-row .portal-label { margin-bottom:0; }
 .theme-portal .media-upload-row { display:grid; grid-template-columns:minmax(0,1fr); align-items:end; gap:.75rem; }
 @media (min-width:1024px){ .theme-portal .media-upload-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; } }
+
+/* Pass 10: read-only driver licence / vehicle facts in the same compact field cells as the Fleet tables. */
+.theme-portal .driver-fleet-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr)); margin:0; border:1px solid color-mix(in srgb, var(--ds-border) 60%, transparent); background:var(--ds-surface); font-size:.8125rem; }
+.theme-portal .driver-fleet-grid > div { min-width:0; padding:.4375rem .625rem; box-shadow:inset -1px -1px 0 color-mix(in srgb, var(--ds-border) 55%, transparent); }
+.theme-portal .driver-fleet-grid dt { font-weight:700; color:var(--ds-primary); }
+.theme-portal .driver-fleet-grid dd { margin:0; overflow-wrap:anywhere; }

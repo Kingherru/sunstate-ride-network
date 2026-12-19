@@ -21,6 +21,7 @@ import { TrainingCartIcon } from '@/components/training/TrainingCart';
 import { getPortalPreferences } from '@/lib/portal-preferences.functions';
 import { getActivityIndicators, ACTIVITY_KEYS } from '@/lib/indicators.functions';
 import { markTabViewed } from '@/lib/unread.functions';
+import { useMediaExpiryAlerts } from './MediaExpiryAlerts';
 import {getAccountProfileVerification} from '@/lib/account-profile-verification.functions';
 
 import { NotificationIndicator, notificationIndicatorTone } from './NotificationIndicator';
@@ -166,7 +167,9 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
     queryFn: () => listMyNotifications({ data: { filter: "unread", limit: 20, offset: 0 } }),
   });
   const unreadRows = (unread.data as { rows?: { type: string; title: string }[] } | undefined)?.rows ?? [];
-  const notifIndicator: Indicator = unreadRows.some((r) => URGENT_TYPES.test(r.type + " " + r.title)) ? "important" : (unreadRows.length > 0 || combinedUnread > 0 || networkUnread > 0) ? "update" : "none";
+  const expiredDocs = useMediaExpiryAlerts().alerts.length;
+  const bellLabel = expiredDocs ? `Notifications, ${expiredDocs} expired ${expiredDocs === 1 ? "document" : "documents"}` : "Notifications";
+  const notifIndicator: Indicator = expiredDocs > 0 || unreadRows.some((r) => URGENT_TYPES.test(r.type + " " + r.title)) ? "important" : (unreadRows.length > 0 || combinedUnread > 0 || networkUnread > 0) ? "update" : "none";
   const indicator = useChangelogIndicator(changelogTo === "/admin/changelog", pathname === changelogTo);
   const footer = (
     <div className="mx-3 flex flex-col gap-1 border-t border-ds-on-primary/15 pt-3">
@@ -196,7 +199,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <TrainingCartIcon />
         {notificationsTo && (
-          <Link to={notificationsTo as "/portal/notifications"} aria-label="Notifications" title="Notifications"
+          <Link to={notificationsTo as "/portal/notifications"} aria-label={bellLabel} title={bellLabel} data-expired-documents={expiredDocs || undefined}
             className="relative inline-flex size-10 items-center justify-center rounded-ds-sm text-ds-on-primary hover:bg-ds-primary-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus">
             <Bell className="size-5" aria-hidden /><Dot kind={notifIndicator} className="absolute right-2 top-2" />
           </Link>
@@ -233,7 +236,7 @@ export function PortalShell({ nav, area, identity, changelogTo, settingsTo, noti
         <div className="flex shrink-0 items-center gap-0.5">
           <TrainingCartIcon />
           {notificationsTo && (
-            <Link to={notificationsTo as "/portal/notifications"} aria-label="Notifications" title="Notifications"
+            <Link to={notificationsTo as "/portal/notifications"} aria-label={bellLabel} title={bellLabel} data-expired-documents={expiredDocs || undefined}
               className="relative inline-flex size-10 items-center justify-center rounded-ds-sm text-ds-on-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ds-focus">
               <Bell className="size-5" aria-hidden /><Dot kind={notifIndicator} className="absolute right-2 top-2" />
             </Link>

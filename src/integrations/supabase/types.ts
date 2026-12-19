@@ -12006,6 +12006,14 @@ export type Database = {
           provider_name: string
         }[]
       }
+      my_driver_leg_endpoints: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          dropoff: Json
+          leg_id: string
+          pickup: Json
+        }[]
+      }
       my_driver_leg_wait_requests: {
         Args: { _from: string; _to: string }
         Returns: {

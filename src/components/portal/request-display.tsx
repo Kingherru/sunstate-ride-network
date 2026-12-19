@@ -90,7 +90,7 @@ export function RequestDetail({ r, showSource = false }: { r: RequestDetailRow; 
   const round = !delivery && (r.trip_type === 'round_trip' || r.round_trip === true);
   const multi = !delivery && (r.trip_type === 'multi_trip' || r.trip_type === 'multi_stop');
   const repeating = !delivery && !!r.recurrence_rule && r.recurrence_rule !== 'none';
-  const stops = Array.isArray(r.additional_stops) ? r.additional_stops as { address?: string; city?: string; pickupTime?: string;state?:string;zip?:string;county?:string;timezone?:string;date?:string }[] : [];
+  const stops = Array.isArray(r.additional_stops) ? r.additional_stops as { address?: string; city?: string; pickupTime?: string;state?:string;zip?:string;county?:string;timezone?:string;date?:string;unit?:string;accessCode?:string }[] : [];
   const name = [r.patient_first_name, r.patient_last_name].filter(Boolean).join(' ');
   const fields = 'mt-2 grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3';
   return <div className="space-y-6">
@@ -121,7 +121,7 @@ export function RequestDetail({ r, showSource = false }: { r: RequestDetailRow; 
       {round && <><Row label="Return date" value={readable('return_date')} /><Row label="Return pickup time" value={readable('return_pickup_time')} /><Row label="Return drop-off time" value={readable('return_dropoff_time')} /></>}
       {round && <><Row label="Return pickup building" value={value('return_pickup_building')} /><Row label="Return pickup suite" value={value('return_pickup_suite')} /></>}
     </dl>
-    {multi && <div className="mt-4"><h3 className="ds-label uppercase">Additional stops</h3>{stops.length ? stops.map((stop, i) => <dl key={i} className={fields}><Row label={`Stop ${i + 1}`} value={stop.address || 'NOT PROVIDED'} /><Row label="City" value={stop.city || 'NOT PROVIDED'} /><Row label="State" value={stop.state || NOT_AVAILABLE}/><Row label="ZIP" value={stop.zip || NOT_AVAILABLE}/><Row label="County" value={stop.county || NOT_AVAILABLE}/><Row label="Timezone" value={stop.timezone || NOT_AVAILABLE}/><Row label="Local date" value={stop.date || NOT_AVAILABLE}/><Row label="Pickup time" value={stop.pickupTime || 'NOT PROVIDED'} /><Row label="Stop notes" value={NOT_AVAILABLE} /></dl>) : <p className="ds-body">NOT PROVIDED</p>}</div>}
+    {multi && <div className="mt-4"><h3 className="ds-label uppercase">Additional stops</h3>{stops.length ? stops.map((stop, i) => <dl key={i} className={fields}><Row label={`Stop ${i + 1}`} value={stop.address || 'NOT PROVIDED'} /><Row label="Unit / suite" value={stop.unit || NOT_AVAILABLE}/><Row label="Building access code" value={stop.accessCode || NOT_AVAILABLE}/><Row label="City" value={stop.city || 'NOT PROVIDED'} /><Row label="State" value={stop.state || NOT_AVAILABLE}/><Row label="ZIP" value={stop.zip || NOT_AVAILABLE}/><Row label="County" value={stop.county || NOT_AVAILABLE}/><Row label="Timezone" value={stop.timezone || NOT_AVAILABLE}/><Row label="Local date" value={stop.date || NOT_AVAILABLE}/><Row label="Pickup time" value={stop.pickupTime || 'NOT PROVIDED'} /><Row label="Stop notes" value={NOT_AVAILABLE} /></dl>) : <p className="ds-body">NOT PROVIDED</p>}</div>}
     {repeating && <dl className={fields}><Row label="Recurrence" value={value('recurrence_rule')} /><Row label="Repeats until" value={readable('recurrence_end_date')} /></dl>}
     </DetailSection>
     <DetailSection tone="service" title={delivery ? 'Delivery handling' : 'Transportation requirements'}><dl className={fields}>

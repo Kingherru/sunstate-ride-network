@@ -1,7 +1,10 @@
 /** Driver Portal pure rules: earnings count each completed leg's payout once, on its completion date. */
+export type LegEndpoint = { street: string | null; city: string | null; state: string | null; zip: string | null; unit: string | null; building: string | null; accessCode: string | null };
 export type DriverLeg = { id: string; trip_id: string; leg_key: string; leg_date: string; start_time: string | null; end_time: string | null; status: 'scheduled' | 'completed' | 'canceled';
   completed_at: string | null; payout_cents: number | null; payout_kind: string | null; from_address: string | null; from_city: string | null; to_address: string | null; to_city: string | null;
   patient: string | null; patient_first_name?: string | null; patient_last_name?: string | null; provider_name: string | null; driver_id: string;
+  /** Stored endpoint parts for this driver's live assignment only (never for a former assignment). */
+  from_parts?: LegEndpoint | null; to_parts?: LegEndpoint | null;
   offer_id?: string | null; response_required?: boolean; response_status?: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'fulfilled' | null;
   /** Patient's requested wait at this leg's drop-off stop; present only on a leg currently assigned to this driver. */
   requested_wait_minutes?: number | null };
@@ -126,3 +129,16 @@ export function licenseStatus(expiry: string | null, today: string): 'Not record
 /** Only the last four characters are ever shown. */
 export function maskedLicense(f: Pick<DriverFleet, 'license_on_file' | 'license_last4'>): string { return !f.license_on_file ? 'Not recorded' : f.license_last4 ? `•••• ${f.license_last4}` : 'On file (hidden)'; }
 export function vehicleLine(v: DriverFleetVehicle): string { return [v.year, v.make, v.model].filter(Boolean).join(' ') || 'Make / model not recorded'; }
+
+/** Attach stored state, ZIP, unit, building and entry code only to this driver's live assignment of that leg, never to a former recipient's history row. */
+export function withLegEndpoints(legs: DriverLeg[], rows: { leg_id: string; pickup: LegEndpoint | null; dropoff: LegEndpoint | null }[]): DriverLeg[] {
+  const byLeg = new Map(rows.map(r => [r.leg_id, r]));
+  return legs.map(l => { const e = byLeg.get(l.id); return e && l.to_address != null && !['fulfilled', 'withdrawn', 'declined'].includes(String(l.response_status)) ? { ...l, from_parts: e.pickup, to_parts: e.dropoff } : l; });
+}
+/** Address lines for one endpoint: street with unit, then city/state/ZIP, then building and entry code when recorded. */
+export function endpointLines(street: string | null, city: string | null, parts: LegEndpoint | null | undefined): string[] {
+  const line1 = [street, parts?.unit && `Unit ${parts.unit}`].filter(Boolean).join(', ');
+  const line2 = [[city, parts?.state].filter(Boolean).join(', '), parts?.zip].filter(Boolean).join(' ');
+  const line3 = [parts?.building && `Building ${parts.building}`, parts?.accessCode && `Access code ${parts.accessCode}`].filter(Boolean).join(' · ');
+  return [line1, line2, line3].filter(Boolean);
+}

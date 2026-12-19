@@ -50,6 +50,10 @@ export const additionalStopSchema = z.object({
   date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')),
   state: stateCodeSchema.optional(), zip: tripGeographyFields.pickupZip, county: z.string().max(120).optional(), timezone: timezoneSchema,
   address: z.string().trim().min(3).max(300),
+  /** Apartment, suite or unit at this stop; optional and stored with the stop. */
+  unit: z.string().trim().max(60).optional().or(z.literal("")),
+  /** Building or gate entry code at this stop; optional, private to the booking's authorized parties and the assigned provider and driver. */
+  accessCode: z.string().trim().max(40).optional().or(z.literal("")),
   city: z.string().trim().min(1).max(100),
   pickupTime: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
   note: z.string().trim().max(300).optional().or(z.literal("")),
