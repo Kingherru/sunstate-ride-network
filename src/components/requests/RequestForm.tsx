@@ -441,10 +441,11 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
       return;
     }
 
+    if(commerce?.provider&&!childCare&&commerce.waitSubmitError){toast.error(commerce.waitSubmitError);return;}
     if(referralIntent){setReferralOpen(true);return;}
     setSubmitting(true);
     try {
-      const res = commerce?.provider && commerce.workspaceId ? await ownedSubmit({data:{request:parsed.data,operationId,workspaceId:commerce.workspaceId}}) : await submit({ data: parsed.data });
+      const res = commerce?.provider && commerce.workspaceId ? await ownedSubmit({data:{request:parsed.data,operationId,workspaceId:commerce.workspaceId,...(!childCare&&commerce.draftExtras?.waitTerms?{waitTerms:commerce.draftExtras.waitTerms}:{})}}) : await submit({ data: parsed.data });
       if (res.ok) {
         if (draftId && !commerce?.quote) { try { await removeDraft({ data: { draft_id: draftId } }); } catch { toast.error('Request received, but the saved draft could not be removed.'); } }
         { const payTrip='tripId' in res ? res.tripId : null; const items=Object.entries(legPay).filter(([,v])=>/^\d+(\.\d{1,2})?$/.test(v.amount)).map(([key,v])=>({key,cents:Math.round(Number(v.amount)*100),kind:v.kind}));

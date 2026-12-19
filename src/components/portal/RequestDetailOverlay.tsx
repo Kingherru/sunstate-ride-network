@@ -17,6 +17,7 @@ import { TripInvoiceDetails } from './TripInvoiceDetails';
 import { AssignedDriverContactConsent, TripCommunicationOverride } from './TripCommunicationSettings';
 import { patientDetailFields } from '@/lib/patient-detail-presentation';
 import { formatWait, type WaitReview } from '@/lib/requested-wait';
+import { WAIT_UNIT_LABEL } from '@/lib/trip-wait-terms';
 
 const money = (c: number) => (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const words = (s: string) => s.replaceAll('_', ' ');
@@ -44,7 +45,13 @@ function WaitReviewSection({ wait, trip }: { wait: WaitReview; trip: boolean }) 
         <Item k="Requested wait" v={wait.requestedMinutes ? formatWait(wait.requestedMinutes) : 'None requested'} />
         <Item k="Requested at stop" v={wait.requestedStop ?? 'Not applicable'} />
       </dl><p className="ds-caption mt-2">A request only. It is not charged until billable wait minutes are recorded.</p></div>
-      {trip && <div><h3 className="ds-label mb-2 uppercase">Invoice review</h3><dl className="grid gap-0 sm:grid-cols-2">
+      {wait.providerTerms && <div data-provider-wait-terms><h3 className="ds-label mb-2 uppercase">Trip wait terms</h3><dl className="grid gap-0 sm:grid-cols-2">
+        <Item k="Wait minutes" v={`${wait.providerTerms.minutes} (${wait.providerTerms.billedMinutes} billable)`} />
+        <Item k="Trip wait price" v={wait.providerTerms.rateCents == null ? 'Not recorded' : `${money(wait.providerTerms.rateCents)} ${WAIT_UNIT_LABEL[wait.providerTerms.unit]}`} />
+        <Item k="One-hour minimum" v={wait.providerTerms.oneHourMinimum ? 'Yes' : 'No'} />
+        <Item k="Wait fee" v={money(wait.providerTerms.feeCents)} />
+      </dl><p className="ds-caption mt-2">Saved with this trip at submission, one fee per booking. An attached invoice keeps its own confirmed lines.</p></div>}
+      {trip && !wait.providerTerms && <div><h3 className="ds-label mb-2 uppercase">Invoice review</h3><dl className="grid gap-0 sm:grid-cols-2">
         <Item k="Billable wait minutes" v={wait.billableMinutes == null ? 'Not recorded' : String(wait.billableMinutes)} />
         <Item k="Configured wait rate" v={wait.rateCents > 0 ? `${money(wait.rateCents)} per ${WAIT_UNIT[wait.rateUnit]}` : 'Not configured'} />
         <Item k="Wait charge" v={money(wait.waitChargeCents)} />

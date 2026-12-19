@@ -41,4 +41,4 @@ export function withFormWait<S extends FormStop>(stops: S[], minutes: number | n
 }
 
 /** Review facts for Trip Details and later reports: requested and billable stay separate; the charge comes only from billable minutes. */
-export type WaitReview = { requestedMinutes: number | null; requestedStop: string | null; requestedLegKey: string | null; billableMinutes: number | null; rateCents: number; rateUnit: 'minute' | 'half_hour' | 'hour'; waitChargeCents: number; transportCents: number; totalCents: number };
+export type WaitReview = { requestedMinutes: number | null; requestedStop: string | null; requestedLegKey: string | null; billableMinutes: number | null; rateCents: number; rateUnit: 'minute' | 'half_hour' | 'hour'; waitChargeCents: number; transportCents: number; totalCents: number; providerTerms?: import('./trip-wait-terms').SubmittedWait | null };

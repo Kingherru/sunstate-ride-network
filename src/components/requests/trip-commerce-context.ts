@@ -17,6 +17,8 @@ export const TripCommerceContext = createContext<{
   draftExtras?: { showInvoiceToLinkedAccount: boolean; waitTerms?: TripWaitTerms };
   /** Provider passenger trips: the single billable wait group shown by Appointment Time. */
   waitSlot?: ReactNode;
+  /** Set while the wait group cannot be saved (positive wait without a valid price). */
+  waitSubmitError?: string | null;
   /** Route-derived total miles; null = routing unavailable (Review Required). */
   onRouteMiles?: (route: { status: 'idle' | 'loading' | 'ok' | 'unavailable'; miles: number | null }) => void;
 } | null>(null);

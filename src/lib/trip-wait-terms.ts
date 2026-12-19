@@ -39,3 +39,14 @@ export function savedTripWaitTerms(form: Record<string, unknown>): TripWaitTerms
   if (form['requestCategory'] === 'medical_delivery' || form['waitTerms'] == null) return null;
   return tripWaitTerms.parse(form['waitTerms']);
 }
+
+/** Key under the request's immutable submission evidence where an ordinary provider Submit retains its wait terms. */
+export const PROVIDER_WAIT_KEY = 'providerWaitTerms';
+export type SubmittedWait = TripWaitTerms & { billedMinutes: number; feeCents: number };
+/** Read-back of terms saved at submission; older requests without them return null and keep their original calculation. */
+export function submittedWaitTerms(evidence: unknown): SubmittedWait | null {
+  if (!evidence || typeof evidence !== 'object') return null;
+  const p = tripWaitTerms.safeParse((evidence as Record<string, unknown>)[PROVIDER_WAIT_KEY]);
+  if (!p.success || (p.data.minutes > 0 && p.data.rateCents == null)) return null;
+  return { ...p.data, billedMinutes: billedWaitMinutes(p.data), feeCents: waitLineCents(p.data) };
+}

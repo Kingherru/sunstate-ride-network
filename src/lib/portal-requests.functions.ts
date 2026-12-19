@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {presentPatientTrip,type PatientSnapshot} from './patient-trips.functions';
 import type {TripInvoice} from './trip-invoice-rules';
+import {submittedWaitTerms} from './trip-wait-terms';
 import {requestedWait,waitStopLabel,type WaitReview} from './requested-wait';
 import {calculateTripCost,DEFAULT_RATES,type PricingRates} from './pricing';
 import {regionalInvoiceProjection,regionalInvoiceLines} from './regional-projections';
@@ -94,6 +95,8 @@ export const getAuthorizedRequestDetail = createServerFn({ method: 'GET' })
         wait={requestedMinutes:asked?.minutes??null,requestedStop:asked?waitStopLabel(asked):null,requestedLegKey:asked?.legKey??null,billableMinutes:r.wait_minutes==null?null:Number(r.wait_minutes),rateCents:Math.round(Number(rates.wait_per_min||0)*100),rateUnit:rates.wait_unit??'hour',waitChargeCents:total-transport,transportCents:transport,totalCents:total};
       }
     }
+    // Wait terms retained by an ordinary provider Submit; requests without them keep the configured calculation above.
+    const providerTerms=submittedWaitTerms(r.series_evidence);if(providerTerms)wait={...(wait??{requestedMinutes:null,requestedStop:null,requestedLegKey:null,billableMinutes:null,rateCents:0,rateUnit:'hour' as const,waitChargeCents:0,transportCents:0,totalCents:0}),providerTerms};
     const {data:invoiceRows}=requestId?await context.supabase.rpc('list_request_invoices',{_request:requestId}):{data:[]};
     return { ok: true as const, request: { ...r, ...(requester ? { requester_name: requester.display_name, requester_mfn_id: requester.mfn_id } : {}), additional_stops: Array.isArray(r.additional_stops) ? r.additional_stops.map((stop: any) => ({ address: String(stop.address || ''), city: String(stop.city || ''), state: String(stop.state || ''), zip: String(stop.zip || ''), county: String(stop.county || ''), timezone: String(stop.timezone || ''), date: String(stop.date || ''), pickupTime: String(stop.pickupTime || stop.pickup_time || ''), ...(Number.isInteger(stop.waitMinutes) ? { waitMinutes: Number(stop.waitMinutes) } : {}) })) : [], mfn_id: r.mfn_id || r.display_id || null, intake_source: r.intake_source || null, submitted_via: r.submitted_via || null } as RequestDetailRow, account, assignment, history, distributions: detailDistributions,patient:null,invoices:(invoiceRows??[]) as unknown as TripInvoice[],wait };
   });
