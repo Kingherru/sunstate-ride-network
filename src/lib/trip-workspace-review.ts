@@ -1,7 +1,8 @@
 import { customerQuoteInput } from './provider-customer-pricing';
+import type { TripWaitTerms } from './trip-wait-terms';
 import type { RideRequestInput, DeliveryRequestInput } from './request-schemas';
 
-export function workspaceQuoteInput(form: RideRequestInput | DeliveryRequestInput | null, miles: string, wait: string) {
+export function workspaceQuoteInput(form: RideRequestInput | DeliveryRequestInput | null, miles: string, wait: string, waitTerms?: TripWaitTerms | null) {
   if (!form) return null;
   const delivery = 'requestedDate' in form;
   const parsed = customerQuoteInput.safeParse({
@@ -15,6 +16,7 @@ export function workspaceQuoteInput(form: RideRequestInput | DeliveryRequestInpu
     additionalPassengers: delivery ? 0 : Math.max(0,form.passengerCount-1),
     signature: delivery && form.signatureRequired,
     outcome: 'normal',
+    ...(!delivery && waitTerms ? { waitMinutes: waitTerms.minutes, waitTerms } : {}),
   });
   return parsed.success ? parsed.data : null;
 }

@@ -10,11 +10,13 @@ import { FacilityBillingReview } from './FacilityBillingReview';
 import { CheckoutAcknowledgment } from '@/components/payments/CheckoutAcknowledgment';
 import { RequestForm } from '@/components/requests/RequestForm';
 import { TripCommerceContext, type CommerceFormData } from '@/components/requests/trip-commerce-context';
-import { DsButton, DsCheckbox, DsField, DsInput, DsTextarea } from '@/components/ds/controls';
+import { DsButton, DsCheckbox, DsField, DsInput, DsSelect, DsTextarea } from '@/components/ds/controls';
 import { confirmTripCustomerQuote, getReferralFundingPreparation } from '@/lib/trip-invoices.functions';
 import { calculateProviderCustomerQuote } from '@/lib/provider-customer-pricing.functions';
 import { appendInvoiceAdjustments } from '@/lib/trip-invoice-rules';
 import { workspaceQuoteInput, tripReviewKey, canAttachTripQuote } from '@/lib/trip-workspace-review';
+import { getTripWaitDefault } from '@/lib/provider-customer-pricing.functions';
+import { tripWaitTerms, waitLineCents, billedWaitMinutes, WAIT_UNITS, WAIT_UNIT_LABEL, type WaitUnit } from '@/lib/trip-wait-terms';
 import { saveTripDraft } from '@/lib/trip-drafts.functions';
 import { usePortalPreview, previewBlocked } from './preview-data';
 import { StatusPill } from '@/components/ds/status';
@@ -39,7 +41,11 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
   const change = useCallback((value: CommerceFormData) => setForm(value), []);
   const retainedHistory=Array.isArray(initialDraft?.quoteHistory)?initialDraft.quoteHistory as Quote[]:[];
   const retainedQuote=retainedHistory.at(-1);
-  const [miles, setMiles] = useState(retainedQuote?.trip?.miles == null ? '' : String(retainedQuote.trip.miles)); const [wait, setWait] = useState(String(retainedQuote?.trip?.waitMinutes ?? 0)); const [manualConfirmed, setManualConfirmed] = useState(false);
+  const [miles, setMiles] = useState(retainedQuote?.trip?.miles == null ? '' : String(retainedQuote.trip.miles)); const savedWait = useMemo(() => { const p = tripWaitTerms.safeParse(initialDraft?.payload['waitTerms']); return p.success ? p.data : null; }, [initialDraft]);
+  const [wait, setWait] = useState(String(savedWait?.minutes ?? retainedQuote?.trip?.waitMinutes ?? 0));
+  // Per-trip wait price. Starts from the saved payer/provider rate; editing it never writes provider defaults.
+  const [waitRate, setWaitRate] = useState(savedWait?.rateCents == null ? '' : (savedWait.rateCents / 100).toFixed(2)); const [waitUnit, setWaitUnit] = useState<WaitUnit>(savedWait?.unit ?? 'hour'); const [waitMinimum, setWaitMinimum] = useState(savedWait?.oneHourMinimum ?? false);
+  const waitPriceSet = useRef(savedWait != null); const [manualConfirmed, setManualConfirmed] = useState(false);
   const [terms, setTerms] = useState(retainedQuote?.terms ?? ''); const [discount, setDiscount] = useState('0'); const [adjustment, setAdjustment] = useState('0'); const [reason, setReason] = useState('');
   const [policyAccepted,setPolicyAccepted]=useState(false);
   const [network, setNetwork] = useState(false); const [receiver, setReceiver] = useState(''); const [ack, setAck] = useState(false); const [busy, setBusy] = useState(false);
@@ -62,14 +68,27 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
   }, []);
   const requestFacility=useServerFn(requestFacilityQuote);
   const calculate = useServerFn(calculateProviderCustomerQuote); const confirm = useServerFn(confirmTripCustomerQuote); const save = useServerFn(saveTripDraft); const prepareFunding = useServerFn(getReferralFundingPreparation);
-  const pricingInputs = provider ? { miles, wait, discount, adjustment, reason, terms, manualConfirmed } : undefined;
+  const passenger = !!form && 'tripType' in form;
+  const waitTerms = useMemo(() => { if (!provider || !passenger) return null; const dollars = Number(waitRate); const p = tripWaitTerms.safeParse({ minutes: wait.trim() ? Number(wait) : 0, rateCents: waitRate.trim() && Number.isFinite(dollars) ? Math.round(dollars * 100) : null, unit: waitUnit, oneHourMinimum: waitMinimum }); return p.success ? p.data : null; }, [provider, passenger, wait, waitRate, waitUnit, waitMinimum]);
+  const waitInvalid = provider && passenger && !waitTerms;
+  const waitPriceMissing = !!waitTerms && waitTerms.minutes > 0 && waitTerms.rateCents == null;
+  const pricingInputs = provider ? { miles, wait, waitRate, waitUnit, waitMinimum, discount, adjustment, reason, terms, manualConfirmed } : undefined;
   const baseReview = tripReviewKey(form, pricingInputs);
   const currentReview = baseReview && provider ? JSON.stringify([baseReview, showInvoice]) : baseReview;
   const unchanged = !!currentReview && quoteForm === currentReview;
   const attachment = canAttachTripQuote({ currentKey: currentReview, confirmedKey: quoteForm, quoteId: confirmed?.id ?? null, draftId, referral: network }) && confirmed && draftId ? { id: confirmed.id, draftId } : null;
-  const quoteInput = useMemo(() => workspaceQuoteInput(form, miles, wait), [form, miles, wait]);
+  const quoteInput = useMemo(() => waitInvalid || waitPriceMissing ? null : workspaceQuoteInput(form, miles, wait, waitTerms), [form, miles, wait, waitTerms, waitInvalid, waitPriceMissing]);
   const pricingReview = !!form && 'serviceLine' in form && childCarePricing(form.serviceLine) === 'review_required';
   const selectedPayer=form&&'payerId'in form?form.payerId??null:null;
+  const waitService = form && 'tripType' in form && form.serviceLine !== 'child_care' ? (form.transportType === 'gurney' ? 'stretcher' : form.transportType) : null;
+  const waitDate = form && 'tripType' in form && /^\d{4}-\d{2}-\d{2}$/.test(form.pickupDate) ? form.pickupDate : null;
+  const waitDefault = useServerFn(getTripWaitDefault);
+  useEffect(() => {
+    if (!provider || preview.active || waitPriceSet.current || !waitService || !waitDate) return;
+    let canceled = false;
+    waitDefault({ data: { workspaceId, service: waitService as 'ambulatory' | 'wheelchair' | 'stretcher', pickupDate: waitDate, payerId: selectedPayer } }).then(d => { if (canceled || waitPriceSet.current) return; setWaitRate(d.rateCents == null ? '' : (d.rateCents / 100).toFixed(2)); setWaitUnit(d.unit); }).catch(() => undefined);
+    return () => { canceled = true; };
+  }, [provider, preview.active, waitService, waitDate, selectedPayer, workspaceId, waitDefault]);
   const estimateKey = quoteInput ? JSON.stringify({...quoteInput,payerId:selectedPayer}) : null;
   useEffect(() => {
     if (!provider || network || preview.active || !estimateKey || pricingReview || !manualConfirmed || route.status === 'loading') { setCalculated(null); setEstimating(false); return; }
@@ -98,7 +117,7 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
     if (confirmed && !window.confirm('Replace the confirmed draft quote? Its original version will remain in history.')) return;
     setBusy(true); try {
       const reviewedKey = currentReview;
-      const saved = await save({ data: { draft_id: draftId, payload: { ...initialDraft?.payload, ...form, ...(provider ? {showInvoiceToLinkedAccount: showInvoice} : {}) }, autosaved: false } }); setDraftId(saved.id);
+      const saved = await save({ data: { draft_id: draftId, payload: { ...initialDraft?.payload, ...form, ...(provider ? {showInvoiceToLinkedAccount: showInvoice, ...(waitTerms ? {waitTerms} : {})} : {}) }, autosaved: false } }); setDraftId(saved.id);
       const adjustments = [Number(discount) ? { kind: 'discount' as const, cents: Number(discount), reason } : null, Number(adjustment) ? { kind: 'adjustment' as const, cents: Number(adjustment), reason } : null].filter(v => v !== null);
       const quote = await confirm({ data: { workspaceId, draftId: saved.id, trip: tripInput(), mileageConfirmed: true, expectedQuoteId: confirmed?.id ?? null, replacementConfirmed: !!confirmed, adjustments, terms } });
       setConfirmed(quote); setCalculated(quote); setQuoteForm(reviewedKey); toast.success('Quote confirmed. Submit the unchanged trip to attach its invoice.');
@@ -109,6 +128,17 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
     if (preview.active) return previewBlocked(); if (!ack) return;
     setBusy(true); try { setFunding(await prepareFunding({ data: { workspaceId, receiverCents: Number(receiver), environment: 'sandbox' } })); } catch (e) { toast.error(e instanceof Error ? e.message : 'Funding unavailable.'); } finally { setBusy(false); }
   }
+  const waitCharge = waitTerms && !waitPriceMissing ? waitLineCents(waitTerms) : null;
+  const waitSlot = <fieldset data-form-section="Wait time" className="trip-option-group space-y-2">
+    <legend className="ds-label mb-2 text-ds-primary">Wait time</legend>
+    <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[7rem_8rem_minmax(0,11rem)_minmax(0,1fr)]">
+      <DsField label="Minutes">{p => <DsInput {...p} type="number" inputMode="numeric" min="0" max="1440" step="1" value={wait} onChange={e => { setWait(e.target.value); setQuoteForm(null); }}/>}</DsField>
+      <DsField label="Price ($)">{p => <DsInput {...p} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={waitRate} onChange={e => { waitPriceSet.current = true; setWaitRate(e.target.value); setQuoteForm(null); }}/>}</DsField>
+      <DsField label="Rate unit">{p => <DsSelect {...p} value={waitUnit} onChange={e => { waitPriceSet.current = true; setWaitUnit(e.target.value as WaitUnit); setQuoteForm(null); }}>{(Object.keys(WAIT_UNITS) as WaitUnit[]).map(u => <option key={u} value={u}>{WAIT_UNIT_LABEL[u]}</option>)}</DsSelect>}</DsField>
+      <div className="col-span-2 sm:col-span-1 sm:pb-2"><DsCheckbox label="One-hour minimum" checked={waitMinimum} onChange={e => { waitPriceSet.current = true; setWaitMinimum(e.target.checked); setQuoteForm(null); }}/></div>
+    </div>
+    <p role="status" data-wait-charge className="ds-caption">{waitInvalid ? 'Enter whole minutes (0–1440) and a valid price.' : waitPriceMissing ? 'Enter the wait price for this trip — an unknown rate is never billed as $0.' : waitTerms && waitTerms.minutes > 0 ? `Wait charge ${money(waitCharge ?? 0)} · ${billedWaitMinutes(waitTerms)} billable min · one line on this trip's invoice` : 'No wait charge — $0.00.'}</p>
+  </fieldset>;
   const invoice = (
       <aside className={`trip-financial-panel min-w-0 border border-ds-border bg-ds-surface ${provider ? "provider-live-invoice" : ""}`} aria-label={network ? 'Referral funding preparation' : 'Live invoice estimate'}>
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-ds-border bg-ds-sky px-4 py-3"><h2 className="ds-subheading uppercase">{network ? 'Fund Referral' : 'Live Invoice'}</h2>{provider ? <DsButton type="button" variant="ghost" size="sm" aria-label="Minimize live invoice" onClick={()=>setMinimized(true)}><X className="size-4"/></DsButton> : <FileText className="size-5 shrink-0 text-ds-primary"/>}</header>
@@ -144,7 +174,7 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
           </> : <>
             <DsField label={route.status === 'ok' ? 'Route mileage — total billable miles (all legs)' : 'MANUAL MILEAGE — total billable route miles (routing unavailable)'}>{p => <DsInput {...p} type="number" min="0" step="0.1" value={miles} onChange={e => { routeDerived.current = false; setMiles(e.target.value); setManualConfirmed(false); setCalculated(null); setQuoteForm(null); }}/>}</DsField>
             <DsCheckbox label="I confirm these are actual route miles, including applicable return travel" checked={manualConfirmed} onChange={e => setManualConfirmed(e.target.checked)}/>
-            <DsField label="Wait time (minutes)">{p => <DsInput {...p} type="number" min="0" value={wait} onChange={e => { setWait(e.target.value); setQuoteForm(null); }}/>}</DsField>
+            {!passenger && <DsField label="Wait time (minutes)">{p => <DsInput {...p} type="number" min="0" value={wait} onChange={e => { setWait(e.target.value); setQuoteForm(null); }}/>}</DsField>}
             {estimateMessage && <p role="status" className="ds-support">Pricing setup required · {estimateMessage}</p>}
             {shown && <ul className="divide-y divide-ds-border">{shown.lines.map((l, i) => <li key={i} className="flex justify-between gap-3 py-3 ds-body"><span>{l.label}{l.reason && <small className="block ds-caption">{l.reason}</small>}</span><span className="portal-money shrink-0">{money(l.cents)}</span></li>)}</ul>}
             <div className="grid gap-3 sm:grid-cols-2"><DsField label="Discount (integer cents)">{p => <DsInput {...p} type="number" min="0" step="1" value={discount} onChange={e => { setDiscount(e.target.value); setQuoteForm(null); }}/>}</DsField><DsField label="Adjustment (integer cents)">{p => <DsInput {...p} type="number" min="0" step="1" value={adjustment} onChange={e => { setAdjustment(e.target.value); setQuoteForm(null); }}/>}</DsField></div>
@@ -163,7 +193,7 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
         </div>
       </aside>
   );
-  return <TripCommerceContext.Provider value={{ onChange: change, draftId, onDraftSaved: setDraftId, quote: attachment, business: true, provider, submissionBlocked: network || !!confirmed && !unchanged, ...(provider ? {workspaceId, onRouteMiles, invoiceSlot: minimized ? null : invoice, invoiceBottomSlot: minimized ? <div className="provider-invoice-minimized border border-ds-border bg-ds-sky p-3 flex flex-wrap justify-between items-center gap-3"><span className="ds-label">Live Invoice · {priceReview ? 'Pricing Review Required' : shown ? money(shown.totalCents) : 'Estimate unavailable'}</span><DsButton type="button" variant="secondary" aria-label="Expand live invoice" onClick={()=>{setMinimized(false);setDetails(true);}}>Invoice details<ChevronDown className="size-4"/></DsButton></div> : null, draftExtras: {showInvoiceToLinkedAccount: showInvoice}} : {}) }}>
+  return <TripCommerceContext.Provider value={{ onChange: change, draftId, onDraftSaved: setDraftId, quote: attachment, business: true, provider, submissionBlocked: network || !!confirmed && !unchanged, ...(provider ? {workspaceId, onRouteMiles, invoiceSlot: minimized ? null : invoice, invoiceBottomSlot: minimized ? <div className="provider-invoice-minimized border border-ds-border bg-ds-sky p-3 flex flex-wrap justify-between items-center gap-3"><span className="ds-label">Live Invoice · {priceReview ? 'Pricing Review Required' : shown ? money(shown.totalCents) : 'Estimate unavailable'}</span><DsButton type="button" variant="secondary" aria-label="Expand live invoice" onClick={()=>{setMinimized(false);setDetails(true);}}>Invoice details<ChevronDown className="size-4"/></DsButton></div> : null, draftExtras: {showInvoiceToLinkedAccount: showInvoice, ...(waitTerms ? {waitTerms} : {})}, waitSlot} : {}) }}>
     <div className={`trip-workspace min-w-0 ${provider ? 'provider-trip-document bg-ds-surface p-4 sm:p-5 lg:p-6' : `grid gap-6 ${patient ? '' : 'md:grid-cols-2'}`}`}>
       <div className="min-w-0"><h1 className="sr-only">New trip</h1><RequestForm context="portal" initialDraft={initialDraft} allowProviderSelection={!provider}/></div>
       {!provider && invoice}

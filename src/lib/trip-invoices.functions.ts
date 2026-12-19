@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { assertCheckoutConsent } from './payment-policy';
 import { prepareTripQuoteInput, appendInvoiceAdjustments, type TripInvoice } from './trip-invoice-rules';
 import {regionalInvoiceProjection,regionalInvoiceLines} from './regional-projections';
+import { savedTripWaitTerms } from './trip-wait-terms';
 import {tripTimeEvidence} from './regional-trip-times';
 const idInput = z.object({ invoiceId: z.string().uuid() }).strict();
 
@@ -16,7 +17,8 @@ export const confirmTripCustomerQuote = createServerFn({ method: 'POST' }).middl
     const form = draft.payload as Record<string, unknown>;
     // Calculation parameters must agree with the saved form, not caller-supplied trip prices.
     const delivery = form.requestCategory === 'medical_delivery';
-    const trip = { ...data.trip, additionalPassengers:delivery?0:Math.max(0,Number(form.passengerCount??1)-1), service: delivery ? 'medical_delivery' as const : form.transportType === 'gurney' ? 'stretcher' as const : form.transportType as 'ambulatory' | 'wheelchair', pickupDate: String(form.pickupDate ?? form.requestedDate ?? ''), pickupTime: String(form.pickupTime ?? form.requestedTime ?? ''), roundTrip: form.tripType === 'round_trip', additionalStops: Array.isArray(form.additionalStops) ? form.additionalStops.length : 0, signature: delivery && form.signatureRequired === true, outcome: 'normal' as const };
+    const savedWait = savedTripWaitTerms(form); const { waitTerms: _callerWait, ...callerTrip } = data.trip; void _callerWait;
+    const trip = { ...callerTrip, ...(savedWait ? { waitMinutes: savedWait.minutes, waitTerms: savedWait } : {}), additionalPassengers:delivery?0:Math.max(0,Number(form.passengerCount??1)-1), service: delivery ? 'medical_delivery' as const : form.transportType === 'gurney' ? 'stretcher' as const : form.transportType as 'ambulatory' | 'wheelchair', pickupDate: String(form.pickupDate ?? form.requestedDate ?? ''), pickupTime: String(form.pickupTime ?? form.requestedTime ?? ''), roundTrip: form.tripType === 'round_trip', additionalStops: Array.isArray(form.additionalStops) ? form.additionalStops.length : 0, signature: delivery && form.signatureRequired === true, outcome: 'normal' as const };
     const calculated = await quoteNewProviderCustomerTrip(context.supabase, data.workspaceId, trip,typeof form.payerId==='string'?form.payerId:null);
     const adjusted = appendInvoiceAdjustments(calculated.lines, data.adjustments);
     const { data: fingerprint, error: fpError } = await context.supabase.rpc('customer_quote_fingerprint', { _form: form as never });

@@ -27,3 +27,9 @@ export const calculateProviderCustomerQuote = createServerFn({ method: 'POST' })
     const { quoteNewProviderCustomerTrip } = await import('./provider-customer-pricing.server');
     return quoteNewProviderCustomerTrip(context.supabase, data.workspaceId, data.trip,data.payerId);
   });
+export const getTripWaitDefault = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ workspaceId: z.string().uuid(), service: z.enum(['ambulatory','wheelchair','stretcher']), pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), payerId: z.string().uuid().nullable().optional() }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const { tripWaitDefault } = await import('./provider-customer-pricing.server');
+    return tripWaitDefault(context.supabase, data.workspaceId, data.service, data.pickupDate, data.payerId);
+  });

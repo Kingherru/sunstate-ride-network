@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { savedWaitDefault } from './trip-wait-terms';
 import type { Database } from '@/integrations/supabase/types';
 import { customerRateBook, customerRatesFromLegacy, calculateCustomerQuote, type CustomerQuoteInput } from './provider-customer-pricing';
 import {applicableRate} from './payer-rate-selection';
@@ -17,6 +18,15 @@ export async function readCustomerPricing(client: SupabaseClient<Database>, work
   const latest = versions?.[0];
   const {data:allVersions}=await client.from('provider_customer_pricing_versions').select('version').eq('workspace_id',workspaceId).order('version',{ascending:false}).limit(1);
   return { rates: latest ? customerRateBook.parse(latest.rates) : customerRatesFromLegacy(legacy), version: allVersions?.[0]?.version ?? 0, effectiveAt: latest?.effective_at ?? null, legacyUnavailable: !latest && !legacy, history: (versions ?? []).map(v => ({ ...v, rates: customerRateBook.parse(v.rates) })) };
+}
+
+/** Starting wait price for a new trip from the applicable saved payer/provider rate. Read-only. */
+export async function tripWaitDefault(client: SupabaseClient<Database>, workspaceId: string, service: 'ambulatory'|'wheelchair'|'stretcher', pickupDate: string, payerId?: string|null) {
+  await readCustomerPricing(client, workspaceId);
+  const {data:versions,error}=await client.from('provider_customer_pricing_versions').select('id,version,effective_at,effective_end,agreement_active,payer_id,rates').eq('workspace_id',workspaceId).order('version',{ascending:false});if(error)return {rateCents:null,unit:'hour' as const};
+  const selected=(payerId?applicableRate(versions??[],payerId,pickupDate):null)??applicableRate(versions??[],null,pickupDate);
+  const parsed=selected?customerRateBook.safeParse(selected.rates):null;
+  return parsed?.success?savedWaitDefault(parsed.data[service]):{rateCents:null,unit:'hour' as const};
 }
 
 /** Only for a NEW quote/draft created now. Its caller must retain the snapshot for every later trip/invoice operation. */

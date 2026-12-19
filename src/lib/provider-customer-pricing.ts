@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tripWaitTerms, waitLineCents, billedWaitMinutes, WAIT_UNITS } from './trip-wait-terms';
 
 export const CUSTOMER_SERVICES = { ambulatory: 'Ambulatory', wheelchair: 'Wheelchair', stretcher: 'Gurney / Stretcher', medical_delivery: 'Medical Delivery' } as const;
 export type CustomerService = keyof typeof CUSTOMER_SERVICES;
@@ -15,7 +16,7 @@ export const customerRateBook = z.object({ ambulatory: customerServiceRate, whee
 export type CustomerRate = z.infer<typeof customerServiceRate>;
 export type CustomerRateBook = z.infer<typeof customerRateBook>;
 export const customerPricingInput = z.object({ workspaceId: z.string().uuid(), rates: customerRateBook, expectedVersion: z.number().int().nonnegative(), confirmed: z.literal(true) }).strict();
-export const customerQuoteInput = z.object({ service: z.enum(['ambulatory', 'wheelchair', 'stretcher', 'medical_delivery']), miles: z.number().finite().nonnegative(), waitMinutes: z.number().finite().nonnegative().default(0), additionalStops: z.number().int().nonnegative().default(0), additionalPassengers: z.number().int().nonnegative().default(0), roundTrip: z.boolean().default(false), pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), outcome: z.enum(['normal','canceled','no_show']).default('normal'), coldChain: z.boolean().default(false), signature: z.boolean().default(false), rush: z.boolean().default(false) }).strict();
+export const customerQuoteInput = z.object({ service: z.enum(['ambulatory', 'wheelchair', 'stretcher', 'medical_delivery']), miles: z.number().finite().nonnegative(), waitMinutes: z.number().finite().nonnegative().default(0), additionalStops: z.number().int().nonnegative().default(0), additionalPassengers: z.number().int().nonnegative().default(0), roundTrip: z.boolean().default(false), pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), outcome: z.enum(['normal','canceled','no_show']).default('normal'), coldChain: z.boolean().default(false), signature: z.boolean().default(false), rush: z.boolean().default(false), waitTerms: tripWaitTerms.optional() }).strict();
 export type CustomerQuoteInput = z.infer<typeof customerQuoteInput>;
 
 /** Legacy numeric dollar values are read, never modified or adopted as active rates without confirmation. */
@@ -37,9 +38,14 @@ export function calculateCustomerQuote(book: CustomerRateBook, input: CustomerQu
     add('Pickup / loading', rates.base_cents * pickups, pickups, rates.base_cents);
     const billableMiles = Math.max(0, trip.miles - rates.included_miles);
     add('Mileage after included miles', billableMiles * rates.per_mile_cents, billableMiles, rates.per_mile_cents);
-    const unit = rates.wait_unit === 'hour' ? 60 : rates.wait_unit === 'half_hour' ? 30 : 1;
-    const waitUnits = unit === 1 ? trip.waitMinutes : Math.ceil(trip.waitMinutes / unit);
-    add('Wait time', waitUnits * rates.wait_cents, waitUnits, rates.wait_cents);
+    if (trip.waitTerms && trip.service !== 'medical_delivery') {
+      // Per-trip provider terms: one prorated line per booking; trips without terms keep the original calculation below.
+      add('Wait time', waitLineCents(trip.waitTerms), billedWaitMinutes(trip.waitTerms) / WAIT_UNITS[trip.waitTerms.unit], trip.waitTerms.rateCents ?? 0);
+    } else {
+      const unit = rates.wait_unit === 'hour' ? 60 : rates.wait_unit === 'half_hour' ? 30 : 1;
+      const waitUnits = unit === 1 ? trip.waitMinutes : Math.ceil(trip.waitMinutes / unit);
+      add('Wait time', waitUnits * rates.wait_cents, waitUnits, rates.wait_cents);
+    }
     const time = trip.pickupTime; const start = rates.after_hours_start; const end = rates.after_hours_end;
     if (start < end ? time >= start && time < end : time >= start || time < end) add('After-hours', rates.after_hours_cents);
     if (rates.holidays.includes(trip.pickupDate)) add('Holiday', rates.holiday_cents);

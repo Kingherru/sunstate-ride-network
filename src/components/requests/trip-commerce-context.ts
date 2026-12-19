@@ -1,4 +1,5 @@
 import { createContext, type ReactNode } from 'react';
+import type { TripWaitTerms } from '@/lib/trip-wait-terms';
 import type { RideRequestInput, DeliveryRequestInput } from '@/lib/request-schemas';
 /** Arrival edit provenance is draft-only; request submission uses the canonical request form. */
 export type CommerceFormData = (RideRequestInput | DeliveryRequestInput) & {dropoffTimeEdited?: boolean};
@@ -13,7 +14,9 @@ export const TripCommerceContext = createContext<{
   invoiceSlot?: ReactNode;
   invoiceBottomSlot?: ReactNode;
   workspaceId?: string;
-  draftExtras?: { showInvoiceToLinkedAccount: boolean };
+  draftExtras?: { showInvoiceToLinkedAccount: boolean; waitTerms?: TripWaitTerms };
+  /** Provider passenger trips: the single billable wait group shown by Appointment Time. */
+  waitSlot?: ReactNode;
   /** Route-derived total miles; null = routing unavailable (Review Required). */
   onRouteMiles?: (route: { status: 'idle' | 'loading' | 'ok' | 'unavailable'; miles: number | null }) => void;
 } | null>(null);
