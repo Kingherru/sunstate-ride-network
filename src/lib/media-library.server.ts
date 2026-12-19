@@ -1,4 +1,4 @@
-import { MEDIA_BUCKET, mediaInput, type MediaRow, type VehicleSlot } from './media-library-rules';
+import { MEDIA_BUCKET, mediaInput, type MediaAlert, type MediaRow, type VehicleSlot } from './media-library-rules';
 import { validatePrivateDocument } from './private-document-rules';
 import { z } from 'zod';
 
@@ -33,13 +33,23 @@ export async function listMedia(context:any, workspace:string):Promise<MediaRow[
   db.from('provider_credentials').select('id,label,document_name,doc_path,created_at,expires_at').eq('workspace_id',workspace).not('doc_path','is',null).order('created_at',{ascending:false}).limit(200),
   db.from('vehicle_media').select('id,vehicle_id,slot,file_name,content_type,created_at').eq('workspace_id',workspace).order('created_at',{ascending:false}).limit(200),
  ]);
- await db.rpc('media_expiry_sweep',{_ws:workspace});
  return [
   ...(rows??[]).map((r:any)=>({id:r.id,name:r.file_name,type:r.content_type,category:r.category,uploadedAt:r.created_at,expiresOn:r.expires_on,driverId:r.driver_id,source:'library' as const})),
   ...(drivers.data??[]).map((r:any)=>({id:r.id,name:r.file_name,type:r.content_type??'application/pdf',category:'Driver Identification',uploadedAt:r.created_at,expiresOn:null,driverId:r.driver_id,source:'driver' as const})),
   ...(credentials.data??[]).map((r:any)=>({id:r.id,name:r.document_name??r.label,type:/\.(png|jpg|jpeg|webp)$/i.test(r.doc_path)?'image/'+r.doc_path.split('.').pop():'application/pdf',category:'Business',uploadedAt:r.created_at,expiresOn:r.expires_at,source:'credential' as const})),
   ...(vehicles.data??[]).map((r:any)=>({id:r.id,name:r.file_name,type:r.content_type,category:r.slot==='insurance'?'Insurance':'Fleet',uploadedAt:r.created_at,expiresOn:null,vehicleId:r.vehicle_id,slot:r.slot,source:'vehicle' as const})),
  ];
+}
+/** Expired, dated files this signed-in person may already open, minus those they dismissed within the last seven days. The database keeps the per-person record. */
+export async function listMediaAlerts(context:any,workspace:string):Promise<MediaAlert[]>{
+ const {data,error}=await context.supabase.rpc('media_expiry_alerts',{_ws:workspace});
+ if(error)throw new Error('Expiration alerts are unavailable.');
+ return ((data??[]) as any[]).map(r=>({source:r.source,id:r.document_id,name:r.file_name,category:r.category,expiresOn:r.expires_on}));
+}
+export async function dismissMediaAlert(context:any,workspace:string,source:MediaAlert['source'],id:string){
+ const {data,error}=await context.supabase.rpc('media_expiry_dismiss',{_ws:workspace,_source:source,_document:id});
+ if(error||data!==true)throw new Error('This alert is no longer current. Reload to see the latest status.');
+ return {ok:true};
 }
 export async function listVehicleMedia(context:any,vehicleId:string){
  const {data:vehicle,error}=await context.supabase.from('vehicles').select('id,workspace_id').eq('id',vehicleId).maybeSingle();

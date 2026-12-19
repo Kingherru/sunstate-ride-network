@@ -2844,6 +2844,37 @@ export type Database = {
           },
         ]
       }
+      media_expiry_notices: {
+        Row: {
+          dismissed_until: string | null
+          document_id: string
+          first_seen_at: string
+          source: string
+          user_id: string
+          version_key: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          dismissed_until?: string | null
+          document_id: string
+          first_seen_at?: string
+          source: string
+          user_id: string
+          version_key: string
+          workspace_id: string
+        }
+        Update: {
+          dismissed_until?: string | null
+          document_id?: string
+          first_seen_at?: string
+          source?: string
+          user_id?: string
+          version_key?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       medicaid_contacts: {
         Row: {
           contact_name: string
@@ -5376,6 +5407,49 @@ export type Database = {
           updated_at?: string
           vendor?: string
           webhook_secret?: string | null
+        }
+        Relationships: []
+      }
+      provider_media: {
+        Row: {
+          category: string
+          content_type: string
+          created_at: string
+          driver_id: string | null
+          expires_on: string | null
+          expiry_version: number
+          file_name: string
+          id: string
+          storage_path: string
+          uploaded_by: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          content_type: string
+          created_at?: string
+          driver_id?: string | null
+          expires_on?: string | null
+          expiry_version?: number
+          file_name: string
+          id?: string
+          storage_path: string
+          uploaded_by?: string
+          workspace_id: string
+        }
+        Update: {
+          category?: string
+          content_type?: string
+          created_at?: string
+          driver_id?: string | null
+          expires_on?: string | null
+          expiry_version?: number
+          file_name?: string
+          id?: string
+          storage_path?: string
+          uploaded_by?: string
+          workspace_id?: string
         }
         Relationships: []
       }
@@ -11737,6 +11811,51 @@ export type Database = {
       matching_pilot_config: { Args: Record<PropertyKey, never>; Returns: Json }
       media_access: {
         Args: { _driver?: string; _ws: string }
+        Returns: boolean
+      }
+      media_expired_current: {
+        Args: { _today: string; _ws: string }
+        Returns: {
+          category: string
+          document_id: string
+          expires_on: string
+          file_name: string
+          source: string
+          version_key: string
+        }[]
+      }
+      media_expiry_alerts: {
+        Args: { _ws: string }
+        Returns: {
+          category: string
+          document_id: string
+          expires_on: string
+          file_name: string
+          source: string
+        }[]
+      }
+      media_expiry_alerts_internal: {
+        Args: { _now: string; _today: string; _ws: string }
+        Returns: {
+          category: string
+          document_id: string
+          expires_on: string
+          file_name: string
+          source: string
+        }[]
+      }
+      media_expiry_dismiss: {
+        Args: { _document: string; _source: string; _ws: string }
+        Returns: boolean
+      }
+      media_expiry_dismiss_internal: {
+        Args: {
+          _document: string
+          _now: string
+          _source: string
+          _today: string
+          _ws: string
+        }
         Returns: boolean
       }
       move_to_dlq: {

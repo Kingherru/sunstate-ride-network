@@ -1,4 +1,4 @@
--- NOTE (Pass 2B): only public.media_access from this file is already applied as drizzle/migrations/0184_pass2b_credential_driver_documents.sql; do not re-apply that part.
+-- NOTE (Pass 9): superseded. The Media Library was journaled as drizzle/migrations/0190_media_library.sql (access check from 0184 reused; alerts kept in their own table, no notification rows, no scheduled-runner change). Do not apply this file.
 -- Version 1, UNAPPLIED: reuses private provider-docs; no bucket, config, backfill or delivery changes.
 BEGIN;
 CREATE FUNCTION public.media_access(_ws uuid, _driver uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
