@@ -123,7 +123,7 @@ export function withLegWaits(legs: DriverLeg[], waits: { leg_id: string; request
 
 export type DriverFleetVehicle = { id: string; unit: string | null; make: string | null; model: string | null; year: number | null; plate: string | null; type: string | null; primary: boolean };
 /** The signed-in driver's own licence summary and assigned active vehicles for one connected provider, as the provider's Fleet records hold them. */
-export type DriverFleet = { driver_id: string; provider_name: string | null; license_on_file: boolean; license_last4: string | null; license_expiry: string | null; license_file_at: string | null; vehicles: DriverFleetVehicle[] };
+export type DriverFleet = { driver_id: string; provider_name: string | null; license_on_file: boolean; license_last4: string | null; license_expiry: string | null; license_file_at: string | null; vehicles: DriverFleetVehicle[]; license_state?: string | null; license_file_id?: string | null; license_file_name?: string | null };
 /** Not recorded (no date saved), Good through the expiry date, Expired afterwards. */
 export function licenseStatus(expiry: string | null, today: string): 'Not recorded' | 'Good' | 'Expired' { return !expiry ? 'Not recorded' : expiry < today ? 'Expired' : 'Good'; }
 /** Only the last four characters are ever shown. */

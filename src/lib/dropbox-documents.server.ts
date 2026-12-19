@@ -27,6 +27,11 @@ export async function readDropboxEmployeeDocument(context:any,id:string){
  const r=await call('download',path);const bytes=new Uint8Array(await r.arrayBuffer());validatePrivateDocument(doc.content_type,bytes);
  return {base64:Buffer.from(bytes).toString('base64'),contentType:doc.content_type as string,fileName:doc.file_name as string};
 }
+/** For a caller the server has already verified as the driver this document belongs to (driver_own_license_file). Never call it with unverified input. */
+export async function readDropboxEmployeeDocumentVerified(workspace:string,driverId:string,doc:{storage_path:string;content_type:string;file_name:string}){
+ const r=await call('download',dropboxDocumentPath(workspace,driverId,doc.storage_path));const bytes=new Uint8Array(await r.arrayBuffer());validatePrivateDocument(doc.content_type,bytes);
+ return {base64:Buffer.from(bytes).toString('base64'),contentType:doc.content_type,fileName:doc.file_name};
+}
 
 async function ownerBusiness(context:any){
  const {data:members,error}=await context.supabase.from('workspace_members').select('workspace_id,workspaces!inner(account_type,status)').eq('user_id',context.userId).eq('role','owner').eq('is_contractor',false).is('removed_at',null);

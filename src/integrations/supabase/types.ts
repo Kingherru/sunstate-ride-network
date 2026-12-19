@@ -1976,6 +1976,7 @@ export type Database = {
           last_name: string
           license_expiry: string | null
           license_number: string | null
+          license_state: string | null
           notes: string | null
           owner_id: string
           pay_type: string | null
@@ -2007,6 +2008,7 @@ export type Database = {
           last_name: string
           license_expiry?: string | null
           license_number?: string | null
+          license_state?: string | null
           notes?: string | null
           owner_id: string
           pay_type?: string | null
@@ -2036,6 +2038,7 @@ export type Database = {
           last_name?: string
           license_expiry?: string | null
           license_number?: string | null
+          license_state?: string | null
           notes?: string | null
           owner_id?: string
           pay_type?: string | null
@@ -6555,6 +6558,7 @@ export type Database = {
           diagnosis_code: string | null
           dispatch_source: string
           distance_miles: number | null
+          dropoff_access_code: string | null
           dropoff_address: string
           dropoff_city: string
           dropoff_county: string | null
@@ -6562,6 +6566,7 @@ export type Database = {
           dropoff_lng: number | null
           dropoff_state: string | null
           dropoff_timezone: string | null
+          dropoff_unit: string | null
           dropoff_zip: string | null
           embed_provider_id: string | null
           embed_token: string | null
@@ -6603,6 +6608,7 @@ export type Database = {
           payer_id: string | null
           payment_amount_cents: number | null
           payment_status: string
+          pickup_access_code: string | null
           pickup_address: string
           pickup_address_details: string | null
           pickup_city: string
@@ -6613,6 +6619,7 @@ export type Database = {
           pickup_state: string | null
           pickup_time: string
           pickup_timezone: string | null
+          pickup_unit: string | null
           pickup_zip: string | null
           promoted_at: string | null
           promoted_trip_id: string | null
@@ -6703,6 +6710,7 @@ export type Database = {
           diagnosis_code?: string | null
           dispatch_source?: string
           distance_miles?: number | null
+          dropoff_access_code?: string | null
           dropoff_address: string
           dropoff_city: string
           dropoff_county?: string | null
@@ -6710,6 +6718,7 @@ export type Database = {
           dropoff_lng?: number | null
           dropoff_state?: string | null
           dropoff_timezone?: string | null
+          dropoff_unit?: string | null
           dropoff_zip?: string | null
           embed_provider_id?: string | null
           embed_token?: string | null
@@ -6751,6 +6760,7 @@ export type Database = {
           payer_id?: string | null
           payment_amount_cents?: number | null
           payment_status?: string
+          pickup_access_code?: string | null
           pickup_address: string
           pickup_address_details?: string | null
           pickup_city: string
@@ -6761,6 +6771,7 @@ export type Database = {
           pickup_state?: string | null
           pickup_time: string
           pickup_timezone?: string | null
+          pickup_unit?: string | null
           pickup_zip?: string | null
           promoted_at?: string | null
           promoted_trip_id?: string | null
@@ -6850,6 +6861,7 @@ export type Database = {
           diagnosis_code?: string | null
           dispatch_source?: string
           distance_miles?: number | null
+          dropoff_access_code?: string | null
           dropoff_address?: string
           dropoff_city?: string
           dropoff_county?: string | null
@@ -6857,6 +6869,7 @@ export type Database = {
           dropoff_lng?: number | null
           dropoff_state?: string | null
           dropoff_timezone?: string | null
+          dropoff_unit?: string | null
           dropoff_zip?: string | null
           embed_provider_id?: string | null
           embed_token?: string | null
@@ -6898,6 +6911,7 @@ export type Database = {
           payer_id?: string | null
           payment_amount_cents?: number | null
           payment_status?: string
+          pickup_access_code?: string | null
           pickup_address?: string
           pickup_address_details?: string | null
           pickup_city?: string
@@ -6908,6 +6922,7 @@ export type Database = {
           pickup_state?: string | null
           pickup_time?: string
           pickup_timezone?: string | null
+          pickup_unit?: string | null
           pickup_zip?: string | null
           promoted_at?: string | null
           promoted_trip_id?: string | null
@@ -9043,6 +9058,7 @@ export type Database = {
           distance_miles: number | null
           driver_arrived_at: string | null
           driver_id: string | null
+          dropoff_access_code: string | null
           dropoff_address: string
           dropoff_arrived_at: string | null
           dropoff_city: string
@@ -9052,6 +9068,7 @@ export type Database = {
           dropoff_location_id: string | null
           dropoff_state: string | null
           dropoff_timezone: string | null
+          dropoff_unit: string | null
           dropoff_zip: string | null
           duet_last_event: string | null
           duet_last_event_at: string | null
@@ -9131,6 +9148,7 @@ export type Database = {
           payout_transfer_id: string | null
           payout_validated_at: string | null
           payout_validated_by: string | null
+          pickup_access_code: string | null
           pickup_address: string
           pickup_address_details: string | null
           pickup_city: string
@@ -9142,6 +9160,7 @@ export type Database = {
           pickup_state: string | null
           pickup_time: string
           pickup_timezone: string | null
+          pickup_unit: string | null
           pickup_zip: string | null
           platform_fee_cents: number | null
           priority_offer_accepted_at: string | null
@@ -9245,6 +9264,7 @@ export type Database = {
           distance_miles?: number | null
           driver_arrived_at?: string | null
           driver_id?: string | null
+          dropoff_access_code?: string | null
           dropoff_address: string
           dropoff_arrived_at?: string | null
           dropoff_city: string
@@ -9254,6 +9274,7 @@ export type Database = {
           dropoff_location_id?: string | null
           dropoff_state?: string | null
           dropoff_timezone?: string | null
+          dropoff_unit?: string | null
           dropoff_zip?: string | null
           duet_last_event?: string | null
           duet_last_event_at?: string | null
@@ -9333,6 +9354,7 @@ export type Database = {
           payout_transfer_id?: string | null
           payout_validated_at?: string | null
           payout_validated_by?: string | null
+          pickup_access_code?: string | null
           pickup_address: string
           pickup_address_details?: string | null
           pickup_city: string
@@ -9344,6 +9366,7 @@ export type Database = {
           pickup_state?: string | null
           pickup_time: string
           pickup_timezone?: string | null
+          pickup_unit?: string | null
           pickup_zip?: string | null
           platform_fee_cents?: number | null
           priority_offer_accepted_at?: string | null
@@ -9440,6 +9463,7 @@ export type Database = {
           distance_miles?: number | null
           driver_arrived_at?: string | null
           driver_id?: string | null
+          dropoff_access_code?: string | null
           dropoff_address?: string
           dropoff_arrived_at?: string | null
           dropoff_city?: string
@@ -9449,6 +9473,7 @@ export type Database = {
           dropoff_location_id?: string | null
           dropoff_state?: string | null
           dropoff_timezone?: string | null
+          dropoff_unit?: string | null
           dropoff_zip?: string | null
           duet_last_event?: string | null
           duet_last_event_at?: string | null
@@ -9528,6 +9553,7 @@ export type Database = {
           payout_transfer_id?: string | null
           payout_validated_at?: string | null
           payout_validated_by?: string | null
+          pickup_access_code?: string | null
           pickup_address?: string
           pickup_address_details?: string | null
           pickup_city?: string
@@ -9539,6 +9565,7 @@ export type Database = {
           pickup_state?: string | null
           pickup_time?: string
           pickup_timezone?: string | null
+          pickup_unit?: string | null
           pickup_zip?: string | null
           platform_fee_cents?: number | null
           priority_offer_accepted_at?: string | null
@@ -11276,6 +11303,16 @@ export type Database = {
         Args: { _driver_id: string; _on?: string }
         Returns: boolean
       }
+      driver_own_license_file: {
+        Args: { _document: string; _driver: string; _user: string }
+        Returns: {
+          content_type: string
+          document_id: string
+          file_name: string
+          storage_path: string
+          workspace_id: string
+        }[]
+      }
       driver_relationship_active: {
         Args: { _driver: string; _ws: string }
         Returns: boolean
@@ -11542,6 +11579,23 @@ export type Database = {
         Returns: boolean
       }
       launch_flag_enabled: { Args: { _key: string }; Returns: boolean }
+      leg_endpoint_parts: {
+        Args: {
+          _from: boolean
+          _key: string
+          _seq: number
+          _stop: Json
+          t: Omit<
+            Database["public"]["Tables"]["trips"]["Row"],
+            Database["public"]["Tables"]["trips"]["ComputedFields"]
+          >
+        }
+        Returns: {
+          access: string
+          building: string
+          unit: string
+        }[]
+      }
       leg_hm: { Args: { _v: string }; Returns: string }
       leg_norm: { Args: { _a: string }; Returns: string }
       leg_plus: { Args: { _m: number; _t: string }; Returns: string }
@@ -12043,6 +12097,15 @@ export type Database = {
           to_address: string
           to_city: string
           trip_id: string
+        }[]
+      }
+      my_driver_license: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          driver_id: string
+          license_file_id: string
+          license_file_name: string
+          license_state: string
         }[]
       }
       my_driver_profiles: {

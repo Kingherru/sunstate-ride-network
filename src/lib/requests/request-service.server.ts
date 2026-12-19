@@ -170,6 +170,8 @@ export async function insertPassengerRequest(data: RideRequestInput, own: Insert
     patient_first_name: data.patientFirstName, patient_last_name: data.patientLastName,
     patient_phone: data.patientPhone, patient_email: data.patientEmail || null,
     pickup_address: data.pickupAddress, pickup_address_details: data.pickupAddressDetails || null,
+    pickup_unit: data.pickupUnit || null, pickup_access_code: data.pickupAccessCode || null,
+    dropoff_unit: data.dropoffUnit || null, dropoff_access_code: data.dropoffAccessCode || null,
     pickup_city: data.pickupCity, pickup_date: data.pickupDate, pickup_time: data.pickupTime,
     appointment_time: data.appointmentTime || null,
     requested_wait_minutes: data.requestedWaitMinutes ?? null,

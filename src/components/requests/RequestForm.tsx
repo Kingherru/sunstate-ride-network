@@ -102,6 +102,7 @@ const empty: RideRequestInput = {
   payerId:null,savedPatientId:null,coordinationContactId:null,confirmedProviderDriverId:null,confirmedDriverEndTime:"",
   pickupAddress: "",
   pickupAddressDetails: "",
+  pickupUnit: "", pickupAccessCode: "", dropoffUnit: "", dropoffAccessCode: "",
   pickupCity: "",
   pickupDate: "",
   pickupTime: "",
@@ -734,6 +735,10 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
                 className={inputCls}
               />
             </Field>
+            <div className="grid gap-3 sm:grid-cols-2" data-endpoint-private-details="pickup">
+              <Field label="Pickup unit / suite (optional)" error={(errors as any).pickupUnit}><input className={inputCls} maxLength={60} value={form.pickupUnit ?? ""} onChange={(e) => upd("pickupUnit", e.target.value)} /></Field>
+              <Field label="Pickup building access code (optional)" error={(errors as any).pickupAccessCode}><input className={inputCls} maxLength={40} autoComplete="off" value={form.pickupAccessCode ?? ""} onChange={(e) => upd("pickupAccessCode", e.target.value)} /><p className="mt-1 text-xs text-ds-text-2">Shared only with the assigned provider and driver.</p></Field>
+            </div>
             {!commerce?.provider && <Field label="Building / Doctor's office / Suite (optional)" error={errors.pickupAddressDetails}>
               <input className={inputCls} value={form.pickupAddressDetails ?? ""} onChange={(e) => upd("pickupAddressDetails", e.target.value)} placeholder="e.g. Baptist MOB Suite 304, side entrance" />
             </Field>}
@@ -800,6 +805,10 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
                 className={inputCls}
               />
             </Field>
+            <div className="grid gap-3 sm:grid-cols-2" data-endpoint-private-details="dropoff">
+              <Field label="Drop-off unit / suite (optional)" error={(errors as any).dropoffUnit}><input className={inputCls} maxLength={60} value={form.dropoffUnit ?? ""} onChange={(e) => upd("dropoffUnit", e.target.value)} /></Field>
+              <Field label="Drop-off building access code (optional)" error={(errors as any).dropoffAccessCode}><input className={inputCls} maxLength={40} autoComplete="off" value={form.dropoffAccessCode ?? ""} onChange={(e) => upd("dropoffAccessCode", e.target.value)} /><p className="mt-1 text-xs text-ds-text-2">Shared only with the assigned provider and driver.</p></Field>
+            </div>
             {<Field label="Drop-Off City" required error={errors.dropoffCity}>
               <input className={inputCls} value={form.dropoffCity} onChange={(e) => upd("dropoffCity", e.target.value)} list="fl-cities" />
             </Field>}

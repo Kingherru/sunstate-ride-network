@@ -13,7 +13,7 @@ export const itineraryDate=(s:string)=>/^\d{4}-\d{2}-\d{2}/.test(s)?`${s.slice(5
 export const itineraryTime=(s:string)=>{const m=/^(\d{2}):(\d{2})/.exec(s);if(!m)return NOT_RECORDED;const h=Number(m[1]);return `${h%12||12}:${m[2]} ${h>=12?'PM':'AM'}`;};
 export const addressText=(a:ItineraryAddress)=>[a.street,a.unit,[a.city,a.state,a.zip].filter(Boolean).join(', '),a.code?`Code ${a.code}`:''].filter(Boolean).join(', ')||NOT_RECORDED;
 function endpoint(r:Record<string,unknown>,prefix:string):ItineraryAddress {
- return {street:text(r[`${prefix}_address`]??r['address']),unit:text(r[`${prefix}_suite`]??r['suite']??r['unit']??(prefix==='pickup'?r['pickup_address_details']:null)),city:text(r[`${prefix}_city`]??r['city']),state:text(r[`${prefix}_state`]??r['state']),zip:text(r[`${prefix}_zip`]??r['zip']),code:text(r[`${prefix}_building`]??r['building']??r['accessCode'])};
+ return {street:text(r[`${prefix}_address`]??r['address']),unit:text(r[`${prefix}_unit`]??r[`${prefix}_suite`]??r['suite']??r['unit']??(prefix==='pickup'?r['pickup_address_details']:null)),city:text(r[`${prefix}_city`]??r['city']),state:text(r[`${prefix}_state`]??r['state']),zip:text(r[`${prefix}_zip`]??r['zip']),code:text(r[`${prefix}_access_code`]??r[`${prefix}_building`]??r['building']??r['accessCode'])};
 }
 function localParts(v:unknown,zone:string):{date:string;time:string}{
  const s=text(v);if(!s)return {date:'',time:''};

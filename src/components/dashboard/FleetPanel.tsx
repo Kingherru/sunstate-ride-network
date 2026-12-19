@@ -12,7 +12,8 @@ import { listDriverSharePartners, setDriverSharePartner } from "@/lib/schedule-l
 import { X } from 'lucide-react';
 import { DsButton,DsSelect,DsField } from '@/components/ds/controls';
 import {RegionalAddressFields} from '@/components/forms/RegionalAddressFields';
-import {US_TIMEZONES,serviceAreaSchema} from '@/lib/us-geography';
+import {US_STATES,US_TERRITORIES,US_TIMEZONES,serviceAreaSchema} from '@/lib/us-geography';
+const US_STATE_CODES=[...US_STATES,...US_TERRITORIES].map(s=>s.code);
 import {RegionalAreaEditor,emptyAreaSettings,type AreaSettings} from '@/components/forms/RegionalAreaEditor';
 import { useDetailWindow } from '@/components/portal/use-detail-window';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -213,7 +214,7 @@ export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: 
     regional_state:d.regional_service_areas?.areas?.[0]?.state??'',regional_zip:d.regional_service_areas?.areas?.[0]?.postalCode??'',regional_county:d.regional_service_areas?.areas?.[0]?.countyEquivalent??'',regional_timezone:d.regional_service_areas?.areas?.[0]?.timezone??'',
     first_name: d.first_name ?? "", last_name: d.last_name ?? "",
     phone: d.phone ?? "", email: d.email ?? "", assignment_email_enabled: Boolean(d.assignment_email_enabled), assignment_sms_enabled: Boolean(d.assignment_sms_enabled),
-    license_number: d.license_number ?? "", license_expiry: d.license_expiry ?? "",
+    license_number: d.license_number ?? "", license_state: d.license_state ?? "", license_expiry: d.license_expiry ?? "",
     status: d.status ?? "active", notes: d.notes ?? "",
     employment_type: d.employment_type ?? "",
     pay_type: d.pay_type ?? "",
@@ -252,6 +253,7 @@ export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: 
       email: f.email,
       assignment_email_enabled: f.assignment_email_enabled, assignment_sms_enabled: f.assignment_sms_enabled,
       license_number: f.license_number,
+      license_state: f.license_state || null,
       license_expiry: f.license_expiry || null,
       status: f.status,
       notes: f.notes,
@@ -293,6 +295,7 @@ export function DriverDialog({ d, vehicles, onClose, onSaved, inline = false }: 
         <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.assignment_sms_enabled} onChange={e=>set({...f,assignment_sms_enabled:e.target.checked})}/><span><span className="font-bold text-ds-primary">SMS schedule notices — driver consent</span><span className="block ds-caption">Requires the driver's explicit consent and a saved international-format phone number. Business consent and configured service are also required; live delivery remains off.</span></span></label>
         <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.assignment_email_enabled} onChange={(e) => set({ ...f, assignment_email_enabled: e.target.checked })} /><span><span className="font-bold text-ds-primary">Email assignment notices</span><span className="block ds-caption">Sends only when the business switch in Settings is also on and this driver has a valid email. {f.email && !validEmail(f.email) ? 'Email looks invalid.' : ''}</span></span></label>
         <I l="License #" v={f.license_number} on={(v) => set({ ...f, license_number: v })} />
+        <label className="flex flex-col gap-1 text-sm"><span className="font-bold text-ds-primary">License issuing state</span><select aria-label="License issuing state" className="portal-input min-w-0" value={f.license_state} onChange={(e) => set({ ...f, license_state: e.target.value })}><option value="">Not recorded</option>{US_STATE_CODES.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
         <I l="License expiry" v={f.license_expiry} on={(v) => set({ ...f, license_expiry: v })} type="date" />
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-bold text-ds-primary">Status</span>

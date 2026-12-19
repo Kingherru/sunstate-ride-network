@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { DriverLeg, DriverProfile, DriverSettings, DriverEarning, DriverConnection, DriverAdjustment, DriverFleet } from './driver-portal';
 import { readDriverPages } from './driver-read';
+import { openOwnLicense } from './driver-license';
 import { withLegWaits, withLegEndpoints, type LegEndpoint } from './driver-portal';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/), id = z.object({ id: z.string().uuid() }).strict();
 const rpc = async (c: any, fn: string, args?: Record<string, unknown>) => { const { data, error } = await c.supabase.rpc(fn, args); if (error) throw new Error(error.message); return data; };
@@ -21,7 +22,22 @@ export const getMyDriverPortal = createServerFn({ method: 'GET' }).middleware([r
   });
 /** The driver's own licence summary and assigned vehicles. A failed read is reported as a failure, never as "no vehicle". */
 export const getMyDriverFleet = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => ((await rpc(context, 'my_driver_fleet')) ?? []) as DriverFleet[]);
+  .handler(async ({ context }) => {
+    const [fleet, license] = await Promise.all([rpc(context, 'my_driver_fleet'), rpc(context, 'my_driver_license')]);
+    const own = new Map(((license ?? []) as { driver_id: string; license_state: string | null; license_file_id: string | null; license_file_name: string | null }[]).map(l => [l.driver_id, l]));
+    return ((fleet ?? []) as DriverFleet[]).map(f => { const l = own.get(f.driver_id); return { ...f, license_state: l?.license_state ?? null, license_file_id: l?.license_file_id ?? null, license_file_name: l?.license_file_name ?? null }; });
+  });
+/** Short-lived private access to the signed-in driver's own current licence file. The server resolves identity, active connection, provider and exact document; the browser never names a path. */
+export const openMyDriverLicense = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ driverId: z.string().uuid(), documentId: z.string().uuid() }).strict().parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    return openOwnLicense({
+      lookup: async (user, driver, document) => { const { data: rows, error } = await (supabaseAdmin as any).rpc('driver_own_license_file', { _user: user, _driver: driver, _document: document }); return error ? null : ((rows ?? [])[0] ?? null); },
+      sign: async path => { const { data: signed, error } = await supabaseAdmin.storage.from('driver-employee-docs').createSignedUrl(path, 60); return error ? null : signed?.signedUrl ?? null; },
+      dropbox: async (file, driver) => { const { readDropboxEmployeeDocumentVerified } = await import('./dropbox-documents.server'); return readDropboxEmployeeDocumentVerified(file.workspace_id, driver, file); },
+    }, { userId: context.userId, driverId: data.driverId, documentId: data.documentId });
+  });
 export const getMyDriverConnections = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
   .handler(async ({ context }) => ((await rpc(context, 'my_driver_connections')) ?? []) as DriverConnection[]);
 export const getMyDriverConnectionInvitations = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])

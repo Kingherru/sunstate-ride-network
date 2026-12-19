@@ -32,7 +32,14 @@ INSERT INTO trip_schedule_legs VALUES
  ('${leg(4)}','${multi}','stop_0',1,'2026-12-22','${dA}','90 Clinic Rd','Brandon','200 Stop One','Brandon','scheduled',NULL),
  ('${leg(5)}','${multi}','stop_1',2,'2026-12-22','${dB}','200 Stop One','Brandon','300 Stop Two','Riverview','scheduled',NULL),
  ('${leg(6)}','${multi}','stop_2',3,'2026-12-23','${dA}','300 Stop Two','Riverview','400 Stop Three','Lithia','scheduled',NULL);`);
-  await db.exec(readFileSync(sqlFile, 'utf8')); await db.exec('SET ROLE authenticated');
+  await db.exec(readFileSync(sqlFile, 'utf8'));
+  // 0194: main-trip unit and entry codes. Only the statements this fixture has tables for are loaded, verbatim from the journaled file.
+  const m194 = readFileSync('drizzle/migrations/0194_main_endpoint_parts_license_state.sql', 'utf8');
+  const pick = (re: RegExp) => { const x = m194.match(re)?.[0]; if (!x) throw new Error('0194 statement not found: ' + re); return x; };
+  await db.exec('ALTER TABLE trips ADD pickup_unit text,ADD pickup_access_code text,ADD dropoff_unit text,ADD dropoff_access_code text,ADD ride_request_id uuid;CREATE TABLE ride_requests(id uuid,pickup_unit text,pickup_access_code text,dropoff_unit text,dropoff_access_code text);');
+  await db.exec(pick(/CREATE FUNCTION public\.trips_copy_endpoint_parts[\s\S]*?END \$\$;/)); await db.exec(pick(/CREATE TRIGGER trips_copy_endpoint_parts[^;]*;/));
+  await db.exec(pick(/CREATE FUNCTION public\.leg_endpoint_parts[\s\S]*?\$\$;/)); await db.exec(pick(/CREATE OR REPLACE FUNCTION public\.my_driver_leg_endpoints[\s\S]*?\$\$;/));
+  await db.exec('GRANT EXECUTE ON FUNCTION public.leg_endpoint_parts(public.trips,text,integer,boolean,jsonb) TO authenticated;SET ROLE authenticated');
 }, 60000);
 afterAll(async () => { await db.close(); });
 
@@ -52,6 +59,26 @@ it('on a Multi Trip each driver receives only their own legs; sibling stops and 
   expect(JSON.stringify(a)).not.toContain('Front desk');
   expect(JSON.stringify(b.find(r => r.leg_id === leg(3)))).not.toMatch(/4417|7788/); // the first leg never reaches a later stop
   expect(JSON.stringify(b.find(r => r.leg_id === leg(5)))).toContain('#4417'); expect(JSON.stringify(b)).not.toContain('7788');
+});
+const later = async (id: string) => { await as(id); return (await db.query<any>("SELECT * FROM my_driver_leg_endpoints('2027-01-04','2027-01-06') ORDER BY leg_id")).rows; };
+it('main-trip unit and entry codes convert from the request and reach only the driver of that leg; older trips read as before', async () => {
+  const req = '00000000-0000-4000-8000-0000000000e1', trip = '00000000-0000-4000-8000-0000000000e2', plain = '00000000-0000-4000-8000-0000000000e3';
+  await root(`INSERT INTO ride_requests VALUES('${req}','Apt 12','P-1001','Suite 300','D-2002');
+   INSERT INTO trips(id,status,additional_stops,pickup_state,pickup_zip,dropoff_state,dropoff_zip,pickup_address_details,ride_request_id) VALUES('${trip}','booked','[{"address":"200 Stop One","city":"Brandon","unit":"Unit 9","accessCode":"S-3003"}]','FL','33602','FL','33511','Side entrance','${req}'),('${plain}','booked','[]','FL','33602','FL','33511','Old note',NULL);
+   INSERT INTO trip_schedule_legs VALUES('${leg(21)}','${trip}','outbound',0,'2027-01-05','${dB}','10 Home St','Tampa','90 Clinic Rd','Brandon','scheduled',NULL),
+    ('${leg(22)}','${trip}','stop_0',1,'2027-01-05','${dA}','90 Clinic Rd','Brandon','200 Stop One','Brandon','scheduled',NULL),
+    ('${leg(23)}','${trip}','return',2,'2027-01-05','${dA}','200 Stop One','Brandon','10 Home St','Tampa','scheduled',NULL),
+    ('${leg(24)}','${plain}','outbound',0,'2027-01-05','${dA}','10 Home St','Tampa','90 Clinic Rd','Brandon','scheduled',NULL)`);
+  await db.exec('RESET ROLE'); const saved = (await db.query<any>(`SELECT pickup_unit,pickup_access_code,dropoff_unit,dropoff_access_code FROM trips WHERE id='${trip}'`)).rows[0]; await db.exec('SET ROLE authenticated');
+  expect(saved).toEqual({ pickup_unit: 'Apt 12', pickup_access_code: 'P-1001', dropoff_unit: 'Suite 300', dropoff_access_code: 'D-2002' }); // request -> trip conversion
+  const b = (await later(B)).find(r => r.leg_id === leg(21)), a = await later(A), a22 = a.find(r => r.leg_id === leg(22)), a23 = a.find(r => r.leg_id === leg(23)), old = a.find(r => r.leg_id === leg(24));
+  expect(b.pickup).toMatchObject({ unit: 'Apt 12', building: 'Side entrance', accessCode: 'P-1001' }); expect(b.dropoff).toMatchObject({ unit: 'Suite 300', accessCode: 'D-2002' });
+  expect(JSON.stringify(b)).not.toContain('S-3003'); // outbound driver never receives the later stop's code
+  expect(a22.pickup).toMatchObject({ street: '90 Clinic Rd', unit: 'Suite 300', accessCode: 'D-2002' }); expect(a22.dropoff).toMatchObject({ unit: 'Unit 9', accessCode: 'S-3003' });
+  expect(JSON.stringify(a22)).not.toContain('P-1001'); // a middle-leg driver never receives the home entry code
+  expect(a23.dropoff).toMatchObject({ street: '10 Home St', unit: 'Apt 12', accessCode: 'P-1001' }); // the return driver gets the home end of their own leg
+  expect(old.pickup).toMatchObject({ unit: 'Old note', building: null, accessCode: null }); expect(old.dropoff).toMatchObject({ unit: null, accessCode: null });
+  await root(`UPDATE trip_schedule_legs SET driver_id='${dB}' WHERE id='${leg(23)}'`); expect(JSON.stringify(await later(A))).not.toContain('P-1001');
 });
 it('reassignment, cancellation, retirement and disconnection remove the parts at once; signed-out callers are refused', async () => {
   await root(`UPDATE trip_schedule_legs SET driver_id='${dB}' WHERE id='${leg(4)}'`);

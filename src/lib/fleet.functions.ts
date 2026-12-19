@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {serviceAreaSchema,stateCodeSchema,timezoneSchema} from './us-geography';
 import {maskVin} from './pass4r-rules';
+import {licenseStateValue} from './driver-license';
 
 /* ---- Drivers ---- */
 export const listDrivers = createServerFn({ method: "GET" })
@@ -26,6 +27,7 @@ export const upsertDriver = createServerFn({ method: "POST" })
     email?: string;
     license_number?: string;
     license_expiry?: string | null;
+    license_state?: string | null;
     status?: "active" | "inactive" | "on_leave";
     notes?: string;
     employment_type?:
@@ -60,6 +62,8 @@ export const upsertDriver = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     if(data.regional_service_areas)serviceAreaSchema.parse(data.regional_service_areas);
     const row: any = { ...data, owner_id: userId, status: data.status ?? "active" };
+    if (data.license_state === undefined) delete row.license_state;
+    else { row.license_state = licenseStateValue(data.license_state); }
     if (data.employment_type === undefined) delete row.employment_type;
     if (data.pay_type === undefined) delete row.pay_type;
     if (data.availability === undefined) delete row.availability;

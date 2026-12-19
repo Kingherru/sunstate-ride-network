@@ -107,6 +107,11 @@ export const rideRequestSchema = z.object({
   patientEmail: z.string().trim().email().max(200).optional().or(z.literal("")),
   pickupAddress: z.string().trim().min(3).max(300),
   pickupAddressDetails: z.string().trim().max(200).optional().or(z.literal("")),
+  /** Main-trip unit/suite and entry code per endpoint; optional, private to the booking's authorized parties and the assigned provider and driver. */
+  pickupUnit: z.string().trim().max(60).optional().or(z.literal("")),
+  pickupAccessCode: z.string().trim().max(40).optional().or(z.literal("")),
+  dropoffUnit: z.string().trim().max(60).optional().or(z.literal("")),
+  dropoffAccessCode: z.string().trim().max(40).optional().or(z.literal("")),
   pickupCity: z.string().trim().min(1).max(100),
   pickupDate: dateString,
   pickupTime: z.string().regex(/^\d{2}:\d{2}$/),
