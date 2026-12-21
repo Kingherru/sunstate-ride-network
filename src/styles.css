@@ -913,8 +913,6 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 }
 .theme-portal .portal-record-table th { white-space: nowrap; }
 .theme-portal .portal-record-table td > .portal-overflow-text { display: block; }
-.theme-portal .portal-record-table td[data-cell-wrap="true"] { white-space: normal; overflow-wrap: anywhere; }
-.theme-portal .portal-record-table td[data-cell-wrap="true"] .portal-overflow-text:not([data-overflow-text]):not([class*="font-mono"]) { white-space: normal !important; overflow: visible !important; }
 .theme-portal .portal-record-table :is(tr,.portal-column-resizer,.portal-record-scroll):focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
 .portal-column-resizer {
   position: absolute; inset-block: 0; right: 0; width: 12px; cursor: col-resize; touch-action: none;
@@ -1349,3 +1347,53 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .driver-fleet-grid dt { font-weight:700; color:var(--ds-primary); }
 .theme-portal .driver-fleet-grid dd { margin:0; overflow-wrap:anywhere; }
 .theme-portal .finance-worksheet .portal-record-table thead th .portal-column-sort{min-height:0!important;height:auto!important;padding:0!important;font-size:inherit!important;font-weight:inherit;line-height:inherit;max-width:100%}
+
+@media screen {
+  .theme-portal :is(th, td, [role="columnheader"], [role="rowheader"], [role="gridcell"], [role="cell"])[data-single-line-cell],
+  .theme-portal [data-single-line-cell] :is([data-text-wrap], .portal-overflow-text, .whitespace-normal, .whitespace-pre-wrap, p, dd, address) {
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    min-inline-size: 0;
+    text-overflow: ellipsis;
+  }
+  .theme-portal :is(th, td, [role="columnheader"], [role="rowheader"], [role="gridcell"], [role="cell"])[data-single-line-cell] {
+    overflow: hidden !important;
+  }
+  .theme-portal [data-single-line-cell] :is([data-text-wrap], .portal-overflow-text) {
+    max-inline-size: 100%;
+    overflow: hidden !important;
+    text-overflow: ellipsis;
+  }
+  /* Tables that already have column widths keep their user-adjustable boundaries. */
+  .theme-portal table:not(.portal-record-table):not(:has(colgroup)) :is(th, td)[data-single-line-cell]:not([style*="width"]) {
+    max-inline-size: min(45ch, 80vw);
+  }
+  .theme-portal [data-single-line-cell="text"] :is(.flex, .inline-flex) { flex-flow: row nowrap; }
+  .theme-portal [data-single-line-cell="text"] .grid { grid-auto-flow: column; }
+  .theme-portal [data-single-line-cell="text"] br { display: none; }
+  .portal-overflow-tooltip[data-cell-tooltip] {
+    pointer-events: auto;
+    overflow-y: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+  }
+}
+@layer base {
+  @media screen {
+    /* Author visibility rules and utility classes still take precedence. */
+    .theme-portal [data-single-line-cell="text"] :where(div, p, address, ul, ol, li, dl, dt, dd):not([hidden], [aria-hidden="true"], .sr-only) { display: inline; }
+    .theme-portal [data-single-line-cell="text"] :where(div, p, address, li, dt, dd) + :where(div, p, address, li, dt, dd)::before { content: " "; }
+  }
+}
+@media print {
+  .theme-portal [data-single-line-cell], .theme-portal [data-single-line-cell] .portal-overflow-text {
+    white-space: normal !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere !important;
+    max-inline-size: none;
+  }
+  .portal-overflow-tooltip { display: none; }
+}

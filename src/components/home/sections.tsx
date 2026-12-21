@@ -2,7 +2,7 @@ import {
   Accessibility, BadgePercent, BedSingle, CalendarPlus, ClipboardCheck, CreditCard, Footprints, GraduationCap, LayoutGrid, Network, Package, Smartphone, Truck, UserPlus, Users,
 } from "lucide-react";
 import { LINKS } from "@/lib/site-config";
-import { btnAction, btnBlue, btnOnBlue } from "./buttons";
+import { btnAction, btnBlue } from "./buttons";
 import { HomeReveal } from "./HomeReveal";
 import { HeroSlider } from "./HeroSlider";
 import { publicFeatures } from '@/lib/feature-catalog';
@@ -13,25 +13,7 @@ export { btnAction as btnPrimary };
 
 /* 1 — Hero */
 export function Hero() {
-  return (
-    <section aria-labelledby="hero-title" className="public-home-hero relative overflow-hidden bg-ds-primary text-ds-on-primary">
-      <HomeReveal direction="right" className="public-hero-photo lg:absolute lg:inset-y-0 lg:right-0 lg:w-[55%]">
-        <HeroSlider />
-      </HomeReveal>
-      <div className="public-hero-content relative mfn-container pb-12 pt-4 lg:py-28">
-        <HomeReveal direction="left" className="public-hero-copy max-w-2xl lg:max-w-[42%]">
-          <p className="ds-label tracking-wide text-ds-accent">FLORIDA PEER-TO-PEER NEMT NETWORK</p>
-          <h1 id="hero-title" className="ds-display mt-4 uppercase">FLORIDA NEMT, <span className="text-ds-accent">CONNECTED.</span></h1>
-          <p className="ds-body-lg mt-5 text-[1.25rem] opacity-95 sm:text-[1.3125rem]">Request transportation or connect provider-to-provider. MY FLORIDA NEMT brings customers, facilities and independent providers together through one statewide peer network.</p>
-          <p className="ds-subheading mt-4">Public booking and provider-to-provider connections—built into the same network.</p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <a href={LINKS.book} className={`${btnAction} home-primary-cta`}><CalendarPlus aria-hidden />Book a Trip</a>
-            <a href={LINKS.join} className={`${btnOnBlue} home-primary-cta`}><Network aria-hidden />Join the Provider Network</a>
-          </div>
-        </HomeReveal>
-      </div>
-    </section>
-  );
+  return <HeroSlider />;
 }
 
 /* 2 — Combined network and connection section */

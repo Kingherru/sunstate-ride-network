@@ -16,6 +16,8 @@ import { exportTable, readableDate, type ExportFormat } from "@/lib/table-export
 import { DsEmpty } from "@/components/ds/feedback";
 import {PatientTrips} from '@/components/portal/PatientTrips';
 import {RecordTable} from '@/components/portal/RecordTable';
+import {legColumns} from '@/lib/leg-columns';
+import {useLegClock} from '@/components/portal/use-leg-clock';
 import {CustomerSelectedExport} from '@/components/portal/CustomerSelectedExport';
 
 export const Route = createFileRoute("/_authenticated/portal/requests/")({
@@ -44,7 +46,7 @@ function Requests() {
 }
 
 function History({ rows }: { rows: RequestListRow[] }) {
-  const open = useRequestDetails();
+  const open = useRequestDetails(), clock = useLegClock();
   const navigate = useNavigate();
   const copyFn = useServerFn(copyRequestToDraft);
   const preview = usePortalPreview();
@@ -142,8 +144,8 @@ function History({ rows }: { rows: RequestListRow[] }) {
             onRowClick={r=>open({kind:'request',id:r.id})} rowLabel={r=>`Open request ${r.mfn_id || shortId(r.id)}`} columns={[
               {id:'request',label:'Request',width:210,minWidth:180,render:r=>r.mfn_id ?? `#${shortId(r.id)}`},
               {id:'rider',label:'Rider',width:240,render:r=>[r.patient_first_name,r.patient_last_name].filter(Boolean).join(' ') || 'Not provided'},
-              {id:'route',label:'Route',width:250,render:r=>[r.pickup_city,r.dropoff_city].filter(Boolean).join(' → ') || 'Not provided'},
-              {id:'requested',label:'Requested',width:250,render:r=>r.pickup_date?`${fmtDate(r.pickup_date)}${r.pickup_time?` · ${fmtTime(r.pickup_time)}`:''}`:fmtDateTime(r.created_at)},
+              ...legColumns<RequestListRow>(r=>({pickupDate:r.pickup_date,pickupTime:r.pickup_time,pickup:{city:r.pickup_city,state:r.pickup_state},dropoff:{city:r.dropoff_city,state:r.dropoff_state}}),{clock,leg:false,parts:['city','state'],appointment:false,dropoffTime:false,hideable:false}),
+              {id:'submitted',label:'Submitted',width:190,hideable:true,render:r=>fmtDateTime(r.created_at)},
               {id:'service',label:'Service',width:290,render:r=>`${categoryLabel(r)}${!isDelivery(r)?` · ${serviceLabel(r)}`:''}`},
               {id:'provider',label:'Provider',width:220,hideable:true,render:r=>r.selected_provider_mfn_id ?? 'Not assigned'},
               {id:'source',label:'Source',hideable:true,render:r=>sourceLabel(r.submitted_via)},

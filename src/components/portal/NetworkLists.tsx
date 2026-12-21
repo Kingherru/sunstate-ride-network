@@ -12,8 +12,10 @@ import { listReferredLegs } from '@/lib/schedule-legs.functions';
 import { completedReferrals, networkReferralRows, tripTypeLabel, todaysReferredLegs, localDateKey, type NetworkReferralRow } from '@/lib/network-referrals';
 import { listNetworkOffers, listNetworkActivity, type NetworkOffer, type NetworkActivity } from '@/lib/trip-network.functions';
 import { OfferResponse, BusinessDirectoryLink } from './TripNetwork';
-import { referralLegColumns } from './referral-columns';
-import { legAddressLine, shortTime } from './ReferralLegs';
+import { referralLegRows, referralRowView, type ReferralLegRow } from './referral-columns';
+import { legAddressLine, legDirectionLabel } from './ReferralLegs';
+import { legColumns, legDateText, legTimeText, LEG_ACCESS_COLUMN_IDS } from '@/lib/leg-columns';
+import { useLegClock } from './use-leg-clock';
 import { getAccountConnections, manageConnectionInvitation } from '@/lib/account-connections.functions';
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -62,7 +64,7 @@ type Direction = 'received' | 'sent';
 export type ReferralOpen = { offer: NetworkOffer; source: boolean };
 /** Referral worksheet for one direction; `onOpen` replaces the tab content with the shared details. */
 export function ReferralTable({ mode, limit, onOpen }: { mode: Direction | 'completed_received' | 'completed_sent'; limit?: number; onOpen: (r: ReferralOpen) => void }) {
-  const ws = useWorkspaceId();
+  const ws = useWorkspaceId(), clock = useLegClock();
   const lo = useServerFn(listNetworkOffers), la = useServerFn(listNetworkActivity), ll = useServerFn(listReferredLegs);
   const offers = usePortalQuery({ queryKey: ['network-offers'], queryFn: () => lo() });
   const acts = usePortalQuery({ queryKey: ['network-activity'], queryFn: () => la() });
@@ -87,24 +89,24 @@ export function ReferralTable({ mode, limit, onOpen }: { mode: Direction | 'comp
   if (offers.error && acts.error) return <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p>;
   if (!rows.length) return <p className="ds-support">{completedMode ? `No completed referrals ${direction} yet.` : `No referrals ${mode} yet.`}</p>;
   const provider: RecordColumn<NetworkReferralRow> = { id: 'provider', label: direction === 'sent' ? 'Receiving provider' : 'Sending provider', width: 150, minWidth: 125, wrap: true, sortValue: r => counterpart(r).name, render: r => { const c = counterpart(r); return <div><span className="block font-semibold">{c.name || 'Provider unavailable'}</span><span className="ds-caption block font-mono">{c.mfn || 'Provider ID unavailable'}</span>{c.mfn && <BusinessDirectoryLink name="Directory" mfn={c.mfn} />}</div>; } };
-  const legSummary: RecordColumn<NetworkReferralRow> = { id: 'legs', label: 'Offered legs', width: 230, minWidth: 170, wrap: true, sortValue: r => { const l = legsFor(r)[0]; return l ? `${l.date} ${l.pickupTime ?? ''}` : `${r.offer.pickup_date} ${r.offer.pickup_time}`; }, render: r => { const ls = legsFor(r); return ls.length ? <div className="space-y-1">{ls.map(l => <div key={l.id}><span className="ds-label block">Pick Up {l.number} / Drop Off {l.number}</span><span className="block">{legAddressLine(l.pickup)} → {legAddressLine(l.dropoff)}</span><span className="ds-caption block">{l.date} · {shortTime(l.pickupTime)}</span></div>)}</div> : <span>{r.offer.pickup_area} → {r.offer.destination_area} · {r.offer.pickup_date} {shortTime(r.offer.pickup_time)} · selected-leg detail not recorded</span>; } };
+  const legSummary: RecordColumn<NetworkReferralRow> = { id: 'legs', label: 'Offered legs', width: 230, minWidth: 170, wrap: true, sortValue: r => { const l = legsFor(r)[0]; return l ? `${l.date} ${l.pickupTime ?? ''}` : `${r.offer.pickup_date} ${r.offer.pickup_time}`; }, render: r => { const ls = legsFor(r); return ls.length ? <div className="space-y-1">{ls.map(l => <div key={l.id}><span className="ds-label block">{legDirectionLabel(l)}</span><span className="block">{legAddressLine(l.pickup)} → {legAddressLine(l.dropoff)}</span><span className="ds-caption block">{legDateText(l.date)} · {legTimeText(l.pickupTime, clock)}</span></div>)}</div> : <span>{r.offer.pickup_area} → {r.offer.destination_area} · {legDateText(r.offer.pickup_date)} {legTimeText(r.offer.pickup_time, clock)} · selected-leg detail not recorded</span>; } };
   const quote: RecordColumn<NetworkReferralRow> = { id: 'quote', label: 'Quote / Original Offer', width: 115, minWidth: 100, wrap: true, sortValue: r => r.offer.amount_cents, render: r => <div><span className="portal-money block font-semibold">{money(r.offer.amount_cents)}</span>{r.offer.original_offer_cents != null && <span className="ds-caption block">Original {money(r.offer.original_offer_cents)}</span>}</div> };
   const status: RecordColumn<NetworkReferralRow> = { id: 'status', label: 'Status', width: 95, minWidth: 80, wrap: true, sortValue: r => r.status, render: r => <span className="ds-caption font-semibold">{r.status.replaceAll('_', ' ')}</span> };
   const openColumn: RecordColumn<NetworkReferralRow> = { id: 'open', label: 'Open', width: 70, minWidth: 65, render: r => <DsButton size="sm" variant="ghost" onClick={() => open(r)}>Open</DsButton> };
   const label = (r: NetworkReferralRow) => `Open referral ${r.offer.source_mfn_id || r.offer.mfn_id}`;
   const mobile = <ul className="divide-y divide-ds-border">{shown.map(r => <li key={r.key} className="grid min-w-0 gap-2 py-3">{[provider, legSummary, quote, status].map(c => <div key={c.id} className="min-w-0"><span className="ds-label block text-ds-primary">{c.label}</span><div className="ds-body min-w-0" data-text-wrap>{c.render(r)}</div></div>)}<DsButton size="sm" variant="secondary" aria-label={label(r)} onClick={() => open(r)}>Open</DsButton></li>)}</ul>;
   if (limit) return <RecordTable<NetworkReferralRow> tableId={`network-referrals-${mode}-recent`} rows={shown} rowKey={r => r.key} onRowClick={open} rowLabel={label} empty={`No referrals ${mode}.`} mobile={mobile} columns={[provider, legSummary, quote, status, openColumn]} />;
-  const slots = Math.max(1, ...rows.map(r => legsFor(r).length));
-  const legColumns = referralLegColumns(slots, legsFor);
-  const types: RecordColumn<NetworkReferralRow>[] = [
-    { id: 'trip_type', label: 'Trip type', hideable: true, width: 105, minWidth: 90, wrap: true, sortValue: r => r.offer.trip_type, render: r => tripTypeLabel(r.offer.trip_type) },
-    { id: 'transport_type', label: 'Transportation type', hideable: true, width: 125, minWidth: 100, wrap: true, sortValue: r => r.offer.transport_type ?? r.offer.service_type, render: r => tripTypeLabel(r.offer.transport_type ?? r.offer.service_type) },
+  // One worksheet row per original trip leg; the referral's own fields repeat on each of its legs.
+  const of = (column: RecordColumn<NetworkReferralRow>): RecordColumn<ReferralLegRow> => ({ ...column, render: x => column.render(x.referral), sortValue: column.sortValue ? x => column.sortValue!(x.referral) : undefined });
+  const legRows = referralLegRows(shown);
+  const types: RecordColumn<ReferralLegRow>[] = [
+    { id: 'miles', label: 'Mileage', hideable: true, width: 90, minWidth: 80, sortValue: x => x.leg?.estimatedMiles ?? x.referral.offer.estimated_miles, render: x => x.leg ? x.leg.estimatedMiles == null ? 'Not recorded' : `${x.leg.estimatedMiles} mi` : x.referral.offer.estimated_miles == null ? 'Not recorded' : `${x.referral.offer.estimated_miles} mi (referral)` },
+    { id: 'trip_type', label: 'Trip type', hideable: true, width: 105, minWidth: 90, sortValue: x => x.referral.offer.trip_type, render: x => tripTypeLabel(x.referral.offer.trip_type) },
+    { id: 'transport_type', label: 'Transportation type', hideable: true, width: 125, minWidth: 100, sortValue: x => x.referral.offer.transport_type ?? x.referral.offer.service_type, render: x => tripTypeLabel(x.referral.offer.transport_type ?? x.referral.offer.service_type) },
   ];
-  // Apartment / suite and access-code keys start unselected; every key can be selected and moved from Columns.
-  const initialHidden = legColumns.filter(c => /_(unit|access)$/.test(c.id)).map(c => c.id);
   return <div className="min-w-0 space-y-3">
     <DsField label={direction === 'sent' ? 'Referral status' : 'Offer status'}>{p => <DsSelect {...p} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option>{[...new Set(rows.map(r => r.status))].map(s => <option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</DsSelect>}</DsField>
-    <RecordTable<NetworkReferralRow> tableId={`network-referrals-${mode}`} rows={shown} rowKey={r => r.key} onRowClick={open} rowLabel={label} empty={`No referrals ${mode}.`} mobile={mobile} reorderable initialHidden={initialHidden} columns={[provider, ...legColumns, ...types, quote, status, openColumn]} />
+    <RecordTable<ReferralLegRow> tableId={`network-referral-legs-${mode}`} rows={legRows} rowKey={x => x.key} onRowClick={x => open(x.referral)} rowLabel={x => label(x.referral)} empty={`No referrals ${mode}.`} mobile={mobile} reorderable initialHidden={LEG_ACCESS_COLUMN_IDS} columns={[of(provider), ...legColumns<ReferralLegRow>(referralRowView, { clock, access: true }), ...types, of(quote), of(status), of(openColumn)]} />
   </div>;
 }
 

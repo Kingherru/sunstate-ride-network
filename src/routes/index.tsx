@@ -17,6 +17,15 @@ const orgSchema = {
 };
 const siteSchema = { "@context": "https://schema.org", "@type": "WebSite", name: "MY FLORIDA NEMT", url: "https://myfloridanemt.com/" };
 
+const transportService = {
+  "@context": "https://schema.org",
+  "@type": "Service",
+  name: "Non-emergency medical transportation coordination",
+  areaServed: { "@type": "State", name: "Florida" },
+  provider: { "@type": "Organization", name: orgSchema.name, url: orgSchema.url },
+  description: "Coordinate appointment rides, find providers and drivers, and arrange out-of-area referrals.",
+};
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -32,6 +41,7 @@ export const Route = createFileRoute("/")({
     scripts: [
       { type: "application/ld+json", children: JSON.stringify(orgSchema) },
       { type: "application/ld+json", children: JSON.stringify(siteSchema) },
+      { type: "application/ld+json", children: JSON.stringify(transportService) },
     ],
   }),
   component: Home,

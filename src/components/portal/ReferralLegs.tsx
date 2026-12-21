@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react';
 import type { ReferralAddress, ReferralLeg } from '@/lib/trip-network.functions';
 import { RecordTable, type RecordColumn } from './RecordTable';
-import { clockTime } from '@/lib/schedule-planning';
+import { legColumns, legDateText, legTimeText, type LegView } from '@/lib/leg-columns';
 
 export type ReferralClock = '12' | '24';
 /** Stored local wall time through the shared display formatter: 12-hour unless the viewer chose 24-hour. */
-export const referralTime = (value: string | null | undefined, clock: ReferralClock = '12') => value ? clockTime(value, clock) || 'Not recorded' : 'Not recorded';
+export const referralTime = (value: string | null | undefined, clock: ReferralClock = '12') => legTimeText(value, clock);
 /** Date-only value as MM/DD/YY read straight from its text, so it never shifts to another day. */
-export const referralDate = (value: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? ''); return m ? `${m[2]}/${m[3]}/${m[1]!.slice(2)}` : 'Not recorded'; };
+export const referralDate = (value: string | null | undefined) => legDateText(value);
+/** Exact parts are released to the sender and, once accepted, to the receiver; until then only the locality the server sent is shown. */
+export const referralReleased = (source: boolean, status: string | null | undefined) => source || ['accepted', 'awarded', 'completed'].includes(String(status));
+/** A selected referral leg in the shared leg presentation, keeping the booking's own leg number. */
+export function referralLegView(leg: ReferralLeg, released: boolean): LegView {
+  return { label: legDirectionLabel(leg), order: leg.number, pickupDate: leg.date, pickupTime: leg.pickupTime, appointmentTime: leg.appointmentTime, dropoffTime: leg.estimatedDropoffTime, pickup: leg.pickup, dropoff: leg.dropoff, withheld: !released && !(leg.pickup?.street && leg.dropoff?.street) };
+}
 
 export const shortTime = (value: string | null | undefined) => value ? value.slice(0, 5) : 'Not recorded';
 export function legAddressLine(address: ReferralAddress | undefined): string {
@@ -40,7 +46,7 @@ export function ReferralLegList({ legs, legacyFallback = 'Legacy referral: selec
   </article>)}</div>;
 }
 
-const NOT_RECORDED = 'Not recorded', PROTECTED = 'Shared after acceptance';
+const NOT_RECORDED = 'Not recorded';
 /** The booking's own leg number with its direction: a return-only referral stays leg 2. */
 export function legDirectionLabel(leg: Pick<ReferralLeg, 'key' | 'number' | 'legCount'>): string {
   const direction = leg.key === 'outbound' ? 'Outbound' : leg.key === 'return' ? 'Return' : leg.legCount > 2 ? 'Multi Trip stop' : '';
@@ -62,27 +68,15 @@ export function referralLegTotals(legs: ReferralLeg[] | undefined, offerMiles: n
     mileage: every ? `${Math.round(ls.reduce((sum, l) => sum + (l.estimatedMiles ?? 0), 0) * 10) / 10} mi (selected legs)` : offerMiles != null ? `${offerMiles} mi (referral)` : NOT_RECORDED,
   };
 }
-function AddressCell({ value }: { value: ReferralAddress | undefined }) {
-  if (!value || !(value.street || value.city || value.state)) return <span className="ds-caption">{NOT_RECORDED}</span>;
-  if (!value.street) return <span><span className="block">{[value.city, value.state].filter(Boolean).join(', ')}</span><span className="ds-caption block">Exact address: {PROTECTED}</span></span>;
-  const extra = [value.unit && `Apt / suite ${value.unit}`, value.building && `Building ${value.building}`, value.accessCode && `Access code ${value.accessCode}`].filter(Boolean).join(' · ');
-  return <span><span className="block">{legAddressLine(value)}</span>{extra && <span className="ds-caption block">{extra}</span>}</span>;
-}
-/** Compact leg worksheet for one referral: only the selected original legs, with the shared resizing, column choices and stacked phone rows. */
-export function ReferralLegGrid({ legs, tableId, clock = '12', legacyFallback = 'Legacy referral: selected-leg details were not recorded.' }: { legs: ReferralLeg[] | undefined; tableId: string; clock?: ReferralClock; legacyFallback?: string }) {
+/** Leg worksheet for one referral: one row per selected original leg in the shared leg columns, with resizing, column choices and stacked phone rows. */
+export function ReferralLegGrid({ legs, tableId, clock = '12', released = false, legacyFallback = 'Legacy referral: selected-leg details were not recorded.' }: { legs: ReferralLeg[] | undefined; tableId: string; clock?: ReferralClock; released?: boolean; legacyFallback?: string }) {
   const rows = selectedReferralLegs(legs);
   if (!rows.length) return <p className="ds-support">{legacyFallback}</p>;
   const columns: RecordColumn<ReferralLeg>[] = [
-    { id: 'leg', label: 'Original leg', width: 110, minWidth: 100, wrap: true, render: l => <span className="font-semibold" data-referral-leg={l.number}>{legDirectionLabel(l)}</span> },
-    { id: 'date', label: 'Date', width: 90, minWidth: 85, hideable: true, wrap: true, render: l => referralDate(l.date) },
-    { id: 'pickup_time', label: 'Pickup time', width: 92, minWidth: 84, hideable: true, wrap: true, render: l => referralTime(l.pickupTime, clock) },
-    { id: 'pickup', label: 'Pickup address', width: 150, minWidth: 130, wrap: true, render: l => <AddressCell value={l.pickup} /> },
-    { id: 'appointment', label: 'Appointment', width: 88, minWidth: 80, hideable: true, wrap: true, render: l => referralTime(l.appointmentTime, clock) },
-    { id: 'dropoff', label: 'Drop-off address', width: 150, minWidth: 130, wrap: true, render: l => <AddressCell value={l.dropoff} /> },
-    { id: 'dropoff_time', label: 'Est. drop-off', width: 88, minWidth: 80, hideable: true, wrap: true, render: l => referralTime(l.estimatedDropoffTime, clock) },
-    { id: 'miles', label: 'Mileage', width: 90, minWidth: 84, hideable: true, wrap: true, render: l => l.estimatedMiles == null ? NOT_RECORDED : `${l.estimatedMiles} mi` },
+    ...legColumns<ReferralLeg>(l => referralLegView(l, released), { clock, access: released }),
+    { id: 'miles', label: 'Mileage', width: 90, minWidth: 84, hideable: true, sortValue: l => l.estimatedMiles, render: l => l.estimatedMiles == null ? NOT_RECORDED : `${l.estimatedMiles} mi` },
   ];
-  return <RecordTable<ReferralLeg> tableId={tableId} rows={rows} rowKey={l => l.id} columns={columns} empty={legacyFallback} />;
+  return <div data-referral-leg-grid><RecordTable<ReferralLeg> tableId={tableId} rows={rows} rowKey={l => l.id} columns={columns} empty={legacyFallback} /></div>;
 }
 /** Compact field / value grid matching the Fleet tables: two pairs per row on desktop, one on phones. */
 export function ReferralFieldGrid({ fields, label }: { fields: [string, ReactNode][]; label: string }) {

@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { usePortalPreview, usePortalMutation, usePortalQuery, previewBlocked } from "@/components/portal/preview-data";
 import { useRequestDetails } from '@/components/portal/request-detail-context';
 import {HistoryTable} from '@/components/portal/HistoryTable';
+import {legColumns} from '@/lib/leg-columns';
+import {useLegClock} from '@/components/portal/use-leg-clock';
 import {reservationCategory,type ReservationCategory} from '@/lib/provider-reservation-groups';
 import {CopyProviderTrip} from '@/components/portal/CopyProviderTrip';
 import {DsButton} from '@/components/ds/controls';
@@ -45,6 +47,7 @@ type HistoryTrip = {
   patient_last_name: string | null;
   pickup_address: string | null;
   pickup_city: string | null;
+  pickup_state?: string | null; pickup_zip?: string | null; appointment_time?: string | null; dropoff_state?: string | null; dropoff_zip?: string | null;
   dropoff_address: string | null;
   dropoff_city: string | null;
 
@@ -165,6 +168,7 @@ function groupKeyDaily(dateIso: string): string {
 }
 
 export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=false }: { userId: string; category?:ReservationCategory; workspaceId?:string; includeCanceled?: boolean }) {
+  const clock = useLegClock();
   const [statusFilter, setStatusFilter] = useState<'all'|'canceled'|'active'>('all');
   const preview = usePortalPreview();
   const openDetails=useRequestDetails();
@@ -199,7 +203,7 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
       let query = supabase
         .from("trips")
         .select(
-          "id, ride_request_id,network_distribution_id,network_provider_workspace_id,referral_target_id,trip_number, status, reservation_state, pickup_date, pickup_time, patient_first_name, patient_last_name, pickup_address, pickup_city, dropoff_address, dropoff_city, payment_status, payout_status, cost_total, provider_payout_cents, driver_id, assigned_to, created_by, completed_at, updated_at, created_at",
+          "id, ride_request_id,network_distribution_id,network_provider_workspace_id,referral_target_id,trip_number, status, reservation_state, pickup_date, pickup_time, patient_first_name, patient_last_name, pickup_address, pickup_city, pickup_state, pickup_zip, appointment_time, dropoff_address, dropoff_city, dropoff_state, dropoff_zip, payment_status, payout_status, cost_total, provider_payout_cents, driver_id, assigned_to, created_by, completed_at, updated_at, created_at",
         )
         .or(
           `status.in.(${[...COMPLETED_STATUSES, ...(includeCanceled ? CANCELED_STATUSES : [])].join(",")}),reservation_state.in.(past,history),pickup_date.lt.${todayIso}`,
@@ -503,9 +507,8 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
               </span>
             </div>
             <HistoryTable rows={trips} columns={[
-              {id:'date',label:'Date & time',wrap:true,minWidth:150,render:t=><span className="whitespace-nowrap" data-history-date>{formatUsDate(t.pickup_date)}{t.pickup_time?` ${formatUsTime(t.pickup_time)}`:''}</span>},
               {id:'patient',label:'Patient',render:t=><span className="inline-flex flex-wrap items-center gap-1.5">{`${t.patient_first_name??''} ${t.patient_last_name??''}`}{isCanceled(t)&&<span className="trip-mini-badge ds-status-red" data-canceled-badge>Canceled</span>}</span>},
-              {id:'route',label:'Route',render:t=><>{t.pickup_city} → {t.dropoff_city}</>},
+              ...legColumns<HistoryTrip>(t=>({pickupDate:t.pickup_date,pickupTime:t.pickup_time,appointmentTime:t.appointment_time,pickup:{street:t.pickup_address,city:t.pickup_city,state:t.pickup_state,zip:t.pickup_zip},dropoff:{street:t.dropoff_address,city:t.dropoff_city,state:t.dropoff_state,zip:t.dropoff_zip}}),{clock,leg:false,dropoffTime:false}),
               {id:'driver',label:'Driver',render:t=>t.driver_id?driverMap.get(t.driver_id)??'Not available':'Unassigned'},
               {id:'payment',label:'Payment',render:t=>t.payment_status??'Not recorded'},
               {id:'payout',label:'Payout',render:t=>fmtUsd(t.provider_payout_cents)},

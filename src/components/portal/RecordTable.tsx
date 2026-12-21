@@ -17,14 +17,18 @@ type Props<T> = {
   onPreferencesChange?: (hidden: string[], widths: Record<string, number>) => void;
   /** Opt-in column rearrangement from the Columns panel; the order is kept per table for the session. */
   reorderable?: boolean; initialHidden?: string[];
+  /** Controlled sorting: the caller orders `rows` itself (e.g. across pages) and the table only shows the header state. */
+  sort?: { id: string; desc: boolean } | null; onSortChange?: (sort: { id: string; desc: boolean } | null) => void;
 };
 /** Record-only desktop worksheet with a deliberate stacked layout below desktop. */
-export function RecordTable<T>({ tableId, rows, columns, rowKey, onRowClick, rowLabel, empty = 'No records match these filters.', mobile, widths: externalWidths, hidden: externalHidden, onPreferencesChange, reorderable = false, initialHidden }: Props<T>) {
+export function RecordTable<T>({ tableId, rows, columns, rowKey, onRowClick, rowLabel, empty = 'No records match these filters.', mobile, widths: externalWidths, hidden: externalHidden, onPreferencesChange, reorderable = false, initialHidden, sort: externalSort, onSortChange }: Props<T>) {
   const preview = usePortalPreview();
   const [localWidths, setWidths] = useState<Record<string, number>>({});
   const [localHidden, setHidden] = useState<string[]>(initialHidden ?? []);
   const initialHiddenRef = useRef(initialHidden); initialHiddenRef.current = initialHidden;
-  const [sort, setSort] = useState<{ id: string; desc: boolean } | null>(null);
+  const [localSort, setLocalSort] = useState<{ id: string; desc: boolean } | null>(null);
+  const controlled = onSortChange !== undefined, sort = controlled ? externalSort ?? null : localSort;
+  const setSort = (next: { id: string; desc: boolean } | null) => { if (controlled) onSortChange(next); else setLocalSort(next); };
   const [order, setOrder] = useState<string[]>([]);
   const [storageKey, setStorageKey] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -68,7 +72,7 @@ export function RecordTable<T>({ tableId, rows, columns, rowKey, onRowClick, row
     [ids[from], ids[to]] = [ids[to]!, ids[from]!]; setOrder(ids);
   };
   const sortColumn = sort ? columns.find(c => c.id === sort.id && c.sortValue) : undefined;
-  const sortedRows = sortColumn?.sortValue ? [...rows].sort((a, b) => {
+  const sortedRows = !controlled && sortColumn?.sortValue ? [...rows].sort((a, b) => {
     const x = sortColumn.sortValue!(a), y = sortColumn.sortValue!(b), ex = x == null || x === '', ey = y == null || y === '';
     if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;
     const result = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });

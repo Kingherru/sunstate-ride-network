@@ -7,7 +7,7 @@ import { listMyPayers } from '@/lib/payers.functions';
 import { listSavedPatients } from '@/lib/saved-patients.functions';
 import { setPayerLink } from '@/lib/people-links.functions';
 import { savePatientPeople } from '@/lib/patient-people.functions';
-import { buildPeople, contactName, formatPeopleLink, patientName, type PContact, type PPatient, type PPayer, type PeopleRecord } from '@/lib/people-table';
+import { buildPeople, contactName, formatPeopleLink, patientName, peopleContact, peopleDirectory, peopleStatus, type PContact, type PPatient, type PPayer, type PeopleSort } from '@/lib/people-table';
 import { ContactDialog } from '@/components/dashboard/ContactsPanel';
 import { PayerDialog } from '@/components/dashboard/PayersPanel';
 import { PatientManagement } from './PatientManagement';
@@ -60,10 +60,7 @@ function PayerPatientLinks({ payerId, patients, onChanged }: { payerId: string; 
 }
 
 const kindText = (k: 'patient' | 'contact' | 'payer') => k === 'patient' ? 'Patient' : k === 'contact' ? 'Contact' : 'Payer';
-const contactOf = (r: PeopleRecord) => ({ phone: r.patient?.phone ?? r.contact?.phone ?? r.payer?.phone ?? '', email: r.patient?.email ?? r.contact?.email ?? r.payer?.email ?? '' });
-/** Status is the saved record flag only; a record without one is never labelled active. */
-const statusOf = (r: PeopleRecord) => { const a = (r.patient ?? r.contact ?? r.payer)?.active; return a === true ? 'Active' : a === false ? 'Inactive' : 'Not recorded'; };
-/** Six-column provider/facility People grid over the existing saved records. */
+/** Provider/facility People grid with separate Phone and Email columns over the existing saved records. */
 export function PeopleTable() {
   const preview = usePortalPreview(); const qc = useQueryClient();
   const canContact = useRecordEditAccess('contacts'), canPayer = useRecordEditAccess('payers');
@@ -74,8 +71,8 @@ export function PeopleTable() {
   const activePatients = patients.filter(p => (p.kind ?? 'patient') === 'patient' && p.active !== false);
   const { rows: allRows } = buildPeople(patients, contacts, payers);
   const [search,setSearch]=useState(''),[kind,setKind]=useState('all'),[page,setPage]=useState(0),[selectedPatient,setSelectedPatient]=useState<PPatient|null>(null);
-  const filtered=allRows.filter(r=>(kind==='all'||r.kind===kind)&&[r.name,r.id,kindText(r.kind),statusOf(r),contactOf(r).email,contactOf(r).phone,contactOf(r).phone.replace(/\D/g,''),...r.links.map(l=>l.name)].filter(Boolean).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-  const lastPage=Math.max(0,Math.ceil(filtered.length/20)-1),shown=Math.min(page,lastPage);const rows=filtered.slice(shown*20,(shown+1)*20);
+  const [sort,setSort]=useState<PeopleSort>(null);
+  const directory=peopleDirectory(allRows,{search,kind,sort,page});const rows=directory.rows,shown=directory.page,lastPage=directory.pages-1;
   const unassigned=allRows.filter(r=>r.kind==='payer'&&!r.links.some(l=>l.kind==='patient')); 
   const [editing, setEditing] = useState<Editing>(null);
   const payerOpts = payers.filter(p => p.active !== false).map(p => ({ id: p.id, name: p.name }));
@@ -103,15 +100,16 @@ export function PeopleTable() {
     {form}
     <div className="people-table-actions"><label className="ds-support">Search<input className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Search people" placeholder="Name, phone, email or linked record" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><label className="ds-support">Type<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="People type" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="all">All people</option><option value="patient">Patients</option><option value="contact">Contacts</option><option value="payer">Payers</option></select></label></div>
     {loading ? <p role="status" className="ds-support">Loading…</p> : pq.isError || cq.isError || yq.isError ? <p role="alert" className="ds-support">People are unavailable right now.</p>
-      : <RecordTable tableId="people-records" rows={rows} rowKey={r => r.key} empty="No people match. Add a patient, contact or payer." columns={[
+      : <RecordTable tableId="people-records" rows={rows} rowKey={r => r.key} sort={sort} onSortChange={next => { setSort(next); setPage(0); }} empty="No people match. Add a patient, contact or payer." columns={[
         { id: 'name', label: 'Name', width: 190, minWidth: 150, wrap: true, sortValue: r => r.name, render: r => r.kind === 'patient' ? <button type="button" className="people-name-link" aria-label={`Upcoming trips for ${r.name}`} onClick={() => { setEditing(null); setSelectedPatient(r.patient); }}>{r.name}</button> : <span className="font-semibold">{r.name}</span> },
-        { id: 'type', label: 'Type', width: 90, minWidth: 80, render: r => kindText(r.kind) },
-        { id: 'details', label: 'Contact', width: 200, minWidth: 160, wrap: true, render: r => { const { phone, email } = contactOf(r); return phone || email ? <div className="space-y-0.5"><div>{phone || '—'}</div><div className="break-all">{email || '—'}</div></div> : <span className="text-ds-muted">Not recorded</span>; } },
-        { id: 'links', label: 'Relationship', width: 230, minWidth: 180, wrap: true, render: r => r.links.length ? <ul className="space-y-0.5">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <span className="text-ds-muted">{r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records'}</span> },
-        { id: 'status', label: 'Status', width: 90, minWidth: 80, render: r => statusOf(r) },
+        { id: 'type', label: 'Type', width: 90, minWidth: 80, sortValue: r => kindText(r.kind), render: r => kindText(r.kind) },
+        { id: 'phone', label: 'Phone', width: 130, minWidth: 110, sortValue: r => peopleContact(r).phone, render: r => peopleContact(r).phone || <span className="text-ds-muted">Not recorded</span> },
+        { id: 'email', label: 'Email', width: 200, minWidth: 140, sortValue: r => peopleContact(r).email, render: r => peopleContact(r).email || <span className="text-ds-muted">Not recorded</span> },
+        { id: 'links', label: 'Relationship', width: 230, minWidth: 180, wrap: true, sortValue: r => r.links.map(formatPeopleLink).join(', '), render: r => r.links.length ? <ul className="space-y-0.5">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <span className="text-ds-muted">{r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records'}</span> },
+        { id: 'status', label: 'Status', width: 90, minWidth: 80, sortValue: r => peopleStatus(r), render: r => peopleStatus(r) },
         { id: 'edit', label: 'Edit', width: 84, minWidth: 76, render: r => canEdit(r.kind, r.id) ? <button type="button" className="fleet-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Edit</button> : <span className="text-ds-muted">View only</span> },
       ]} />}
-    <div className="people-table-actions"><button type="button" className="fleet-btn" disabled={!shown} onClick={()=>setPage(shown-1)}>Previous people</button><span className="ds-support" role="status">Page {shown+1} of {Math.max(1,Math.ceil(filtered.length/20))} · {filtered.length} people</span><button type="button" className="fleet-btn" disabled={shown>=lastPage} onClick={()=>setPage(shown+1)}>Next people</button></div>
+    <div className="people-table-actions"><button type="button" className="fleet-btn" disabled={!shown} onClick={()=>setPage(shown-1)}>Previous people</button><span className="ds-support" role="status">Page {shown+1} of {directory.pages} · {directory.total} people</span><button type="button" className="fleet-btn" disabled={shown>=lastPage} onClick={()=>setPage(shown+1)}>Next people</button></div>
     {!!unassigned.length&&<section className="space-y-2 pt-2" aria-label="Payers to Assign"><h3 className="ds-label uppercase text-ds-primary">Payers to Assign</h3>
       <RecordTable tableId="payers-to-assign" rows={unassigned} rowKey={r => r.key} columns={[
         { id: 'payer', label: 'Payer', width: 260, minWidth: 180, wrap: true, render: r => <span className="font-semibold">{r.name}</span> },

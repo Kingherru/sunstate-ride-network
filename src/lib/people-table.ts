@@ -36,3 +36,25 @@ export function buildPeople(patients: PPatient[], contacts: PContact[], payers: 
 }
 
 export function formatPeopleLink(item: PeopleLink) { return `${kindLabel(item.kind)}: ${item.name}`; }
+
+/** Phone and email of the saved record itself; each is its own column. */
+export const peopleContact = (r: PeopleRecord) => ({ phone: (r.patient ?? r.contact ?? r.payer)?.phone?.trim() ?? '', email: (r.patient ?? r.contact ?? r.payer)?.email?.trim() ?? '' });
+/** Status is the saved record flag only; a record without one is never labelled active. */
+export const peopleStatus = (r: PeopleRecord) => { const a = (r.patient ?? r.contact ?? r.payer)?.active; return a === true ? 'Active' : a === false ? 'Inactive' : 'Not recorded'; };
+export type PeopleSortKey = 'name' | 'type' | 'phone' | 'email' | 'links' | 'status';
+export type PeopleSort = { id: string; desc: boolean } | null;
+export const PEOPLE_PAGE_SIZE = 20;
+const sortText = (r: PeopleRecord, key: string): string => key === 'name' ? r.name : key === 'type' ? kindLabel(r.kind) : key === 'phone' ? peopleContact(r).phone.replace(/\D/g, '') : key === 'email' ? peopleContact(r).email.toLowerCase() : key === 'links' ? r.links.map(formatPeopleLink).join(', ') : key === 'status' ? peopleStatus(r) : '';
+/** Search, type filter and sort run over every authorized record before paging, so no entry is unreachable and order spans the directory. Empty values sort last. */
+export function peopleDirectory(all: PeopleRecord[], query: { search?: string; kind?: string; sort?: PeopleSort; page?: number }) {
+  const needle = (query.search ?? '').trim().toLowerCase(), kind = query.kind ?? 'all';
+  const filtered = all.filter(r => (kind === 'all' || r.kind === kind) && (!needle || [r.name, r.id, kindLabel(r.kind), peopleStatus(r), peopleContact(r).email, peopleContact(r).phone, peopleContact(r).phone.replace(/\D/g, ''), ...r.links.map(l => l.name)].filter(Boolean).join(' ').toLowerCase().includes(needle)));
+  const sort = query.sort;
+  const sorted = sort ? filtered.map((r, i) => ({ r, i, v: sortText(r, sort.id) })).sort((a, b) => {
+    if (!a.v || !b.v) return !a.v === !b.v ? a.i - b.i : a.v ? -1 : 1;
+    const result = a.v.localeCompare(b.v, undefined, { numeric: true, sensitivity: 'base' }) || a.i - b.i;
+    return sort.desc ? -result : result;
+  }).map(x => x.r) : filtered;
+  const pages = Math.max(1, Math.ceil(sorted.length / PEOPLE_PAGE_SIZE)), page = Math.min(Math.max(0, query.page ?? 0), pages - 1);
+  return { total: sorted.length, pages, page, rows: sorted.slice(page * PEOPLE_PAGE_SIZE, (page + 1) * PEOPLE_PAGE_SIZE) };
+}

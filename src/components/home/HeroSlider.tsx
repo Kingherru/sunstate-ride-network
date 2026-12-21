@@ -1,143 +1,201 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { HOME_IMAGES } from "@/lib/site-config";
-import { cn } from "@/lib/utils";
+import styles from "./HeroSlider.module.css";
 
-const SLIDES = [
-  { ...HOME_IMAGES.hero, position: "object-[35%_center]" },
-  { ...HOME_IMAGES.family, position: "object-center" },
-];
+const slides = [
+  {
+    "id": "ride",
+    "label": "Find a ride",
+    "reverse": false,
+    "title": "Are you trying to find transportation?",
+    "lead": "Find a provider serving your pickup and destination. Request a one-way ride, a round trip, or several stops for a medical appointment.",
+    "cta": "Request a ride",
+    "href": "/book",
+    "image": "/images/home-audiences/ride.webp",
+    "alt": "A Florida transport driver talks with a wheelchair user outside an outpatient clinic."
+  },
+  {
+    "id": "patient",
+    "label": "Patients",
+    "reverse": false,
+    "title": "Are you a patient?",
+    "lead": "Plan your next appointment ride. Tell the provider about wheelchair access, a return pickup, or a driver who needs to wait.",
+    "cta": "Plan my trip",
+    "href": "/book",
+    "image": "/images/home-audiences/patient.webp",
+    "alt": "A patient and her daughter wait on a shaded porch with an appointment folder."
+  },
+  {
+    "id": "provider",
+    "label": "Providers",
+    "reverse": true,
+    "title": "Are you a provider?",
+    "lead": "Schedule your drivers and vehicles, find providers for referrals, and share the legs your team needs help covering.",
+    "cta": "Explore provider tools",
+    "href": "/for-providers",
+    "image": "/images/home-audiences/provider.webp",
+    "alt": "A transportation business owner checks her tablet beside an accessible van."
+  },
+  {
+    "id": "broker",
+    "label": "Brokers",
+    "reverse": false,
+    "title": "Are you a broker?",
+    "lead": "Coordinate ride requests with transportation providers in the areas your riders need. Keep pickup details, timing and handoffs together.",
+    "cta": "Explore coordination",
+    "href": "/how-it-works",
+    "image": "/images/home-audiences/broker.webp",
+    "alt": "A transportation coordinator wearing a headset reviews scheduling information with a colleague."
+  },
+  {
+    "id": "facility",
+    "label": "Nursing homes",
+    "reverse": true,
+    "title": "Are you a nursing home?",
+    "lead": "Arrange rides for residents, communicate mobility needs, and plan the return before the resident leaves for an appointment.",
+    "cta": "Explore facility booking",
+    "href": "/for-facilities",
+    "image": "/images/home-audiences/facility.webp",
+    "alt": "A nursing-home team member walks beside a resident using a rollator near the facility entrance."
+  },
+  {
+    "id": "coverage",
+    "label": "Outside your area",
+    "reverse": false,
+    "title": "Have patients outside your area?",
+    "lead": "When a patient travels beyond your usual service area, find a network provider or driver for the pickup, return, or remaining leg.",
+    "cta": "Find coverage",
+    "href": "/join",
+    "image": "/images/home-audiences/coverage.webp",
+    "alt": "Two transportation professionals compare a route beside their vans in North Florida."
+  }
+] as const;
+
+const motionKey = "mfn.banner.motion";
+const wrap = (index: number) => (index + slides.length) % slides.length;
 
 export function HeroSlider() {
   const [current, setCurrent] = useState(0);
-  const [previous, setPrevious] = useState<number | null>(null);
-  const [direction, setDirection] = useState<"next" | "previous">("next");
-  const [manualPause, setManualPause] = useState(false);
-  const [interactionPause, setInteractionPause] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const touchStart = useRef<number | null>(null);
+  const [deviceReduced, setDeviceReduced] = useState(true);
+  const [optedOut, setOptedOut] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const motion = !deviceReduced && !optedOut;
 
   useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncPreference = () => setDeviceReduced(preference.matches);
+    const syncVisibility = () => setHidden(document.hidden);
+    try { setOptedOut(localStorage.getItem(motionKey) === "off"); } catch { /* Storage is optional. */ }
+    syncPreference();
+    syncVisibility();
+    preference.addEventListener("change", syncPreference);
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      preference.removeEventListener("change", syncPreference);
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
   }, []);
 
-  const go = useCallback((offset: number) => {
-    setPrevious(current);
-    setDirection(offset > 0 ? "next" : "previous");
-    setCurrent((current + offset + SLIDES.length) % SLIDES.length);
-  }, [current]);
-
-  const paused = manualPause || interactionPause || reducedMotion;
   useEffect(() => {
-    if (paused) return;
-    const timer = window.setTimeout(() => go(1), 7000);
+    if (!motion || !auto || hover || focus || hidden) return;
+    const timer = window.setTimeout(() => setCurrent((index) => wrap(index + 1)), 10000);
     return () => window.clearTimeout(timer);
-  }, [go, paused]);
+  }, [auto, current, focus, hidden, hover, motion]);
+
+  function choose(index: number) {
+    const selected = wrap(index);
+    setCurrent(selected);
+    setAuto(false);
+    setAnnouncement("Slide " + (selected + 1) + " of " + slides.length + ". " + slides[selected].title);
+  }
+
+  function toggleMotion() {
+    const value = !optedOut;
+    setOptedOut(value);
+    setAuto(!value);
+    try {
+      if (value) localStorage.setItem(motionKey, "off");
+      else localStorage.removeItem(motionKey);
+    } catch { /* The choice still works for this visit. */ }
+  }
+
+  function onKey(event: KeyboardEvent<HTMLElement>) {
+    if (event.ctrlKey || event.altKey || event.metaKey || (event.target as HTMLElement).closest("select")) return;
+    const destinations: Record<string, number> = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: slides.length - 1 };
+    if (!(event.key in destinations)) return;
+    event.preventDefault();
+    if ((event.target as HTMLElement).closest("article")) nextButton.current?.focus();
+    choose(destinations[event.key]);
+  }
 
   return (
-    <div
-      className="relative h-[calc(100svh-4.75rem)] min-h-[30rem] w-full sm:h-auto sm:min-h-0 sm:aspect-[16/10] lg:aspect-auto lg:h-full"
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="Florida transportation assistance"
-      onMouseEnter={() => setInteractionPause(true)}
-      onMouseLeave={() => setInteractionPause(false)}
-      onFocus={() => setInteractionPause(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteractionPause(false);
+    <section className={styles.hero} data-motion={motion ? "on" : "off"} aria-labelledby="hero-title"
+      aria-roledescription="carousel" onKeyDown={onKey}
+      onPointerEnter={(event) => { if (event.pointerType === "mouse") setHover(true); }}
+      onPointerLeave={() => setHover(false)} onFocus={() => setFocus(true)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocus(false); }}
+      onTouchStart={(event) => {
+        touch.current = null;
+        if (event.touches.length !== 1 || (event.target as HTMLElement).closest("button,a,select")) return;
+        touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
       }}
-      onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }}
+      onTouchCancel={() => { touch.current = null; }}
       onTouchEnd={(event) => {
-        if (touchStart.current === null) return;
-        const distance = (event.changedTouches[0]?.clientX ?? touchStart.current) - touchStart.current;
-        touchStart.current = null;
-        if (Math.abs(distance) >= 45) go(distance < 0 ? 1 : -1);
-      }}
-    >
-      {SLIDES.map((slide, index) => {
+        const start = touch.current;
+        touch.current = null;
+        if (!start || !event.changedTouches.length) return;
+        const dx = event.changedTouches[0].clientX - start.x;
+        const dy = event.changedTouches[0].clientY - start.y;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) choose(current + (dx < 0 ? 1 : -1));
+      }}>
+      <h1 id="hero-title" className="sr-only">My Florida NEMT transportation and provider network</h1>
+      {slides.map((slide, index) => {
         const active = index === current;
-        const outgoing = index === previous;
         return (
-          <div
-            key={slide.src}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`${index + 1} of ${SLIDES.length}`}
-            aria-hidden={!active}
-            className={cn(
-              "absolute inset-0 transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none",
-              active && "z-20 translate-x-0 opacity-100",
-              !active && "pointer-events-none opacity-0",
-              outgoing && (direction === "next" ? "z-10 -translate-x-[3%]" : "z-10 translate-x-[3%]"),
-              !active && !outgoing && (direction === "next" ? "translate-x-[3%]" : "-translate-x-[3%]"),
-            )}
-          >
-            <img
-              src={slide.src}
-              width={slide.w}
-              height={slide.h}
-              alt={slide.alt}
-              loading={index === 0 ? "eager" : "lazy"}
-              draggable={false}
-              className={cn("h-full w-full object-cover", slide.position)}
-            />
-          </div>
+          <article key={slide.id} id={"audience-" + slide.id} className={styles.slide}
+            data-active={active} data-reverse={slide.reverse} role="group" aria-roledescription="slide"
+            aria-label={(index + 1) + " of " + slides.length + ", " + slide.label} aria-hidden={!active}>
+            <div className={styles.photo}>
+              <img src={slide.image} width={680} height={382} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} />
+            </div>
+            <div className={styles.panel}>
+              <h2>{slide.title}</h2>
+              <p>{slide.lead}</p>
+              <a className={styles.cta} href={slide.href} tabIndex={active ? undefined : -1}>{slide.cta}</a>
+              <div className={styles.prices}><a href="#membership" tabIndex={active ? undefined : -1}>
+                Platform membership <strong>$25/month</strong></a><strong>Patient accounts are free</strong></div>
+            </div>
+          </article>
         );
       })}
-
-      <div aria-hidden className="public-hero-fade absolute inset-y-0 left-0 z-30 w-1/3" />
-
-      <div className="absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-ds bg-ds-primary/90 p-1 text-ds-on-primary shadow-ds sm:bottom-5">
-        <button
-          type="button"
-          onClick={() => go(-1)}
-          aria-label="Previous photo"
-          className="flex size-10 items-center justify-center rounded-ds-sm transition-colors hover:bg-ds-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent"
-        >
-          <ChevronLeft className="size-5" aria-hidden />
-        </button>
-        <div className="flex items-center" aria-label="Choose a photo">
-          {SLIDES.map((slide, index) => (
-            <button
-              key={slide.src}
-              type="button"
-              onClick={() => {
-                if (index === current) return;
-                setPrevious(current);
-                setDirection(index > current ? "next" : "previous");
-                setCurrent(index);
-              }}
-              aria-label={`Show photo ${index + 1}`}
-              aria-current={index === current ? "true" : undefined}
-              className="flex size-9 items-center justify-center rounded-ds-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent"
-            >
-              <span aria-hidden className={cn("size-2 rounded-full transition-colors", index === current ? "bg-ds-accent" : "bg-ds-on-primary/45")} />
-            </button>
-          ))}
-        </div>
-        {!reducedMotion && (
-          <button
-            type="button"
-            onClick={() => setManualPause((value) => !value)}
-            aria-label={manualPause ? "Start automatic slideshow" : "Pause automatic slideshow"}
-            className="flex size-10 items-center justify-center rounded-ds-sm transition-colors hover:bg-ds-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent"
-          >
-            {manualPause ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
+      <nav className={styles.controls} aria-label="Slideshow controls">
+        <select className={styles.picker} aria-label="Choose a slide" value={current} onChange={(event) => choose(Number(event.target.value))}>
+          {slides.map((slide, index) => <option key={slide.id} value={index}>{index + 1}. {slide.label}</option>)}
+        </select>
+        <div className={styles.transport}>
+          <span className={styles.count} aria-hidden>{current + 1} / {slides.length}</span>
+          <button type="button" className={styles.motion} aria-label="Banner motion" aria-pressed={motion}
+            disabled={deviceReduced} title={deviceReduced ? "Reduced motion is on in your device settings" : undefined}
+            onClick={toggleMotion}>{motion ? "Motion on" : "Motion off"}</button>
+          <button type="button" aria-label="Previous slide" onClick={() => choose(current - 1)}><ChevronLeft aria-hidden /></button>
+          <button type="button" disabled={!motion} aria-label={motion && auto ? "Pause slideshow" : "Play slideshow"}
+            onClick={() => { setAuto(!auto); if (!auto) { setFocus(false); setHover(false); } }}>
+            {motion && auto ? <Pause aria-hidden /> : <Play aria-hidden />}
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => go(1)}
-          aria-label="Next photo"
-          className="flex size-10 items-center justify-center rounded-ds-sm transition-colors hover:bg-ds-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-accent"
-        >
-          <ChevronRight className="size-5" aria-hidden />
-        </button>
-      </div>
-    </div>
+          <button type="button" ref={nextButton} aria-label="Next slide" onClick={() => choose(current + 1)}><ChevronRight aria-hidden /></button>
+        </div>
+        <div className={styles.tabs}>{slides.map((slide, index) =>
+          <button key={slide.id} type="button" aria-controls={"audience-" + slide.id}
+            aria-current={index === current ? "true" : undefined} onClick={() => choose(index)}>{slide.label}</button>
+        )}</div>
+      </nav>
+      <span className="sr-only" role="status" aria-atomic="true">{announcement}</span>
+    </section>
   );
 }

@@ -7,6 +7,8 @@ import { AdminReservationDetailModal } from "./AdminReservationDetailModal";
 
 
 import {RecordTable} from '@/components/portal/RecordTable';
+import {legColumns} from '@/lib/leg-columns';
+import {useLegClock} from '@/components/portal/use-leg-clock';
 
 const STATUS_OPTIONS = ["all", "pending", "assigned", "in_progress", "completed", "canceled", "no_show"];
 
@@ -15,6 +17,7 @@ function StatusBadge({ status }: { status: string | null | undefined }) {
 }
 
 export function AdminTripsPanel() {
+  const clock = useLegClock();
   const fetch = useServerFn(listAllTripsAdmin);
   const [status, setStatus] = useState("all");
   const q = useQuery({
@@ -36,9 +39,8 @@ export function AdminTripsPanel() {
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
         <RecordTable<any> tableId="admin-trips" rows={q.data ?? []} rowKey={t=>t.id} empty={q.isLoading?'Loading trips…':q.error?(q.error as Error).message:'No trips found.'} columns={[
           {id:'id',label:'Trip ID',render:t=>t.display_id ?? t.id.slice(0,8)},
-          {id:'date',label:'Date / Time',width:230,render:t=>`${t.pickup_date} ${t.pickup_time?.slice(0,5) ?? ''}`},
           {id:'patient',label:'Patient',width:240,render:t=>`${t.patient_first_name} ${t.patient_last_name}`},
-          {id:'route',label:'Route',width:250,render:t=>`${t.pickup_city} ${t.pickup_zip ?? ''} ↓ ${t.dropoff_city} ${t.dropoff_zip ?? ''}`},
+          ...legColumns<any>(t=>({pickupDate:t.pickup_date,pickupTime:t.pickup_time,pickup:{city:t.pickup_city,zip:t.pickup_zip},dropoff:{city:t.dropoff_city,zip:t.dropoff_zip}}),{clock,leg:false,parts:['city','zip'],appointment:false,dropoffTime:false,hideable:false}),
           {id:'original',label:'Original provider',width:250,hideable:true,render:t=>t.original_provider_name ?? '—'},
           {id:'assigned',label:'Assigned provider',width:250,render:t=>t.assigned_provider_name ?? 'Unassigned'},
           {id:'source',label:'Source',hideable:true,render:t=>t.source ?? '—'},
@@ -72,6 +74,7 @@ const RESV_TABS: { id: ResvState; label: string; blurb: string }[] = [
 ];
 
 export function AdminReservationsPanel() {
+  const clock = useLegClock();
   const fetch = useServerFn(listAllReservationsAdmin);
   const [state, setState] = useState<ResvState>("unconfirmed");
   const [status, setStatus] = useState("all");
@@ -141,10 +144,8 @@ export function AdminReservationsPanel() {
 
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
         <RecordTable<any> tableId="admin-reservations" rows={q.data ?? []} rowKey={r=>r.id} onRowClick={r=>setOpenId(r.id)} rowLabel={r=>`Open reservation ${r.id.slice(0,8)}`} empty={q.isLoading?'Loading reservations…':q.error?(q.error as Error).message:'No reservations in this bucket.'} columns={[
-          {id:'date',label:'Date / Time',width:230,render:r=>`${r.pickup_date} ${r.pickup_time?.slice(0,5) ?? ''}`},
           {id:'patient',label:'Patient',width:240,render:r=>`${r.patient_first_name} ${r.patient_last_name}`},
-          {id:'pickup',label:'Pickup',width:240,render:r=>`${r.pickup_city} ${r.pickup_zip}`},
-          {id:'dropoff',label:'Dropoff',width:240,render:r=>`${r.dropoff_city} ${r.dropoff_zip ?? ''}`},
+          ...legColumns<any>(r=>({pickupDate:r.pickup_date,pickupTime:r.pickup_time,pickup:{city:r.pickup_city,zip:r.pickup_zip},dropoff:{city:r.dropoff_city,zip:r.dropoff_zip}}),{clock,leg:false,parts:['city','zip'],appointment:false,dropoffTime:false,hideable:false}),
           {id:'type',label:'Type',render:r=>r.transport_type ?? '—'},
           {id:'status',label:'Status',minWidth:210,width:230,wrap:true,render:r=><StatusBadge status={r.status}/>},
           {id:'assigned',label:'Assigned',render:r=>r.assigned_provider_id?'Yes':'—'},

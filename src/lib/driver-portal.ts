@@ -142,3 +142,11 @@ export function endpointLines(street: string | null, city: string | null, parts:
   const line3 = [parts?.building && `Building ${parts.building}`, parts?.accessCode && `Access code ${parts.accessCode}`].filter(Boolean).join(' · ');
   return [line1, line2, line3].filter(Boolean);
 }
+
+export const driverLegLabel = (k: string) => k === 'outbound' ? 'Outbound' : k === 'return' ? 'Return' : `Leg ${Number(k.slice(5)) + 2}`;
+/** One assigned leg in the shared leg presentation: only this leg's own stored endpoints; a former assignment keeps no address detail. */
+export function driverLegView(l: DriverLeg): import('./leg-columns').LegView {
+  const gone = ['fulfilled', 'withdrawn', 'declined'].includes(String(l.response_status));
+  const place = (street: string | null, city: string | null, parts: LegEndpoint | null | undefined) => ({ street, city, state: parts?.state ?? null, zip: parts?.zip ?? null, unit: parts?.unit ?? null, building: parts?.building ?? null, accessCode: parts?.accessCode ?? null });
+  return { label: driverLegLabel(l.leg_key), pickupDate: l.leg_date, pickupTime: l.start_time, dropoffTime: l.end_time, pickup: place(l.from_address, l.from_city, l.from_parts), dropoff: place(l.to_address, l.to_city, l.to_parts), withheld: gone, withheldLabel: 'No longer assigned' };
+}
