@@ -18,7 +18,7 @@ export const listAllTripsAdmin = createServerFn({ method: "GET" })
     await requireOps(context);
     let q = context.supabase
       .from("trips")
-      .select("id, display_id, status, pickup_date, pickup_time, pickup_city, pickup_zip, dropoff_city, dropoff_zip, patient_first_name, patient_last_name, transport_type, cost_total, provider_payout_cents, platform_fee_cents, referral_fee_cents, referral_fee_source_user_id, payment_status, payout_status, source, created_by, assigned_to, created_at")
+      .select("id, display_id, status, pickup_date, pickup_time, pickup_city, pickup_zip, dropoff_city, dropoff_zip, patient_first_name, patient_last_name, transport_type, cost_total, provider_payout_cents, platform_fee_cents, referral_fee_cents, referral_fee_source_user_id, payment_status, payout_status, source, created_by, assigned_to, created_at, appointment_time, round_trip, return_date, return_pickup_time, return_dropoff_time, return_dropoff_at, return_pickup_building, return_pickup_suite, additional_stops, estimated_dropoff_at, pickup_timezone")
       .order("pickup_date", { ascending: false })
       .order("pickup_time", { ascending: false })
       .limit(Math.min(data.limit ?? 200, 500));
@@ -122,7 +122,7 @@ export const listAllReservationsAdmin = createServerFn({ method: "GET" })
     const state = data.reservation_state ?? "unconfirmed";
     let q = context.supabase
       .from("ride_requests")
-      .select("id, status, reservation_state, pickup_date, pickup_time, pickup_city, pickup_zip, dropoff_city, dropoff_zip, patient_first_name, patient_last_name, transport_type, requester_user_id, created_at, assigned_provider_id")
+      .select("id, status, reservation_state, pickup_date, pickup_time, pickup_city, pickup_zip, dropoff_city, dropoff_zip, patient_first_name, patient_last_name, transport_type, requester_user_id, created_at, assigned_provider_id, appointment_time, round_trip, return_date, return_pickup_time, return_dropoff_time, return_pickup_building, return_pickup_suite, additional_stops, pickup_timezone")
       .order("pickup_date", { ascending: state === "past" || state === "history" })
       .order("pickup_time", { ascending: false })
       .limit(Math.min(data.limit ?? 200, 500));

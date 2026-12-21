@@ -9,6 +9,7 @@ import { AdminReservationDetailModal } from "./AdminReservationDetailModal";
 import {RecordTable} from '@/components/portal/RecordTable';
 import {legColumns} from '@/lib/leg-columns';
 import {useLegClock} from '@/components/portal/use-leg-clock';
+import {tripLegTableRows,type TripLegTableRow} from '@/lib/trip-table-legs';
 
 const STATUS_OPTIONS = ["all", "pending", "assigned", "in_progress", "completed", "canceled", "no_show"];
 
@@ -37,19 +38,19 @@ export function AdminTripsPanel() {
       </div>
 
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
-        <RecordTable<any> tableId="admin-trips" rows={q.data ?? []} rowKey={t=>t.id} empty={q.isLoading?'Loading trips…':q.error?(q.error as Error).message:'No trips found.'} columns={[
-          {id:'id',label:'Trip ID',render:t=>t.display_id ?? t.id.slice(0,8)},
-          {id:'patient',label:'Patient',width:240,render:t=>`${t.patient_first_name} ${t.patient_last_name}`},
-          ...legColumns<any>(t=>({pickupDate:t.pickup_date,pickupTime:t.pickup_time,pickup:{city:t.pickup_city,zip:t.pickup_zip},dropoff:{city:t.dropoff_city,zip:t.dropoff_zip}}),{clock,leg:false,parts:['city','zip'],appointment:false,dropoffTime:false,hideable:false}),
-          {id:'original',label:'Original provider',width:250,hideable:true,render:t=>t.original_provider_name ?? '—'},
-          {id:'assigned',label:'Assigned provider',width:250,render:t=>t.assigned_provider_name ?? 'Unassigned'},
-          {id:'source',label:'Source',hideable:true,render:t=>t.source ?? '—'},
-          {id:'status',label:'Status',width:230,minWidth:210,wrap:true,render:t=><StatusBadge status={t.status}/>},
-          {id:'payment',label:'Payment',width:230,minWidth:210,wrap:true,render:t=><StatusBadge status={t.payment_status}/>},
-          {id:'charge',label:'Charge',render:t=>fmtUsd(t.cost_total,false)},
-          {id:'referral',label:'Referral fee',hideable:true,render:t=>fmtUsd(t.referral_fee_cents,true)},
-          {id:'fee',label:'Platform fee',hideable:true,render:t=>fmtUsd(t.platform_fee_cents,true)},
-          {id:'net',label:'Provider net',render:t=>fmtUsd(t.provider_payout_cents,true)},
+        <RecordTable<TripLegTableRow<any>> tableId="admin-trips" rows={(q.data ?? []).flatMap(t=>tripLegTableRows(t))} rowKey={r=>r.id} empty={q.isLoading?'Loading trips…':q.error?(q.error as Error).message:'No trips found.'} columns={[
+          {id:'id',label:'Trip ID',render:r=>r.first?r.booking.display_id ?? r.booking.id.slice(0,8):''},
+          {id:'patient',label:'Patient',width:240,render:r=>r.first?`${r.booking.patient_first_name} ${r.booking.patient_last_name}`:''},
+          ...legColumns<TripLegTableRow<any>>(r=>r.view,{clock,parts:['city','zip'],hideable:false,sortable:false}),
+          {id:'original',label:'Original provider',width:250,hideable:true,render:r=>r.first?r.booking.original_provider_name ?? '—':''},
+          {id:'assigned',label:'Assigned provider',width:250,render:r=>r.first?r.booking.assigned_provider_name ?? 'Unassigned':''},
+          {id:'source',label:'Source',hideable:true,render:r=>r.first?r.booking.source ?? '—':''},
+          {id:'status',label:'Status',width:230,minWidth:210,wrap:true,render:r=>r.first?<StatusBadge status={r.booking.status}/>:''},
+          {id:'payment',label:'Payment',width:230,minWidth:210,wrap:true,render:r=>r.first?<StatusBadge status={r.booking.payment_status}/>:''},
+          {id:'charge',label:'Charge',render:r=>r.first?fmtUsd(r.booking.cost_total,false):''},
+          {id:'referral',label:'Referral fee',hideable:true,render:r=>r.first?fmtUsd(r.booking.referral_fee_cents,true):''},
+          {id:'fee',label:'Platform fee',hideable:true,render:r=>r.first?fmtUsd(r.booking.platform_fee_cents,true):''},
+          {id:'net',label:'Provider net',render:r=>r.first?fmtUsd(r.booking.provider_payout_cents,true):''},
         ]}/>
 
       </div>
@@ -143,13 +144,13 @@ export function AdminReservationsPanel() {
       </div>
 
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
-        <RecordTable<any> tableId="admin-reservations" rows={q.data ?? []} rowKey={r=>r.id} onRowClick={r=>setOpenId(r.id)} rowLabel={r=>`Open reservation ${r.id.slice(0,8)}`} empty={q.isLoading?'Loading reservations…':q.error?(q.error as Error).message:'No reservations in this bucket.'} columns={[
-          {id:'patient',label:'Patient',width:240,render:r=>`${r.patient_first_name} ${r.patient_last_name}`},
-          ...legColumns<any>(r=>({pickupDate:r.pickup_date,pickupTime:r.pickup_time,pickup:{city:r.pickup_city,zip:r.pickup_zip},dropoff:{city:r.dropoff_city,zip:r.dropoff_zip}}),{clock,leg:false,parts:['city','zip'],appointment:false,dropoffTime:false,hideable:false}),
-          {id:'type',label:'Type',render:r=>r.transport_type ?? '—'},
-          {id:'status',label:'Status',minWidth:210,width:230,wrap:true,render:r=><StatusBadge status={r.status}/>},
-          {id:'assigned',label:'Assigned',render:r=>r.assigned_provider_id?'Yes':'—'},
-          {id:'created',label:'Created',hideable:true,render:r=>r.created_at?new Date(r.created_at).toLocaleDateString():'—'},
+        <RecordTable<TripLegTableRow<any>> tableId="admin-reservations" rows={(q.data ?? []).flatMap(r=>tripLegTableRows(r))} rowKey={r=>r.id} onRowClick={r=>setOpenId(r.booking.id)} rowLabel={r=>`Open reservation ${r.booking.id.slice(0,8)}`} empty={q.isLoading?'Loading reservations…':q.error?(q.error as Error).message:'No reservations in this bucket.'} columns={[
+          {id:'patient',label:'Patient',width:240,render:r=>r.first?`${r.booking.patient_first_name} ${r.booking.patient_last_name}`:''},
+          ...legColumns<TripLegTableRow<any>>(r=>r.view,{clock,parts:['city','zip'],hideable:false,sortable:false}),
+          {id:'type',label:'Type',render:r=>r.first?r.booking.transport_type ?? '—':''},
+          {id:'status',label:'Status',minWidth:210,width:230,wrap:true,render:r=>r.first?<StatusBadge status={r.booking.status}/>:''},
+          {id:'assigned',label:'Assigned',render:r=>r.first?r.booking.assigned_provider_id?'Yes':'—':''},
+          {id:'created',label:'Created',hideable:true,render:r=>r.first?r.booking.created_at?new Date(r.booking.created_at).toLocaleDateString():'—':''},
         ]}/>
 
       </div>

@@ -9,7 +9,7 @@ export const listScheduleLegs = createServerFn({ method: 'GET' }).middleware([re
   .inputValidator((i: unknown) => z.object({ tripIds: z.array(z.string().uuid()).max(500) }).parse(i))
   .handler(async ({ data, context }) => {
     if (!data.tripIds.length) return [] as LegRow[];
-    const { data: rows, error } = await (context.supabase as any).from('trip_schedule_legs').select('id,trip_id,leg_key,leg_date,driver_id,vehicle_id,start_time,end_time,status,completed_at,payout_cents,payout_kind,performing_workspace_id,referral_distribution_id,referral_amount_cents,retired_at').in('trip_id', data.tripIds).is('retired_at', null);
+    const { data: rows, error } = await (context.supabase as any).from('trip_schedule_legs').select('id,trip_id,leg_key,sequence,from_address,from_city,to_address,to_city,leg_date,driver_id,vehicle_id,start_time,end_time,status,completed_at,payout_cents,payout_kind,performing_workspace_id,referral_distribution_id,referral_amount_cents,retired_at').in('trip_id', data.tripIds).is('retired_at', null);
     if (error) throw new Error('Leg schedule unavailable');
     return (rows ?? []) as LegRow[];
   });

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from '@tanstack/react-start';
 
 import { Link } from "@tanstack/react-router";
 import { CalendarIcon, SearchIcon } from "lucide-react";
@@ -19,6 +20,9 @@ import {useLegClock} from '@/components/portal/use-leg-clock';
 import {reservationCategory,type ReservationCategory} from '@/lib/provider-reservation-groups';
 import {CopyProviderTrip} from '@/components/portal/CopyProviderTrip';
 import {DsButton} from '@/components/ds/controls';
+import {listScheduleLegs} from '@/lib/schedule-legs.functions';
+import type {LegRow} from '@/lib/schedule-legs';
+import {tripLegTableRows,type TripLegTableRow} from '@/lib/trip-table-legs';
 
 /**
  * TripHistoryPanel
@@ -37,6 +41,8 @@ import {DsButton} from '@/components/ds/controls';
 
 type HistoryTrip = {
   id: string;
+  ride_request_id?: string | null;
+  legScoped?: boolean;
   network_distribution_id?:string|null; network_provider_workspace_id?:string|null; source_workspace_id?:string|null; referral_target_id?:string|null;
   trip_number: string | null;
   status: string | null;
@@ -45,11 +51,11 @@ type HistoryTrip = {
   pickup_time: string | null;
   patient_first_name: string | null;
   patient_last_name: string | null;
-  pickup_address: string | null;
-  pickup_city: string | null;
+  pickup_address?: string | null;
+  pickup_city?: string | null;
   pickup_state?: string | null; pickup_zip?: string | null; appointment_time?: string | null; dropoff_state?: string | null; dropoff_zip?: string | null;
-  dropoff_address: string | null;
-  dropoff_city: string | null;
+  dropoff_address?: string | null;
+  dropoff_city?: string | null;
 
   payment_status: string | null;
   payout_status: string | null;
@@ -62,7 +68,7 @@ type HistoryTrip = {
   updated_at: string | null;
   created_at: string | null;
 };
-
+type HistoryRow = TripLegTableRow<HistoryTrip>;
 
 type ViewMode = "list" | "weekly" | "monthly";
 type Preset = "7d" | "30d" | "week" | "month" | "last_month" | "all" | "custom";
@@ -169,6 +175,7 @@ function groupKeyDaily(dateIso: string): string {
 
 export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=false }: { userId: string; category?:ReservationCategory; workspaceId?:string; includeCanceled?: boolean }) {
   const clock = useLegClock();
+  const listLegs = useServerFn(listScheduleLegs);
   const [statusFilter, setStatusFilter] = useState<'all'|'canceled'|'active'>('all');
   const preview = usePortalPreview();
   const openDetails=useRequestDetails();
@@ -203,7 +210,7 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
       let query = supabase
         .from("trips")
         .select(
-          "id, ride_request_id,network_distribution_id,network_provider_workspace_id,referral_target_id,trip_number, status, reservation_state, pickup_date, pickup_time, patient_first_name, patient_last_name, pickup_address, pickup_city, pickup_state, pickup_zip, appointment_time, dropoff_address, dropoff_city, dropoff_state, dropoff_zip, payment_status, payout_status, cost_total, provider_payout_cents, driver_id, assigned_to, created_by, completed_at, updated_at, created_at",
+          "id, ride_request_id,network_distribution_id,network_provider_workspace_id,referral_target_id,trip_number, status, reservation_state, pickup_date, pickup_time, round_trip, patient_first_name, patient_last_name, payment_status, payout_status, cost_total, provider_payout_cents, driver_id, assigned_to, created_by, completed_at, updated_at, created_at",
         )
         .or(
           `status.in.(${[...COMPLETED_STATUSES, ...(includeCanceled ? CANCELED_STATUSES : [])].join(",")}),reservation_state.in.(past,history),pickup_date.lt.${todayIso}`,
@@ -214,8 +221,23 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
       if (toIsoStr) query = query.lte("pickup_date", toIsoStr);
       const { data, error } = await query;
       if (error) throw error;
-      if(category){const ids=(data??[]).map(t=>t.ride_request_id).filter((id):id is string=>!!id);const {data:sources}=ids.length?await supabase.from('ride_requests').select('id,workspace_id').in('id',ids):{data:[]};return (data??[]).map(t=>({...t,source_workspace_id:sources?.find(s=>s.id===t.ride_request_id)?.workspace_id??null})) as HistoryTrip[];}
-      return (data ?? []) as HistoryTrip[];
+      const base=(data??[]) as HistoryTrip[];
+      const requestIds=base.map(t=>t.ride_request_id).filter((id):id is string=>!!id);
+      const distributionIds=base.map(t=>t.network_distribution_id).filter((id):id is string=>!!id);
+      const {data:sources}=requestIds.length?await supabase.from('ride_requests').select('id,workspace_id').in('id',requestIds):{data:[]};
+      const {data:distributions}=distributionIds.length?await supabase.from('trip_distributions').select('id,leg_ids').in('id',distributionIds):{data:[]};
+      const classified=base.map(t=>{
+        const sourceWorkspace=sources?.find(s=>s.id===t.ride_request_id)?.workspace_id??null;
+        const sourceOwned=t.created_by===userId||(!!workspaceId&&sourceWorkspace===workspaceId);
+        const receiver=(!!workspaceId&&t.network_provider_workspace_id===workspaceId)||(t.assigned_to===userId&&t.created_by!==userId);
+        const distribution=distributions?.find(d=>d.id===t.network_distribution_id);
+        const wholeBooking=distribution&&distribution.leg_ids===null;
+        return {...t,source_workspace_id:sourceWorkspace,legScoped:receiver&&!sourceOwned&&!wholeBooking};
+      });
+      const fullIds=classified.filter(t=>!t.legScoped).map(t=>t.id);
+      const {data:full,error:fullError}=fullIds.length?await supabase.from('trips').select('id,pickup_address,pickup_address_details,pickup_unit,pickup_access_code,pickup_city,pickup_state,pickup_zip,pickup_timezone,dropoff_address,dropoff_unit,dropoff_access_code,dropoff_city,dropoff_state,dropoff_zip,dropoff_timezone,appointment_time,return_date,return_pickup_time,return_dropoff_time,return_dropoff_at,return_pickup_building,return_pickup_suite,additional_stops,estimated_dropoff_at,estimated_duration_seconds').in('id',fullIds):{data:[],error:null};
+      if(fullError)throw fullError;
+      return classified.map(t=>({...t,...full?.find(row=>row.id===t.id)}));
     },
   });
 
@@ -236,6 +258,21 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
 
 
   const allTrips = q.data ?? [];
+  const historyTripIds = useMemo(() => allTrips.map(t => t.id), [allTrips]);
+  const legsQ = usePortalQuery<LegRow[]>({
+    queryKey: ['trip-history-legs', historyTripIds.join(',')],
+    enabled: historyTripIds.length > 0,
+    queryFn: async () => {
+      const out: LegRow[] = [];
+      for (let i = 0; i < historyTripIds.length; i += 500) out.push(...await listLegs({ data: { tripIds: historyTripIds.slice(i, i + 500) } }));
+      return out;
+    },
+  });
+  const legMap = useMemo(() => {
+    const map = new Map<string, LegRow[]>();
+    for (const leg of legsQ.data ?? []) map.set(leg.trip_id, [...map.get(leg.trip_id) ?? [], leg]);
+    return map;
+  }, [legsQ.data]);
   const driverIds = useMemo(
     () => Array.from(new Set(allTrips.map((t) => t.driver_id).filter(Boolean) as string[])),
     [allTrips],
@@ -271,21 +308,21 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
       if (paymentFilter === "paid" && (t.payment_status ?? "").toLowerCase() !== "paid") return false;
       if (paymentFilter === "unpaid" && (t.payment_status ?? "").toLowerCase() === "paid") return false;
       if (!s) return true;
+      const legText = tripLegTableRows(t, legMap.get(t.id) ?? [], { scopeToRows: t.legScoped }).flatMap(row => [
+        row.view.pickup?.street ?? '', row.view.pickup?.city ?? '', row.view.dropoff?.street ?? '', row.view.dropoff?.city ?? '',
+      ]);
       const hay = [
         t.trip_number ?? "",
         t.id.slice(0, 8),
         t.patient_first_name ?? "",
         t.patient_last_name ?? "",
-        t.pickup_address ?? "",
-        t.pickup_city ?? "",
-        t.dropoff_address ?? "",
-        t.dropoff_city ?? "",
+        ...legText,
       ]
         .join(" ")
         .toLowerCase();
       return hay.includes(s);
     });
-  }, [allTrips, search, paymentFilter, completion,category,workspaceId,userId,includeCanceled,statusFilter]);
+  }, [allTrips, legMap, search, paymentFilter, completion,category,workspaceId,userId,includeCanceled,statusFilter]);
 
   const needsCompletionCount = useMemo(
     () => filtered.filter((t) => !isCompleted(t)).length,
@@ -485,13 +522,13 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
       </div>
 
       {/* Results */}
-      {q.isLoading && <div className="text-sm text-muted-foreground">Loading trip history…</div>}
-      {q.isError && (
+      {(q.isLoading || legsQ.isLoading) && <div className="text-sm text-muted-foreground">Loading trip history…</div>}
+      {(q.isError || legsQ.isError) && (
         <div className="bg-card border border-border rounded-sm p-8 text-sm text-destructive">
           Could not load trip history. Please try again.
         </div>
       )}
-      {!q.isLoading && filtered.length === 0 && (
+      {!q.isLoading && !legsQ.isLoading && filtered.length === 0 && (
         <div className="bg-card border border-border rounded-sm p-8 text-sm text-muted-foreground">
           No past trips match these filters. Try widening the date range or clearing the search.
         </div>
@@ -506,13 +543,13 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
                 · {trips.length} trip{trips.length === 1 ? "" : "s"}
               </span>
             </div>
-            <HistoryTable rows={trips} columns={[
-              {id:'patient',label:'Patient',render:t=><span className="inline-flex flex-wrap items-center gap-1.5">{`${t.patient_first_name??''} ${t.patient_last_name??''}`}{isCanceled(t)&&<span className="trip-mini-badge ds-status-red" data-canceled-badge>Canceled</span>}</span>},
-              ...legColumns<HistoryTrip>(t=>({pickupDate:t.pickup_date,pickupTime:t.pickup_time,appointmentTime:t.appointment_time,pickup:{street:t.pickup_address,city:t.pickup_city,state:t.pickup_state,zip:t.pickup_zip},dropoff:{street:t.dropoff_address,city:t.dropoff_city,state:t.dropoff_state,zip:t.dropoff_zip}}),{clock,leg:false,dropoffTime:false}),
-              {id:'driver',label:'Driver',render:t=>t.driver_id?driverMap.get(t.driver_id)??'Not available':'Unassigned'},
-              {id:'payment',label:'Payment',render:t=>t.payment_status??'Not recorded'},
-              {id:'payout',label:'Payout',render:t=>fmtUsd(t.provider_payout_cents)},
-              {id:'actions',label:'Trip',render:t=><div className="flex flex-wrap gap-2"><DsButton variant="ghost" size="sm" onClick={()=>openDetails({kind:'trip',id:t.id})}>{t.trip_number??'Open trip'}</DsButton>{workspaceId&&<CopyProviderTrip workspaceId={workspaceId} tripId={t.id}/>}</div>},
+            <HistoryTable rows={trips.flatMap(t=>tripLegTableRows(t,legMap.get(t.id)??[],{scopeToRows:t.legScoped}))} columns={[
+              {id:'patient',label:'Patient',render:r=>r.first?<span className="inline-flex flex-wrap items-center gap-1.5">{`${r.booking.patient_first_name??''} ${r.booking.patient_last_name??''}`}{isCanceled(r.booking)&&<span className="trip-mini-badge ds-status-red" data-canceled-badge>Canceled</span>}</span>:''},
+              ...legColumns<HistoryRow>(r=>r.view,{clock,sortable:false}),
+              {id:'driver',label:'Driver',render:r=>r.driverId?driverMap.get(r.driverId)??'Not available':'Unassigned'},
+              {id:'payment',label:'Payment',render:r=>r.first?r.booking.payment_status??'Not recorded':''},
+              {id:'payout',label:'Payout',render:r=>r.first?fmtUsd(r.booking.provider_payout_cents):''},
+              {id:'actions',label:'Trip',render:r=>r.first?<div className="flex flex-wrap gap-2"><DsButton variant="ghost" size="sm" onClick={()=>openDetails({kind:'trip',id:r.booking.id})}>{r.booking.trip_number??'Open trip'}</DsButton>{workspaceId&&<CopyProviderTrip workspaceId={workspaceId} tripId={r.booking.id}/>}</div>:''},
             ]}/>
           </section>
         ))}

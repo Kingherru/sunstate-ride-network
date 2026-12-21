@@ -19,6 +19,7 @@ import {RecordTable} from '@/components/portal/RecordTable';
 import {legColumns} from '@/lib/leg-columns';
 import {useLegClock} from '@/components/portal/use-leg-clock';
 import {CustomerSelectedExport} from '@/components/portal/CustomerSelectedExport';
+import {tripLegTableRows,type TripLegTableRow} from '@/lib/trip-table-legs';
 
 export const Route = createFileRoute("/_authenticated/portal/requests/")({
   head: () => ({ meta: [{ title: "Trip History — MY FLORIDA NEMT Portal" },{name:'description',content:'Authorized upcoming trips, patient timeline, history and existing payment records.'},{property:'og:title',content:'Trip History — MY FLORIDA NEMT Portal'},{property:'og:description',content:'Your authorized trip timeline and history.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}, { name: "robots", content: "noindex, nofollow" }] }),
@@ -140,17 +141,17 @@ function History({ rows }: { rows: RequestListRow[] }) {
         </DsEmpty>
       ) : (
         <>
-          <RecordTable<RequestListRow> tableId="portal-request-history" rows={visible} rowKey={r=>r.id}
-            onRowClick={r=>open({kind:'request',id:r.id})} rowLabel={r=>`Open request ${r.mfn_id || shortId(r.id)}`} columns={[
-              {id:'request',label:'Request',width:210,minWidth:180,render:r=>r.mfn_id ?? `#${shortId(r.id)}`},
-              {id:'rider',label:'Rider',width:240,render:r=>[r.patient_first_name,r.patient_last_name].filter(Boolean).join(' ') || 'Not provided'},
-              ...legColumns<RequestListRow>(r=>({pickupDate:r.pickup_date,pickupTime:r.pickup_time,pickup:{city:r.pickup_city,state:r.pickup_state},dropoff:{city:r.dropoff_city,state:r.dropoff_state}}),{clock,leg:false,parts:['city','state'],appointment:false,dropoffTime:false,hideable:false}),
-              {id:'submitted',label:'Submitted',width:190,hideable:true,render:r=>fmtDateTime(r.created_at)},
-              {id:'service',label:'Service',width:290,render:r=>`${categoryLabel(r)}${!isDelivery(r)?` · ${serviceLabel(r)}`:''}`},
-              {id:'provider',label:'Provider',width:220,hideable:true,render:r=>r.selected_provider_mfn_id ?? 'Not assigned'},
-              {id:'source',label:'Source',hideable:true,render:r=>sourceLabel(r.submitted_via)},
-              {id:'status',label:'Status',width:290,minWidth:280,wrap:true,render:r=><StatusBadge status={r.network_status || r.status}/>},
-              {id:'actions',label:'Actions',width:240,minWidth:230,wrap:true,render:r=><CopyButton busy={copying===r.id} onClick={()=>copyToNewTrip(r)}/>},
+          <RecordTable<TripLegTableRow<RequestListRow>> tableId="portal-request-history" rows={visible.flatMap(r=>tripLegTableRows(r))} rowKey={r=>r.id}
+            onRowClick={r=>open({kind:'request',id:r.booking.id})} rowLabel={r=>`Open request ${r.booking.mfn_id || shortId(r.booking.id)}`} columns={[
+              {id:'request',label:'Request',width:210,minWidth:180,render:r=>r.first?r.booking.mfn_id ?? `#${shortId(r.booking.id)}`:''},
+              {id:'rider',label:'Rider',width:240,render:r=>r.first?[r.booking.patient_first_name,r.booking.patient_last_name].filter(Boolean).join(' ') || 'Not provided':''},
+              ...legColumns<TripLegTableRow<RequestListRow>>(r=>r.view,{clock,parts:['city','state'],hideable:false,sortable:false}),
+              {id:'submitted',label:'Submitted',width:190,hideable:true,render:r=>r.first?fmtDateTime(r.booking.created_at):''},
+              {id:'service',label:'Service',width:290,render:r=>r.first?`${categoryLabel(r.booking)}${!isDelivery(r.booking)?` · ${serviceLabel(r.booking)}`:''}`:''},
+              {id:'provider',label:'Provider',width:220,hideable:true,render:r=>r.first?r.booking.selected_provider_mfn_id ?? 'Not assigned':''},
+              {id:'source',label:'Source',hideable:true,render:r=>r.first?sourceLabel(r.booking.submitted_via):''},
+              {id:'status',label:'Status',width:290,minWidth:280,wrap:true,render:r=>r.first?<StatusBadge status={r.booking.network_status || r.booking.status}/>:''},
+              {id:'actions',label:'Actions',width:240,minWidth:230,wrap:true,render:r=>r.first?<CopyButton busy={copying===r.booking.id} onClick={()=>copyToNewTrip(r.booking)}/>:''},
             ]}/>
           {filtered.length > shown && (
             <div className="border-t border-ds-border px-4 py-3 text-center sm:px-5">
