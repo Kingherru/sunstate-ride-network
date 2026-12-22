@@ -1,0 +1,25 @@
+/* Approved Portal Review treatment, scoped only to Provider Settings > API and Billing. */
+.theme-portal .settings-review-stack { display: grid; min-width: 0; gap: 17px; }
+.theme-portal .settings-review-grid { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); align-items: stretch; gap: 16px; }
+.theme-portal .settings-review-card { display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid var(--ds-sky-border); border-radius: 12px; background: var(--ds-surface); box-shadow: 0 3px 9px color-mix(in srgb, var(--ds-primary) 3%, transparent); }
+.theme-portal .settings-review-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 19px; border-bottom: 1px solid var(--ds-sky-border); background: var(--ds-sky); color: var(--ds-primary); }
+.theme-portal .settings-review-card-head h2, .theme-portal .settings-review-card-head h3 { margin: 0; font-size: 1rem; line-height: 1.5; }
+.theme-portal .settings-review-card-body { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 12px; padding: 16px 19px; }
+.theme-portal .settings-review-card-body p { margin: 0; }
+.theme-portal .settings-review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; padding-top: 4px; }
+.theme-portal .settings-review-metric { display: block; color: var(--ds-primary); font-size: 1.4375rem; font-weight: 700; line-height: 1.25; }
+.theme-portal .settings-review-pill { display: inline-flex; align-items: center; width: fit-content; border-radius: 18px; background: var(--ds-sky); color: var(--ds-link-hover); padding: 4px 10px; font-size: .75rem; font-weight: 650; }
+.theme-portal .settings-review-code { min-width: 0; margin: 0; overflow: auto; border-radius: 8px; background: var(--ds-primary); color: var(--ds-on-primary); padding: 17px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; font-size: .8125rem; }
+.theme-portal .settings-review-field { display: grid; min-width: 0; gap: 4px; color: var(--ds-on-surface); font-weight: 600; }
+.theme-portal .settings-review-choice { width: 100%; height: auto; min-height: 2.75rem; justify-content: flex-start; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.theme-portal .settings-review-choice[aria-pressed="true"] { background: var(--ds-sky); color: var(--ds-link-hover); }
+.theme-portal .settings-review-endpoints { align-items: start; }
+.theme-portal .settings-review-endpoint-example { max-height: 22rem; }
+.theme-portal .settings-review-preview { width: 100%; height: min(68vh, 900px); border: 0; background: var(--ds-surface); }
+.theme-portal .settings-review-tools { min-width: 0; }
+.theme-portal .settings-review-api-keys .settings-review-card-body > section { padding: 0; border: 0; background: transparent; }
+.theme-portal .settings-review-api-keys .settings-review-card-body > section > h2 { display: none; }
+.theme-portal .settings-review-api-keys .settings-review-card-body > section > ul { margin-top: 0; }
+@media (max-width: 639px) {
+  .theme-portal .settings-review-card-head, .theme-portal .settings-review-card-body { padding: 12px; }
+}
