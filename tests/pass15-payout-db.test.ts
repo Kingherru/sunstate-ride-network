@@ -14,7 +14,7 @@ const root = (sql: string) => db.exec(`RESET ROLE; ${sql}`);
 const bind = (user: string, ws: string, env: string, account: string) => as<{ r: string }>('service_role', null, 'SELECT public.bind_provider_payout_account($1,$2,$3,$4) AS r', [user, ws, env, account]);
 
 beforeAll(async () => {
-  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth; GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; CREATE SCHEMA auth; GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('test.uid',true),'')::uuid$$;
 CREATE TYPE payout_account_status AS ENUM('not_connected','pending','active','restricted');
 CREATE TYPE workspace_role AS ENUM('owner','admin','member'); CREATE TYPE workspace_type AS ENUM('private_pay','facility','hospital','provider');
@@ -47,6 +47,7 @@ END $f$;
 INSERT INTO workspaces VALUES('${wsA}','provider','active'),('${wsB}','provider','active'),('${wsFacility}','facility','active');
 INSERT INTO user_profiles(user_id) VALUES('${ownerA}'),('${ownerB}'),('${staffA}'),('${removedA}'),('${admin}');
 INSERT INTO workspace_members(workspace_id,user_id,role,removed_at) VALUES('${wsA}','${ownerA}','owner',NULL),('${wsB}','${ownerB}','owner',NULL),('${wsA}','${staffA}','admin',NULL),('${wsA}','${removedA}','owner',now()),('${wsFacility}','${ownerB}','owner',NULL);`);
+  await db.exec('GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; REVOKE ALL ON provider_payout_accounts FROM service_role; GRANT ALL ON provider_payout_accounts TO service_role;');
   await db.exec(migration);
 }, 60000);
 afterAll(async () => { await db.close(); });
@@ -149,6 +150,5 @@ describe('payout account binding is server-managed (real isolated database)', ()
     expect(paid.map(r => r.id)).toEqual([sA]);
     await as('service_role', null, `SELECT public.network_record_payout('acct_B','po_2','failed',now())`);
     expect((await as('service_role', null, `SELECT id FROM network_settlements WHERE payout_status='failed'`)).map(r => r.id)).toEqual([sB]);
-    await expect(as('authenticated', ownerA, `SELECT public.network_record_payout('acct_B','po_3','paid',now())`)).resolves.toBeDefined().catch(() => undefined);
   });
 });
