@@ -2,8 +2,9 @@
  * Smart Notes shortcode parser.
  *
  * Turns a note written with trip shortcodes into a New Trip draft payload.
- * Codes are case-insensitive and accept either `CODE: information` or
- * `CODE information`. Everything the parser cannot place into a real trip-form
+ * Codes are separated by commas (`RT, WC, PU: 123 Main St, Tampa, FL, PUT: 9:00`),
+ * are case-insensitive and accept either `CODE: information` or `CODE information`.
+ * Notes written without commas keep working. Everything the parser cannot place into a real trip-form
  * field is preserved inside Additional Information (specialInstructions), so
  * nothing the user typed is lost. Nothing is ever submitted from a note — the
  * draft form opens for review.
@@ -30,7 +31,7 @@ export const SHORTCODE_GUIDE: ShortcodeGroup[] = [
   {
     title: "Trip type",
     items: [
-      { code: "1W or OW", label: "One way" },
+      { code: "1W, OW", label: "One way" },
       { code: "RT", label: "Round trip" },
       { code: "MS", label: "Multi-stop" },
       { code: "REC", label: "Recurring trip" },
@@ -102,7 +103,7 @@ export const SHORTCODE_GUIDE: ShortcodeGroup[] = [
   {
     title: "Locations",
     items: [
-      { code: "STOP1: … STOP5:", label: "Additional stops, in order" },
+      { code: "STOP1:, STOP2:, STOP3:, STOP4:, STOP5:", label: "Additional stops, in order" },
       { code: "PUZIP:", label: "Pickup ZIP code" },
       { code: "DOZIP:", label: "Drop-off ZIP code" },
       { code: "FAC:", label: "Facility name" },
@@ -489,6 +490,19 @@ function shapeMatches(def: Def, value: string): boolean {
   return true;
 }
 
+/** A value between two comma-separated codes, without the separating commas around it. Commas inside the value are kept. */
+function cleanValue(raw: string): string {
+  return raw.replace(/^[\s,]+/, "").replace(/[\s,]+$/, "");
+}
+function isAddressDef(def: Def): boolean {
+  return def.op.kind === "stop" || (def.op.kind === "field" && (def.op.field === "pickupAddress" || def.op.field === "dropoffAddress"));
+}
+
+/** Blank comma-separated template the Notepad inserts or copies; every code is followed by a comma. */
+export const NOTE_TEMPLATE = "RT, WC, DATE: , PU: , PUT: , DO: , APT: , RET: , RIDER: , PHONE: , NOTES: ";
+/** Filled example in the same comma-separated form (made-up details). */
+export const NOTE_EXAMPLE = "RT, WC, DATE: 01/05/2027, PU: 123 Main St, Jacksonville, FL, PUT: 9:00 AM, DO: 800 Prudential Dr, Jacksonville, FL, APT: 10:00 AM, RET: 11:30 AM, RIDER: Jane Sample, PHONE: 904-555-0100, NOTES: Call on arrival";
+
 export type ParsedNote = {
   /** Fields the trip form restores (keys match the New Trip form). */
   payload: Record<string, unknown>;
@@ -526,7 +540,7 @@ export function parseNoteShortcodes(text: string): ParsedNote {
     const line = rawLine.trimEnd();
     if (!line.trim()) continue;
 
-    const found: { def: Def; start: number; end: number; colon: boolean }[] = [];
+    const found: { def: Def; start: number; end: number; colon: boolean; afterComma?: boolean }[] = [];
     for (const m of line.matchAll(FIND)) {
       const code = m[1].toUpperCase();
       const def = BY_CODE.get(code);
@@ -547,22 +561,38 @@ export function parseNoteShortcodes(text: string): ParsedNote {
       const previous=found[found.length-1];
       if(previous?.def.op.kind==='field'&&['pickupState','dropoffState','pickupTimezone','dropoffTimezone','pickupCounty','dropoffCounty'].includes(previous.def.op.field)&&!colon)continue;
       if (!upper && !atLineStart) continue;
-      // "…, Annapolis, MD" — a comma means the word belongs to the value before it.
-      if (line.slice(0, start).replace(/\s+$/, "").endsWith(",")) continue;
-      found.push({ def, start, end: start + m[1].length, colon: false });
+      // Codes are separated by commas ("RT, WC, PU: …"). A comma inside an
+      // address stays part of it: "…, Annapolis, MD" keeps MD as the state
+      // when it closes an address that already has its own comma.
+      const afterComma = line.slice(0, start).replace(/\s+$/, "").endsWith(",");
+      if (afterComma && previous && isAddressDef(previous.def) && /^[A-Z]{2}$/.test(code) && stateCodeSchema.safeParse(code).success) {
+        const soFar = line.slice(previous.end, start).replace(/[,\s]+$/, "");
+        const rest = line.slice(start + m[1].length);
+        if (soFar.includes(",") && /^\s*(,|$|\d{5})/.test(rest)) continue;
+      }
+      found.push({ def, start, end: start + m[1].length, colon: false, afterComma });
     }
 
+    // A comma-separated word that happens to match a code but does not carry
+    // that code's kind of value belongs to the value before it (an address,
+    // a name, an instruction), so nothing the user typed is cut short.
+    for (let i = found.length - 1; i > 0; i--) {
+      const hit = found[i], before = found[i - 1];
+      if (!hit || !before || hit.colon || !hit.afterComma || !hit.def.value || !before.def.value) continue;
+      const next = found[i + 1];
+      if (!shapeMatches(hit.def, cleanValue(next ? line.slice(hit.end, next.start) : line.slice(hit.end)))) found.splice(i, 1);
+    }
 
     // Text before the first recognized code is the user's own wording.
     const lead = found.length ? line.slice(0, found[0].start) : line;
-    if (lead.trim()) {
-      if (found.length) held.push(lead.trim());
+    if (cleanValue(lead)) {
+      if (found.length) held.push(cleanValue(lead));
       else addNote(line.trim());
     }
 
     found.forEach((hit, i) => {
       const next = found[i + 1];
-      const value = (next ? line.slice(hit.end, next.start) : line.slice(hit.end)).trim();
+      const value = cleanValue(next ? line.slice(hit.end, next.start) : line.slice(hit.end));
       const { def, colon } = hit;
       if (!def.value) {
         applyFlag(def);
@@ -570,7 +600,7 @@ export function parseNoteShortcodes(text: string): ParsedNote {
       }
       if (!colon && !shapeMatches(def, value)) {
         // Not the value this code carries — keep the wording the user typed.
-        held.push(line.slice(hit.start, next ? next.start : line.length).trim());
+        held.push(cleanValue(line.slice(hit.start, next ? next.start : line.length)));
         return;
       }
       applyValue(def, value, colon);

@@ -10,7 +10,7 @@ import { usePortalMutation, usePortalQuery } from "@/components/portal/preview-d
 import { cn } from "@/lib/utils";
 import { DsButton } from "@/components/ds/controls";
 import { usePortalPreview, previewBlocked } from "@/components/portal/preview-data";
-import { COMMON_CODES, SHORTCODE_GUIDE, parseNoteShortcodes } from "@/lib/note-shortcodes";
+import { COMMON_CODES, SHORTCODE_GUIDE, NOTE_EXAMPLE, NOTE_TEMPLATE, parseNoteShortcodes } from "@/lib/note-shortcodes";
 
 
 type Note = { id: string; title: string; body: string; archived_at: string | null; updated_at: string };
@@ -132,11 +132,17 @@ export function SmartNotes({ workspaceId }: { workspaceId: string | null }) {
         <ArrowLeft className="size-4" aria-hidden /> Back to notes
       </DsButton>
       <p className="ds-body font-semibold uppercase text-ds-primary">Write quick notes or create trips with note shortcodes</p>
-      <ul className="ds-caption mt-1 mb-3 flex flex-wrap gap-x-3 gap-y-0.5 text-ds-text-2">
-        {COMMON_CODES.map((c) => (
-          <li key={c.code}><span className="font-semibold text-ds-text">{c.code}</span> {c.label}</li>
+      <p className="ds-caption mt-1 text-ds-text-2">Separate every code with a comma. Commas inside an address or a name are kept.</p>
+      <ul className="ds-caption mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-ds-text-2" aria-label="Common codes">
+        {COMMON_CODES.map((c, i) => (
+          <li key={c.code}><span className="font-semibold text-ds-text">{c.code}</span> {c.label}{i < COMMON_CODES.length - 1 ? "," : ""}</li>
         ))}
       </ul>
+      <p className="ds-caption mt-2 break-words text-ds-text-2"><span className="font-semibold text-ds-text">Example:</span> {NOTE_EXAMPLE}</p>
+      <div className="mt-2 mb-3 flex flex-wrap gap-2">
+        <DsButton type="button" size="sm" variant="ghost" onClick={() => setDraftBody((b) => (b.trim() ? `${b.replace(/\s+$/, "")}\n${NOTE_TEMPLATE}` : NOTE_TEMPLATE))}>Insert trip template</DsButton>
+        <DsButton type="button" size="sm" variant="ghost" onClick={() => { void navigator.clipboard?.writeText(NOTE_TEMPLATE).then(() => toast.success("Template copied."), () => toast.error("Could not copy. Use Insert trip template instead.")); }}>Copy template</DsButton>
+      </div>
 
 
 

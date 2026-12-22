@@ -1397,3 +1397,48 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
   }
   .portal-overflow-tooltip { display: none; }
 }
+
+/* Provider Settings (four compact tabs) — layout only; colors, radii and type come from the portal tokens. */
+.theme-portal .sv2-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.theme-portal .sv2-pill { display: inline-flex; align-items: center; border: 1px solid var(--ds-sky-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: var(--ds-primary); padding: .125rem .5rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.theme-portal .sv2-grid3, .theme-portal .sv2-grid2 { display: grid; min-width: 0; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .theme-portal .sv2-grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .theme-portal .sv2-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.theme-portal .sv2-logo { display: grid; place-items: center; flex: none; width: 4.5rem; height: 4.5rem; overflow: hidden; border-radius: 9999px; border: 2px solid var(--ds-surface); background: var(--ds-primary); color: var(--ds-on-primary); font-weight: 700; letter-spacing: .02em; }
+.theme-portal .sv2-logo img { width: 100%; height: 100%; object-fit: cover; }
+.theme-portal .sv2-banner { height: 3.5rem; border-radius: var(--ds-radius); background: var(--ds-sky-border); background-size: cover; background-position: center; }
+.theme-portal .sv2-chips { display: flex; flex-wrap: wrap; gap: .375rem; }
+.theme-portal .sv2-chip { display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; border: 1px solid var(--ds-primary); border-radius: var(--ds-radius-sm); background: var(--ds-sky); color: var(--ds-primary); padding: .125rem .625rem; font-size: .8125rem; font-weight: 600; }
+.theme-portal button.sv2-chip[aria-pressed="false"] { border-color: var(--ds-border-strong); background: var(--ds-surface); color: var(--ds-text-2); font-weight: 500; }
+.theme-portal .sv2-vehicles { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .theme-portal .sv2-vehicles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.theme-portal .sv2-sub { border-top: 1px solid var(--section-edge, var(--ds-border)); padding-top: .875rem; }
+.theme-portal .sv2-file { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; margin-top: .375rem; }
+.theme-portal .sv2-services { display: flex; flex-wrap: wrap; gap: .375rem; }
+.theme-portal .sv2-rates-scroll { overflow-x: auto; }
+.theme-portal .sv2-rates { display: grid; min-width: 40rem; grid-template-columns: minmax(10rem, 1.2fr) repeat(3, minmax(0, 1fr)); border: 1px solid var(--section-edge, var(--ds-border)); border-radius: var(--ds-radius); }
+.theme-portal .sv2-rates > * { min-width: 0; padding: .375rem .5rem; border-top: 1px solid var(--row-divider, var(--ds-border)); }
+.theme-portal .sv2-rates > .sv2-rate-head { border-top: 0; background: var(--ds-sky); }
+.theme-portal .sv2-rates > .sv2-rate-key { display: flex; align-items: center; font-size: .875rem; font-weight: 600; color: var(--ds-primary); }
+.theme-portal .sv2-tiers { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .theme-portal .sv2-tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.theme-portal .sv2-tier { border: 1px solid var(--section-edge, var(--ds-border)); border-radius: var(--ds-radius); padding: .75rem; }
+.theme-portal .sv2-stat { border: 1px solid var(--section-edge, var(--ds-border)); border-radius: var(--ds-radius); background: var(--ds-surface); padding: .75rem; }
+.theme-portal .sv2-price { font-size: 1.75rem; font-weight: 700; color: var(--ds-primary); line-height: 1.1; }
+.theme-portal .sv2-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+/* Visitor profile: centered circular logo overlapping a plain gray-blue band. */
+.theme-portal .pp-card { overflow: hidden; border: 1px solid var(--section-edge, var(--ds-border)); border-radius: var(--ds-radius); background: var(--ds-surface); }
+.theme-portal .pp-band { height: 8rem; background: var(--ds-sky-border); background-size: cover; background-position: center; }
+.theme-portal .pp-intro { display: grid; justify-items: center; gap: .375rem; padding: 0 1rem 1.25rem; text-align: center; }
+.theme-portal .pp-intro .sv2-logo { width: 6.5rem; height: 6.5rem; margin-top: -3.25rem; border-width: 4px; font-size: 1.5rem; }
+.theme-portal .pp-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; padding: 0 1rem 1rem; }
+.theme-portal .pp-facts .sv2-stat { min-width: 10rem; flex: 1 1 10rem; max-width: 18rem; }
+.theme-portal .pp-section { border-top: 1px solid var(--section-edge, var(--ds-border)); padding: 1rem; }
+
+/* One dotted boundary for every file and image upload control on the site. */
+input[type="file"]:not(.sr-only):not(.hidden):not([hidden]),
+:where(label, [role="group"], .media-upload-row, .upload-zone):has(> input[type="file"]:is(.sr-only, .hidden, [hidden])),
+.upload-zone {
+  border: 1.5px dotted var(--ds-border-strong, #B9C2CC);
+  border-radius: var(--ds-radius, 4px);
+  padding: .5rem .625rem;
+}

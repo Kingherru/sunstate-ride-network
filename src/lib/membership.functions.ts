@@ -198,3 +198,15 @@ export const prepareMembershipTransitions = createServerFn({ method: 'POST' }).m
     if (error) throw new Error(error.message);
     return { prepared: data as number };
   });
+
+/**
+ * Settings → Membership & Billing "Pay Membership" / "Pay Yearly". Owner-only and closed until the owner approves
+ * switching the billing price: live billing today is the original monthly price, with no yearly plan. No charge, no Stripe call.
+ */
+export const requestMembershipPlan = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid(), plan: z.enum(['monthly', 'yearly']) }).strict().parse(i))
+  .handler(async ({ data, context }): Promise<{ error: string }> => {
+    try { await authorizeWorkspace(context, data.workspaceId, true); } catch { return { error: 'Only the business owner can pay for membership.' }; }
+    const { data: flag } = await context.supabase.from('platform_launch_flags').select('enabled').eq('key', 'membership_plan_25_270').maybeSingle();
+    return { error: flag?.enabled ? `The ${data.plan} plan still needs its billing price set up before payment can open. No charge was made.` : `Payment for the ${data.plan} plan is not open yet. No charge was made.` };
+  });

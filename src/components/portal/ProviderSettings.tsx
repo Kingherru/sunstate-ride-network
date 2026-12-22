@@ -1,13 +1,9 @@
 import { W2PaySettings } from './W2PaySettings';
 import { DriverAssignmentEmailSwitch } from './DriverAssignmentEmailSwitch';
-import { useEffect, useState } from 'react';
-import { Building2, MapPin, ShieldCheck, Bell, LockKeyhole, Accessibility } from 'lucide-react';
-import { BusinessVisibility } from './BusinessVisibility';
+import { useState } from 'react';
+import { Building2, CircleDollarSign, CreditCard, LockKeyhole } from 'lucide-react';
 import { PortalTabbedLayout } from './PortalTabbedLayout';
-import { DsButton } from '@/components/ds/controls';
-import { CustomerPricing } from './CustomerPricing';
 import { BusinessPermissions } from './BusinessPermissions';
-import { RulesPanel } from '@/components/dashboard/RulesPanel';
 import { PersonalSecurity } from './PersonalSecurity';
 import { PersonalSettings } from './PersonalSettings';
 import { BusinessInfoPanel } from '@/components/dashboard/BusinessInfoPanel';
@@ -28,8 +24,10 @@ import { PROVIDER_VERIFICATION_POLICY } from '@/lib/account-settings-rules';
 import { ProviderVerificationBadge } from './ProviderVerificationBadge';
 import { VerificationEvidence, BusinessEvidenceEditor } from './VerificationEvidence';
 import { Link } from '@tanstack/react-router';
-import { MembershipBilling } from './MembershipBilling';
-import { BillingDefaults } from './CustomerBilling';
+import { SettingsProfile } from './SettingsProfile';
+import { SettingsRates } from './SettingsRates';
+import { SettingsBilling } from './SettingsBilling';
+import { AdditionalFees } from './AdditionalFees';
 import { ProviderSetup } from './ProviderSetup';
 import { SignInPreference } from './SignInPreference';
 import { ScheduleClockPreference } from './ScheduleClockPreference';
@@ -42,34 +40,37 @@ import {NearbySettings} from '@/components/network/NearbySettings';
 import {MarketplaceRadiusSetting} from './MarketplaceTrips';
 import {RegionalServiceAreas} from '@/components/network/RegionalServiceAreas';
 
-// Four choices group the six existing sections; every earlier section name and bookmark still lands on its group.
+// Four tabs, as approved. Every earlier section name and bookmark still lands on the tab that now holds it.
 const sections = [
-  { value: 'business', label: 'Business & services', icon: Building2 },
-  { value: 'documents', label: 'Documents', icon: ShieldCheck },
-  { value: 'team', label: 'Team & operations', icon: Bell },
-  { value: 'preferences', label: 'Preferences & security', icon: LockKeyhole },
+  { value: 'profile', label: 'Business Information & Profile', icon: Building2 },
+  { value: 'rates', label: 'Rates & Payments', icon: CircleDollarSign },
+  { value: 'preferences', label: 'Preferences & Security', icon: LockKeyhole },
+  { value: 'billing', label: 'Membership & Billing', icon: CreditCard },
 ];
-type Part = 'business' | 'pricing' | 'credentials' | 'team' | 'accessibility' | 'account';
-export const SETTINGS_GROUP: Record<Part, string> = { business: 'business', pricing: 'business', credentials: 'documents', team: 'team', accessibility: 'preferences', account: 'preferences' };
-const legacyParts: Record<string, Part> = { contact: 'business', services: 'pricing', areas: 'pricing', documents: 'credentials', verification: 'credentials', membership: 'team', billing:'team', payouts: 'team', notifications: 'account', requests: 'account', integrations: 'team', security: 'account', profile: 'business', business: 'business', pricing: 'pricing', credentials: 'credentials', team: 'team', accessibility: 'accessibility', account: 'account', preferences: 'accessibility' };
-/** Group for any current or earlier section name. */
-export const settingsGroupFor = (section: string | undefined): string => SETTINGS_GROUP[legacyParts[section ?? ''] ?? 'business'];
-const legacySections: Record<string, string> = Object.fromEntries(Object.entries(legacyParts).filter(([k]) => !['business', 'documents', 'team', 'preferences'].includes(k)).map(([k, part]) => [k, SETTINGS_GROUP[part]]));
+type Tab = 'profile' | 'rates' | 'preferences' | 'billing';
+const legacyTabs: Record<string, Tab> = { profile: 'profile', business: 'profile', contact: 'profile', documents: 'profile', credentials: 'profile', verification: 'profile', team: 'profile', integrations: 'profile', services: 'rates', areas: 'rates', pricing: 'rates', rates: 'rates', accessibility: 'preferences', preferences: 'preferences', account: 'preferences', notifications: 'preferences', requests: 'preferences', security: 'preferences', membership: 'billing', billing: 'billing', payouts: 'billing' };
+/** Tab for any current or earlier section name. */
+export const settingsGroupFor = (section: string | undefined): string => legacyTabs[section ?? ''] ?? 'profile';
+export const SETTINGS_GROUP = legacyTabs;
+const aliases: Record<string, string> = Object.fromEntries(Object.entries(legacyTabs).filter(([k, v]) => k !== v));
+const More = ({ title, children }: { title: string; children: React.ReactNode }) => <details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">{title}</summary><div className="portal-business-body space-y-5">{children}</div></details>;
 /** Legacy person-owned documents/integrations remain owner-only, not implicitly shared. */
-export function ProviderSettings({ workspaceId, role, email, initialSection = 'business', accountDetails, setupAction, teamMessaging, financialTools }: { workspaceId: string; role: string; email?: string | null; initialSection?: string; accountDetails?: React.ReactNode; setupAction?: React.ReactNode; teamMessaging?: React.ReactNode; financialTools?: React.ReactNode }) {
-  const [tab, setTab] = useState(settingsGroupFor(initialSection)); const show = (part: Part) => SETTINGS_GROUP[part] === tab; const focusPart = legacyParts[initialSection];
-  useEffect(() => { if (focusPart === 'pricing' || focusPart === 'account') document.getElementById(`settings-part-${focusPart}`)?.scrollIntoView({ block: 'start' }); }, [focusPart]);
+export function ProviderSettings({ workspaceId, role, email, initialSection = 'profile', accountDetails, setupAction, teamMessaging, financialTools }: { workspaceId: string; role: string; email?: string | null; initialSection?: string; accountDetails?: React.ReactNode; setupAction?: React.ReactNode; teamMessaging?: React.ReactNode; financialTools?: React.ReactNode }) {
+  const [tab, setTab] = useState(settingsGroupFor(initialSection));
   const preview = usePortalPreview(); const owner = role === 'owner'; const canManage = owner || role === 'admin';
   const getSetup=useServerFn(getProviderSetup);const setup=usePortalQuery({queryKey:['provider-setup',workspaceId],queryFn:()=>getSetup({data:{workspaceId}})});const contractor=setup.data?.provider_subtype==='independent_contractor';
-  return <div className="portal-settings-modules"><PortalTabbedLayout label="Provider settings sections" queryKey="section" aliases={legacySections} value={tab} onChange={setTab} options={sections}>
+  return <div className="portal-settings-modules"><PortalTabbedLayout label="Settings sections" queryKey="section" aliases={aliases} value={tab} onChange={setTab} options={sections}>
     <div className="portal-business-form min-w-0 space-y-5">
-    {show('business') && <>{setupAction}<ProviderClassification workspaceId={workspaceId}/>{contractor&&<><ContractorEligibility workspaceId={workspaceId}/><Link to="/onboarding" className="ds-label text-ds-link underline">Continue contractor intake</Link></>}<PersonalSettings section="profile" />{accountDetails && <details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Advanced account details</summary><div className="portal-business-body">{accountDetails}</div></details>}</>}
-    {show('team') && <><NearbySettings workspaceId={workspaceId}/><MarketplaceRadiusSetting workspaceId={workspaceId} canEdit={canManage}/><W2PaySettings workspaceId={workspaceId} canEdit={canManage}/><ProviderSetup workspaceId={workspaceId} delay/><TripDispatchSettings workspaceId={workspaceId} canEdit={canManage}/></>}
-    {show('business') && <div className="space-y-5"><BusinessContactSettings workspaceId={workspaceId} canEdit={canManage} /><section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Business identity & service confirmation</h2><div className="portal-business-body"><p className="ds-caption">Verification identity and service-base attestation remain separate from workspace contact details; existing values are retained.</p>{preview.active ? <p className="ds-support mt-3">Preview only. Business attestations cannot be saved.</p> : <BusinessEvidenceEditor workspaceId={workspaceId} />}</div></section><details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Previous application & privacy acknowledgment</summary><div className="portal-business-body"><BusinessInfoPanel /></div></details></div>}
-    {show('pricing') && <div className="space-y-5" id="settings-part-pricing"><RegionalServiceAreas workspaceId={workspaceId} canEdit={canManage}/><section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Service capabilities & operating information</h2><div className="portal-business-body"><NetworkProfileForm workspaceId={workspaceId} section="operations" canEdit={canManage} /></div></section><ContractorListing workspaceId={workspaceId} contractor={contractor}/>{contractor?<ContractorEligibility workspaceId={workspaceId}/>:<><BusinessVisibility workspaceId={workspaceId} /><CustomerPricing workspaceId={workspaceId} canEdit={canManage} /><details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Existing provider operating rules</summary><div className="portal-business-body"><RulesPanel /></div></details></>}</div>}
-    {show('credentials') && <div className="space-y-5">{preview.active ? <p className="ds-support">Preview only. Document uploads are unavailable.</p> : owner ? <ProviderCredentialsPanel /> : <p className="ds-support">Legacy documents are available to their owner only.</p>}
-    {contractor&&<><ContractorEligibility workspaceId={workspaceId}/><ContractorRequirements workspaceId={workspaceId}/></>}
-    <section className="portal-business-section"><div className="portal-business-body space-y-5">
+    {tab === 'profile' && <>
+      {setupAction}
+      <SettingsProfile workspaceId={workspaceId} canManage={canManage} />
+      <More title="Service areas, capabilities & listing"><RegionalServiceAreas workspaceId={workspaceId} canEdit={canManage}/><NetworkProfileForm workspaceId={workspaceId} section="operations" canEdit={canManage} /><ContractorListing workspaceId={workspaceId} contractor={contractor}/><NearbySettings workspaceId={workspaceId}/></More>
+      <More title="Verification & credential documents">
+        {contractor&&<><ContractorEligibility workspaceId={workspaceId}/><ContractorRequirements workspaceId={workspaceId}/><Link to="/onboarding" className="ds-label text-ds-link underline">Continue contractor intake</Link></>}
+        {preview.active ? <p className="ds-support">Preview only. Document uploads are unavailable.</p> : owner ? <ProviderCredentialsPanel /> : <p className="ds-support">Legacy documents are available to their owner only.</p>}
+        <BusinessContactSettings workspaceId={workspaceId} canEdit={canManage} />
+        {preview.active ? <p className="ds-support">Preview only. Business attestations cannot be saved.</p> : <BusinessEvidenceEditor workspaceId={workspaceId} />}
+        <section className="portal-business-section"><div className="portal-business-body space-y-5">
       <h2 className="ds-subheading uppercase text-ds-primary">Business verification</h2>
       <ProviderVerificationBadge workspaceId={workspaceId} />
       <VerificationEvidence workspaceId={workspaceId} />
@@ -99,11 +100,20 @@ export function ProviderSettings({ workspaceId, role, email, initialSection = 'b
         <p className="ds-support">Initiate payment within {PROVIDER_VERIFICATION_POLICY.paymentBusinessDays} business days after the receiving provider marks Completed and supplies required completion information. Report a legitimate dispute within {PROVIDER_VERIFICATION_POLICY.disputeHours} hours; a submitted dispute pauses the deadline until reviewed. Stripe processing and payout-transfer time are separate.</p>
         <p className="ds-support">Canceled, declined, refunded, test and demo trips do not count. Gold pauses for overdue payments and returns when eligibility is restored. Automatic level changes will be permanently audited; no administrator approval is required.</p>
       </div>
-    </div></details></div></section></div>}
-    {show('team') && <details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Membership, billing & payout preparation</summary><div className="portal-business-body space-y-5">{contractor?<ContractorMembership/>:<MembershipBilling workspaceId={workspaceId} role={role} />}{owner && <><BillingDefaults showPaymentMethod={false} />{financialTools ?? <p className="ds-support">Preview only. No payout actions are available.</p>}{!preview.active && <Link to="/portal/earnings" className="ds-label text-ds-link underline">Earnings, settlement & payment history</Link>}</>}{!owner && <p className="ds-support">Financial records and payout controls remain limited to the business owner.</p>}</div></details>}
-    {show('team') && <div className="space-y-6"><section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Team & contractors</h2><div className="portal-business-body"><BusinessPermissions workspaceId={workspaceId} />{teamMessaging ?? <p className="ds-support">Preview only. Team messaging permissions cannot be changed.</p>}</div></section><details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Advanced: API access</summary><div className="portal-business-body space-y-5"><ApiCredentials /></div></details><details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Dispatch software integrations</summary><div className="portal-business-body"><p className="ds-support mb-4">Saving credentials does not verify a live connection; no vendor is connected in this release.</p>{owner ? <IntegrationsPanel /> : <p className="ds-support">Integration setup is limited to the account owner.</p>}</div></details></div>}
-    {show('accessibility') && <><InterfaceSize/><ScheduleClockPreference/></>}
-    {show('account') && <div className="space-y-5" id="settings-part-account"><SignInPreference /><DriverAssignmentEmailSwitch workspaceId={workspaceId} canEdit={owner || role === 'admin'} /><PersonalSecurity email={email} securityOnly inline /><details className="portal-business-section"><summary className="portal-business-heading ds-label cursor-pointer">Notification preferences</summary><div className="portal-business-body"><PersonalSettings section="notifications" /></div></details><section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Platform Requests & help</h2><div className="portal-business-body"><ProviderPlatformRequests workspaceId={workspaceId} /></div></section></div>}
+    </div></details></div></section>
+        <details><summary className="ds-label cursor-pointer text-ds-primary">Previous application & privacy acknowledgment</summary><div className="mt-3"><BusinessInfoPanel /></div></details>
+      </More>
+      <More title="Team, contractors & integrations"><BusinessPermissions workspaceId={workspaceId} />{teamMessaging ?? <p className="ds-support">Preview only. Team messaging permissions cannot be changed.</p>}<ProviderSetup workspaceId={workspaceId} delay/><TripDispatchSettings workspaceId={workspaceId} canEdit={canManage}/><ApiCredentials /><p className="ds-support">Dispatch software: saving credentials does not verify a live connection; no vendor is connected in this release.</p>{owner ? <IntegrationsPanel /> : <p className="ds-support">Integration setup is limited to the account owner.</p>}{accountDetails}</More>
+    </>}
+    {tab === 'rates' && <>{contractor ? <ContractorEligibility workspaceId={workspaceId}/> : <SettingsRates workspaceId={workspaceId} canEdit={canManage} />}<More title="Driver pay (W-2)"><W2PaySettings workspaceId={workspaceId} canEdit={canManage}/></More></>}
+    {tab === 'preferences' && <>
+      <InterfaceSize/><ScheduleClockPreference/><SignInPreference /><MarketplaceRadiusSetting workspaceId={workspaceId} canEdit={canManage}/>
+      <DriverAssignmentEmailSwitch workspaceId={workspaceId} canEdit={canManage} />
+      <AdditionalFees workspaceId={workspaceId} canEdit={canManage} />
+      <PersonalSecurity email={email} securityOnly inline />
+      <More title="Personal details, notifications & help"><PersonalSettings section="profile" /><PersonalSettings section="notifications" /><ProviderPlatformRequests workspaceId={workspaceId} /></More>
+    </>}
+    {tab === 'billing' && (contractor ? <ContractorMembership/> : <SettingsBilling workspaceId={workspaceId} role={role} financialTools={financialTools ?? <p className="ds-support">Preview only. No payout actions are available.</p>} />)}
     </div>
   </PortalTabbedLayout></div>;
 }

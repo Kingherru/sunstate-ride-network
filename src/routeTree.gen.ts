@@ -106,6 +106,7 @@ import { Route as AuthenticatedAdminPreviewKindRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminPreviewConnectionsRouteImport } from './routes/_authenticated/admin_.preview.connections'
 import { Route as AuthenticatedAdminPreviewDriverRouteImport } from './routes/_authenticated/admin_.preview.driver'
 import { Route as AuthenticatedPortalInvoicesIdRouteImport } from './routes/_authenticated/portal.invoices.$id'
+import { Route as AuthenticatedPortalProviderProviderIdRouteImport } from './routes/_authenticated/portal.provider.$providerId'
 import { Route as AuthenticatedPortalRequestsIndexRouteImport } from './routes/_authenticated/portal.requests.index'
 import { Route as AuthenticatedPortalRequestsIdRouteImport } from './routes/_authenticated/portal.requests.$id'
 import { Route as AuthenticatedPortalRequestsNewRouteImport } from './routes/_authenticated/portal.requests.new'
@@ -658,6 +659,12 @@ const AuthenticatedPortalInvoicesIdRoute =
     path: '/invoices/$id',
     getParentRoute: () => AuthenticatedPortalRoute,
   } as any)
+const AuthenticatedPortalProviderProviderIdRoute =
+  AuthenticatedPortalProviderProviderIdRouteImport.update({
+    id: '/provider/$providerId',
+    path: '/provider/$providerId',
+    getParentRoute: () => AuthenticatedPortalRoute,
+  } as any)
 const AuthenticatedPortalRequestsIndexRoute =
   AuthenticatedPortalRequestsIndexRouteImport.update({
     id: '/requests/',
@@ -867,6 +874,7 @@ export interface FileRoutesByFullPath {
   '/admin/preview/connections': typeof AuthenticatedAdminPreviewConnectionsRoute
   '/admin/preview/driver': typeof AuthenticatedAdminPreviewDriverRoute
   '/portal/invoices/$id': typeof AuthenticatedPortalInvoicesIdRoute
+  '/portal/provider/$providerId': typeof AuthenticatedPortalProviderProviderIdRoute
   '/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
   '/api/public/hooks/fin-cashout-tick': typeof ApiPublicHooksFinCashoutTickRoute
@@ -980,6 +988,7 @@ export interface FileRoutesByTo {
   '/admin/preview/connections': typeof AuthenticatedAdminPreviewConnectionsRoute
   '/admin/preview/driver': typeof AuthenticatedAdminPreviewDriverRoute
   '/portal/invoices/$id': typeof AuthenticatedPortalInvoicesIdRoute
+  '/portal/provider/$providerId': typeof AuthenticatedPortalProviderProviderIdRoute
   '/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
   '/api/public/hooks/fin-cashout-tick': typeof ApiPublicHooksFinCashoutTickRoute
@@ -1099,6 +1108,7 @@ export interface FileRoutesById {
   '/_authenticated/admin_/preview/connections': typeof AuthenticatedAdminPreviewConnectionsRoute
   '/_authenticated/admin_/preview/driver': typeof AuthenticatedAdminPreviewDriverRoute
   '/_authenticated/portal/invoices/$id': typeof AuthenticatedPortalInvoicesIdRoute
+  '/_authenticated/portal/provider/$providerId': typeof AuthenticatedPortalProviderProviderIdRoute
   '/_authenticated/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/_authenticated/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
   '/api/public/hooks/fin-cashout-tick': typeof ApiPublicHooksFinCashoutTickRoute
@@ -1218,6 +1228,7 @@ export interface FileRouteTypes {
     | '/admin/preview/connections'
     | '/admin/preview/driver'
     | '/portal/invoices/$id'
+    | '/portal/provider/$providerId'
     | '/portal/requests/$id'
     | '/portal/requests/new'
     | '/api/public/hooks/fin-cashout-tick'
@@ -1331,6 +1342,7 @@ export interface FileRouteTypes {
     | '/admin/preview/connections'
     | '/admin/preview/driver'
     | '/portal/invoices/$id'
+    | '/portal/provider/$providerId'
     | '/portal/requests/$id'
     | '/portal/requests/new'
     | '/api/public/hooks/fin-cashout-tick'
@@ -1449,6 +1461,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin_/preview/connections'
     | '/_authenticated/admin_/preview/driver'
     | '/_authenticated/portal/invoices/$id'
+    | '/_authenticated/portal/provider/$providerId'
     | '/_authenticated/portal/requests/$id'
     | '/_authenticated/portal/requests/new'
     | '/api/public/hooks/fin-cashout-tick'
@@ -2212,6 +2225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalInvoicesIdRouteImport
       parentRoute: typeof AuthenticatedPortalRoute
     }
+    '/_authenticated/portal/provider/$providerId': {
+      id: '/_authenticated/portal/provider/$providerId'
+      path: '/provider/$providerId'
+      fullPath: '/portal/provider/$providerId'
+      preLoaderRoute: typeof AuthenticatedPortalProviderProviderIdRouteImport
+      parentRoute: typeof AuthenticatedPortalRoute
+    }
     '/_authenticated/portal/requests/': {
       id: '/_authenticated/portal/requests/'
       path: '/requests'
@@ -2432,6 +2452,7 @@ interface AuthenticatedPortalRouteChildren {
   AuthenticatedPortalVehiclesRoute: typeof AuthenticatedPortalVehiclesRoute
   AuthenticatedPortalIndexRoute: typeof AuthenticatedPortalIndexRoute
   AuthenticatedPortalInvoicesIdRoute: typeof AuthenticatedPortalInvoicesIdRoute
+  AuthenticatedPortalProviderProviderIdRoute: typeof AuthenticatedPortalProviderProviderIdRoute
   AuthenticatedPortalRequestsIdRoute: typeof AuthenticatedPortalRequestsIdRoute
   AuthenticatedPortalRequestsNewRoute: typeof AuthenticatedPortalRequestsNewRoute
   AuthenticatedPortalRequestsIndexRoute: typeof AuthenticatedPortalRequestsIndexRoute
@@ -2460,6 +2481,8 @@ const AuthenticatedPortalRouteChildren: AuthenticatedPortalRouteChildren = {
   AuthenticatedPortalVehiclesRoute: AuthenticatedPortalVehiclesRoute,
   AuthenticatedPortalIndexRoute: AuthenticatedPortalIndexRoute,
   AuthenticatedPortalInvoicesIdRoute: AuthenticatedPortalInvoicesIdRoute,
+  AuthenticatedPortalProviderProviderIdRoute:
+    AuthenticatedPortalProviderProviderIdRoute,
   AuthenticatedPortalRequestsIdRoute: AuthenticatedPortalRequestsIdRoute,
   AuthenticatedPortalRequestsNewRoute: AuthenticatedPortalRequestsNewRoute,
   AuthenticatedPortalRequestsIndexRoute: AuthenticatedPortalRequestsIndexRoute,

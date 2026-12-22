@@ -853,3 +853,6 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 ## Pass 8 (preview only)
 - Done: People six-column grid and Payers to Assign grid; itinerary wait from confirmed invoices; shared sidebar control by the wordmark; driver Day/Week/Month per-leg grid, Driver App tab; provider month leg details.
 - Open, needs owner input: saved patients/contacts/payers have no display ID to show; driver legs record street and city only; no driver timezone setting exists (device date is used); live signed-in accounts not exercised.
+
+# Settings V2 (Dec 22, unpublished preview)
+- [ ] Switch real checkout to $25/month (owner approved Dec 22); $270 yearly needs the Network add-on billed on its own subscription before it can be sold.

@@ -11,7 +11,6 @@ import { usePortalQuery } from './preview-data';
 import { useTrainingCart } from '@/components/training/TrainingCart';
 import { DsButton } from '@/components/ds/controls';
 import { ReferralTable, ReferralDirectionTab, useWorkspaceId, type ReferralOpen } from './NetworkLists';
-import { ContactSharingDefaults } from './ContactSharing';
 import { MarketplaceTrips } from './MarketplaceTrips';
 import { MarketplaceListingPage, MarketplaceActivitySection } from './MarketplaceListing';
 
@@ -73,5 +72,5 @@ export function ProviderNetworkPage() {
 function NetworkOverview({ onTab, onOpen, onListing }: { onTab: (t: Top) => void; onOpen: (r: ReferralOpen) => void; onListing: (id: string) => void }) {
   const Card = ({ title, tab, children }: { title: string; tab: Top; children: ReactNode }) => <section className="portal-business-section min-w-0"><div className="portal-business-heading grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="ds-label uppercase text-ds-primary">{title}</h2><button type="button" className="text-sm font-semibold text-ds-link underline" onClick={() => onTab(tab)}>View all</button></div><div className="portal-business-body max-h-80 min-w-0 overflow-y-auto">{children}</div></section>;
   const ws = useWorkspaceId();
-  return <div className="grid min-w-0 gap-5"><div className="grid min-w-0 gap-5 lg:grid-cols-2"><Card title="Recent referrals received" tab="received"><ReferralTable mode="received" limit={5} onOpen={onOpen} /></Card><Card title="Recent referrals sent" tab="sent"><ReferralTable mode="sent" limit={5} onOpen={onOpen} /></Card></div><MarketplaceTrips workspaceId={ws} onOpen={onListing} /><ContactSharingDefaults workspaceId={ws} /></div>;
+  return <div className="grid min-w-0 gap-5"><div className="grid min-w-0 gap-5 lg:grid-cols-2"><Card title="Recent referrals received" tab="received"><ReferralTable mode="received" limit={5} onOpen={onOpen} /></Card><Card title="Recent referrals sent" tab="sent"><ReferralTable mode="sent" limit={5} onOpen={onOpen} /></Card></div><MarketplaceTrips workspaceId={ws} onOpen={onListing} /></div>;
 }
