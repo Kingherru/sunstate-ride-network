@@ -53,8 +53,8 @@ export const reviewFinancialCart = createServerFn({method:'POST'}).middleware([r
 export const getWorkspaceConnectPreparation = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>z.object({workspaceId:z.string().uuid(),environment:z.literal('sandbox')}).strict().parse(v))
   .handler(async({data,context})=>{
-    const {data:allowed,error}=await context.supabase.rpc('can_manage_provider_customer_pricing',{_workspace:data.workspaceId});
-    if(error||!allowed)throw new Error('Provider business permission required');
+    const {requireProviderOwner}=await import('./provider-financial-access.server');
+    await requireProviderOwner(context,data.workspaceId);
     const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
     const {data:rows,error:readError}=await supabaseAdmin.from('provider_payout_accounts').select('status,charges_enabled,payouts_enabled,details_submitted,requirements_due').eq('workspace_id',data.workspaceId).eq('environment','sandbox');
     if(readError||(rows?.length??0)>1)throw new Error('Connected account binding needs review');

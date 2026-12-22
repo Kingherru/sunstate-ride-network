@@ -77,29 +77,18 @@ export const createConnectOnboardingLink = createServerFn({ method: "POST" })
     */
   });
 
-/** Pull latest status from Stripe and write it to provider_payout_accounts. */
+/** Re-read the caller's own bound account from Stripe (read-only) and store its status. The account, business and environment come from server state, never the browser. */
 export const refreshPayoutAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context;
-    const env = pickEnv();
-    const { data: row } = await supabase
-      .from("provider_payout_accounts")
-      .select("stripe_account_id")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!row?.stripe_account_id) return { ok: false as const, error: "No connected account" };
-
-    const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
-    const stripe = createStripeClient(env);
+    const { getStripeErrorMessage } = await import("@/lib/stripe.server");
     try {
-      const acct = await stripe.accounts.retrieve(row.stripe_account_id);
-      const status: "pending" | "active" | "restricted" =
-        acct.charges_enabled && acct.payouts_enabled
-          ? "active"
-          : (acct.requirements?.disabled_reason ? "restricted" : "pending");
-      await (await import('@/lib/verification-evidence.server')).reconcileConnectEvidence({ id: acct.id }, env);
-      return { ok: true as const, status };
+      const { ownBoundPayoutAccount } = await import("@/lib/payout-activation.server");
+      const bound = await ownBoundPayoutAccount(context);
+      if (!bound) return { ok: false as const, error: "No connected account" };
+      await (await import('@/lib/verification-evidence.server')).reconcileConnectEvidence({ id: bound.account }, bound.environment);
+      const { data: row } = await context.supabase.from("provider_payout_accounts").select("status").eq("user_id", context.userId).maybeSingle();
+      return { ok: true as const, status: (row?.status ?? "pending") as "pending" | "active" | "restricted" | "not_connected" };
     } catch (e) {
       return { ok: false as const, error: getStripeErrorMessage(e) };
     }

@@ -103,6 +103,9 @@ export const processEligibleTestSettlement = createServerFn({ method: 'POST' }).
   .handler(async ({ data, context }) => {
     const {requireApprovedPurchaseTerms}=await import('./checkout-policy.server');
     await requireApprovedPurchaseTerms();
+    const { currentPayoutGate } = await import('./payout-activation.server');
+    const gate = currentPayoutGate('payout_transfer', 'sandbox');
+    if (!gate.open) return { error: gate.reason } as const;
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: claim, error } = await supabaseAdmin.rpc('network_claim_transfer', { _settlement: data.settlementId, _env: 'sandbox', _actor: context.userId });
     if (error || !claim) return { error: error?.message ?? 'Not eligible' } as const;

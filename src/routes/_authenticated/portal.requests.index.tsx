@@ -141,7 +141,7 @@ function History({ rows }: { rows: RequestListRow[] }) {
         </DsEmpty>
       ) : (
         <>
-          <RecordTable<TripLegTableRow<RequestListRow>> tableId="portal-request-history" rows={visible.flatMap(r=>tripLegTableRows(r))} rowKey={r=>r.id}
+          <RecordTable<TripLegTableRow<RequestListRow>> tableId="portal-request-history" rows={visible.flatMap(r=>tripLegTableRows(r,(r as {schedule_legs?:import('@/lib/schedule-legs').LegRow[]}).schedule_legs??[]))} rowKey={r=>r.id}
             onRowClick={r=>open({kind:'request',id:r.booking.id})} rowLabel={r=>`Open request ${r.booking.mfn_id || shortId(r.booking.id)}`} columns={[
               {id:'request',label:'Request',width:210,minWidth:180,render:r=>r.first?r.booking.mfn_id ?? `#${shortId(r.booking.id)}`:''},
               {id:'rider',label:'Rider',width:240,render:r=>r.first?[r.booking.patient_first_name,r.booking.patient_last_name].filter(Boolean).join(' ') || 'Not provided':''},

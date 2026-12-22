@@ -4,7 +4,7 @@ import { PublicPage } from "@/components/public/PublicPage";
 import { CtaBand, NonEmergencyNotice, PageHero, Reveal } from "@/components/public/page-kit";
 import { trailHead } from "@/components/public/coverage-kit";
 import { CITIES, cityPath, countyPath, findRegion, regionOfCounty, slugify } from "@/lib/coverage";
-import { LINKS, PUBLIC_PHONE_TEL } from "@/lib/site-config";
+import { LINKS, publicCallActions } from "@/lib/site-config";
 
 export const Route = createFileRoute("/florida-coverage/$region/$county/$city")({
   loader: ({ params }) => {
@@ -57,7 +57,7 @@ function CityPage() {
       <CtaBand title={`Request a trip in ${city.name}`} text="Share the pickup, destination, time and mobility needs so participating providers can review your request." actions={[
         { label: "Submit Trip Request", to: LINKS.book, icon: CalendarPlus },
         { label: "Create an Account", to: LINKS.createAccount, icon: UserPlus },
-        { label: "Call Us", to: PUBLIC_PHONE_TEL, icon: Phone },
+        ...publicCallActions(Phone),
       ]} />
     </PublicPage>
   );

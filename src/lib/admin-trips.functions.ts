@@ -44,7 +44,8 @@ export const listAllTripsAdmin = createServerFn({ method: "GET" })
         };
       }
     }
-    return rows.map((r: any) => ({
+    const { attachLegSchedule } = await import("./booking-leg-schedule.server");
+    return (await attachLegSchedule(rows as any[], "trip")).map((r: any) => ({
       ...r,
       original_provider_name: r.created_by ? (profiles[r.created_by]?.company ?? profiles[r.created_by]?.name ?? null) : null,
       assigned_provider_name: r.assigned_to ? (profiles[r.assigned_to]?.company ?? profiles[r.assigned_to]?.name ?? null) : null,
@@ -130,7 +131,8 @@ export const listAllReservationsAdmin = createServerFn({ method: "GET" })
     if (data.status && data.status !== "all") q = q.eq("status", data.status);
     const { data: rows, error } = await q;
     if (error) throw error;
-    return rows ?? [];
+    const { attachLegSchedule } = await import("./booking-leg-schedule.server");
+    return attachLegSchedule((rows ?? []) as any[], "request");
   });
 
 

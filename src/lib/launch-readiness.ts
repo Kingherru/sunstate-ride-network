@@ -93,7 +93,7 @@ export function buildReadiness(i: ReadinessInput): ReadinessGroup[] {
     ] },
     { title: "Site and operations", items: [
       { label: "Publishing", status: "Not published by this pass", tone: "yellow", note: "Publish only after owner approval." },
-      { label: "Public phone number", status: i.placeholderPhone ? "Placeholder — real number required" : "Set", tone: i.placeholderPhone ? "red" : "green" },
+      { label: "Public phone number", status: i.placeholderPhone ? "Not configured — hidden from the public site; real number required" : "Set", tone: i.placeholderPhone ? "red" : "green" },
       { label: "Test accounts", status: i.testAccounts.disabled === i.testAccounts.total ? `All ${i.testAccounts.total} disabled` : `${i.testAccounts.total - i.testAccounts.disabled} of ${i.testAccounts.total} not disabled`, tone: i.testAccounts.disabled === i.testAccounts.total ? "green" : "red" },
       { label: "Browser, role and accessibility testing", status: "Deferred", tone: "yellow" },
       { label: "ACH settlement payments", status: "Off — setup pending", tone: "yellow" },

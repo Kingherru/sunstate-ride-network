@@ -10948,6 +10948,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_payout_account_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          charges_enabled: boolean
+          details_submitted: boolean
+          environment: string
+          identity_ready: boolean
+          payouts_enabled: boolean
+          status: string
+          workspace_id: string
+        }[]
+      }
       admin_person_scope_ok: { Args: { _user: string }; Returns: boolean }
       admin_request_action: {
         Args: {
@@ -11036,6 +11048,15 @@ export type Database = {
         Returns: boolean
       }
       auto_assign_trip: { Args: { _trip_id: string }; Returns: string }
+      bind_provider_payout_account: {
+        Args: {
+          _account: string
+          _environment: string
+          _user: string
+          _workspace: string
+        }
+        Returns: string
+      }
       business_record_access: {
         Args: { _id: string; _kind: string; _level: string; _ws: string }
         Returns: boolean
@@ -12204,6 +12225,10 @@ export type Database = {
           zip: string
         }[]
       }
+      my_payout_binding_valid: {
+        Args: { _workspace: string }
+        Returns: boolean
+      }
       network_accept_offer: {
         Args: { _approve?: boolean; _offer: string }
         Returns: Json
@@ -12570,6 +12595,14 @@ export type Database = {
       patient_request_access: { Args: { _request: string }; Returns: boolean }
       patient_request_snapshot: { Args: { _request: string }; Returns: Json }
       patient_trip_contacts: { Args: { _request: string }; Returns: Json }
+      payout_binding_valid: {
+        Args: { _user: string; _workspace: string }
+        Returns: boolean
+      }
+      payout_destination: {
+        Args: { _environment: string; _user: string }
+        Returns: string
+      }
       persist_import_drafts: {
         Args: {
           _key: string

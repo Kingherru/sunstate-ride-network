@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { distributionInput } from '@/lib/trip-network-rules';
+import { releasedReferralLegs } from './trip-table-legs';
 import {assertCheckoutConsent,TERMS_VERSION,PAYMENT_POLICY_VERSION} from './payment-policy';
 
 
@@ -29,6 +30,16 @@ export const listNetworkOffers = createServerFn({ method: 'GET' }).middleware([r
   const {data:explanations}=await context.supabase.from('provider_trip_offers').select('id,match_explanation');
   return ((data ?? []) as unknown as NetworkOffer[]).filter(o => e.admin || e.ids.has(o.provider_workspace_id)).map(o=>({...o,match_explanation:explanations?.find(e=>e.id===o.id)?.match_explanation??[]}));
 });
+/** Accepted referral leg detail for the receiver's own trip tables: the same authorized offer read, narrowed on the server to accepted offers of the caller's entitled workspaces for the named referrals. Pending offers and other legs never leave the server. */
+export const listReleasedReferralLegs = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ distributionIds: z.array(z.string().uuid()).max(1000) }).strict().parse(v))
+  .handler(async ({ data, context }) => {
+    if (!data.distributionIds.length) return [];
+    const { data: offers, error } = await context.supabase.rpc('network_list_offers');
+    if (error) return [];
+    const e = await entitledWorkspaces(context.supabase, context.userId);
+    return releasedReferralLegs((offers ?? []) as unknown as NetworkOffer[], new Set(data.distributionIds), ws => e.ids.has(ws));
+  });
 export const listNetworkActivity = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.rpc('network_list_activity');
   if (error) throw new Error('Could not load network activity.');

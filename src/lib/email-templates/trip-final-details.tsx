@@ -32,7 +32,7 @@ const TripFinalDetails = ({
   driverName,
   vehicleDetails,
   specialInstructions,
-  supportPhone = '(800) 555-0199',
+  supportPhone,
   siteName = 'My Florida NEMT',
 }: Props) => (
   <Html lang="en" dir="ltr">
@@ -67,9 +67,11 @@ const TripFinalDetails = ({
             <Text style={row}>{specialInstructions}</Text>
           </Section>
         )}
-        <Text style={p}>
-          Need help? Call {supportPhone} — we're here 24/7.
-        </Text>
+        {supportPhone && (
+          <Text style={p}>
+            Need help? Call {supportPhone}.
+          </Text>
+        )}
         <Hr style={hr} />
         <Text style={muted}>{siteName} — Final Trip Details</Text>
       </Container>

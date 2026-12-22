@@ -34,14 +34,12 @@ function ActionBlocks({ className, full, onNavigate }: { className?: string; ful
   return (
     <div className={cn("public-header-actions items-center gap-1 2xl:gap-3", full ? "flex flex-col items-start" : "flex", className)}>
       <Link to="/login" onClick={onNavigate} className={cn(item, "text-ds-on-primary hover:text-ds-accent focus-visible:text-ds-accent", focus)}><LogIn aria-hidden />Sign In</Link>
-      {!full&&<span aria-hidden className="text-ds-accent 2xl:hidden">|</span>}
-      {PUBLIC_PHONE_VALID ? (
+      {!full&&PUBLIC_PHONE_TEL&&<span aria-hidden className="text-ds-accent 2xl:hidden">|</span>}
+      {PUBLIC_PHONE_VALID && PUBLIC_PHONE_TEL ? (
         <a href={PUBLIC_PHONE_TEL} onClick={onNavigate} className={cn(item, "text-ds-on-primary hover:text-ds-accent focus-visible:text-ds-accent", focus)} aria-label={`Call MY FLORIDA NEMT at ${PUBLIC_PHONE}`}>
           <Phone aria-hidden />Call Us
         </a>
-      ) : (
-        <span className={cn(item, "text-ds-on-primary")}><Phone aria-hidden />Call Us</span>
-      )}
+      ) : null}
       {!full&&<span aria-hidden className="text-ds-accent 2xl:hidden">|</span>}
       <a href={BOOKING_ROUTE} onClick={onNavigate} className={cn(item, "text-ds-accent hover:text-ds-on-primary focus-visible:text-ds-on-primary", focus)}>
         <CalendarPlus aria-hidden />Book a Trip
@@ -102,8 +100,8 @@ export function PublicHeader() {
         <nav id="mobile-menu" aria-label="Mobile" className="absolute inset-x-0 top-full max-h-[calc(100dvh-76px)] overflow-y-auto border-t border-ds-primary-hover bg-ds-primary px-4 pb-5 min-[1200px]:hidden">
           <div aria-label="Primary actions" className="mfn-container grid min-w-0 grid-cols-2 gap-3 pb-3 pt-4">
             <a href={BOOKING_ROUTE} onClick={()=>setOpen(false)} className={cn("ds-button-text col-span-2 flex min-h-14 items-center justify-center gap-3 whitespace-nowrap rounded-ds-sm bg-ds-accent px-4 py-3 uppercase text-ds-on-accent hover:bg-ds-accent-hover", focus)}><CalendarPlus className="size-5 shrink-0" aria-hidden />Book a Trip</a>
-            <a href={PUBLIC_PHONE_TEL} onClick={()=>setOpen(false)} aria-label={`Call MY FLORIDA NEMT at ${PUBLIC_PHONE}`} className={cn("ds-button-text flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-ds-sm bg-ds-surface px-3 py-3 uppercase text-ds-primary", focus)}><Phone className="size-5 shrink-0" aria-hidden />Call Us</a>
-            <Link to="/login" onClick={()=>setOpen(false)} className={cn("ds-button-text flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-ds-sm border border-ds-on-primary px-3 py-3 uppercase text-ds-on-primary hover:text-ds-accent", focus)}><UserRound className="size-5 shrink-0" aria-hidden />Sign In</Link>
+            {PUBLIC_PHONE_TEL && <a href={PUBLIC_PHONE_TEL} onClick={()=>setOpen(false)} aria-label={`Call MY FLORIDA NEMT at ${PUBLIC_PHONE}`} className={cn("ds-button-text flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-ds-sm bg-ds-surface px-3 py-3 uppercase text-ds-primary", focus)}><Phone className="size-5 shrink-0" aria-hidden />Call Us</a>}
+            <Link to="/login" onClick={()=>setOpen(false)} className={cn(!PUBLIC_PHONE_TEL && "col-span-2", "ds-button-text flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-ds-sm border border-ds-on-primary px-3 py-3 uppercase text-ds-on-primary hover:text-ds-accent", focus)}><UserRound className="size-5 shrink-0" aria-hidden />Sign In</Link>
           </div>
           <ul className="mfn-container flex flex-col gap-2 pt-2">
             {NAV.map((n) => <li key={n.to}><Link to={n.to} onClick={() => setOpen(false)} className={mobileNavLink}>{n.label}</Link></li>)}

@@ -34,7 +34,7 @@ export function PublicFooter() {
           <div id="contact">
             <Link to="/" className="rounded-ds-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-on-primary" aria-label="MY FLORIDA NEMT home"><BrandName on="blue" className="text-2xl" /></Link>
             <ul className="ds-body mt-6 space-y-3.5">
-              <li><a className={linkCls} href={PUBLIC_PHONE_TEL}>{PUBLIC_PHONE}</a></li>
+              {PUBLIC_PHONE_TEL && <li><a className={linkCls} href={PUBLIC_PHONE_TEL}>{PUBLIC_PHONE}</a></li>}
               <li><a className="ds-transition rounded-ds-sm opacity-90 hover:opacity-100 hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-on-primary" href={`mailto:${PUBLIC_EMAIL}`}>{PUBLIC_EMAIL}</a></li>
             </ul>
           </div>

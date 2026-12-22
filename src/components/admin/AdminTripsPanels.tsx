@@ -38,7 +38,7 @@ export function AdminTripsPanel() {
       </div>
 
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
-        <RecordTable<TripLegTableRow<any>> tableId="admin-trips" rows={(q.data ?? []).flatMap(t=>tripLegTableRows(t))} rowKey={r=>r.id} empty={q.isLoading?'Loading trips…':q.error?(q.error as Error).message:'No trips found.'} columns={[
+        <RecordTable<TripLegTableRow<any>> tableId="admin-trips" rows={(q.data ?? []).flatMap((t:any)=>tripLegTableRows(t,t.schedule_legs??[]))} rowKey={r=>r.id} empty={q.isLoading?'Loading trips…':q.error?(q.error as Error).message:'No trips found.'} columns={[
           {id:'id',label:'Trip ID',render:r=>r.first?r.booking.display_id ?? r.booking.id.slice(0,8):''},
           {id:'patient',label:'Patient',width:240,render:r=>r.first?`${r.booking.patient_first_name} ${r.booking.patient_last_name}`:''},
           ...legColumns<TripLegTableRow<any>>(r=>r.view,{clock,parts:['city','zip'],hideable:false,sortable:false}),
@@ -144,7 +144,7 @@ export function AdminReservationsPanel() {
       </div>
 
       <div className="bg-card border border-border rounded-sm overflow-x-auto">
-        <RecordTable<TripLegTableRow<any>> tableId="admin-reservations" rows={(q.data ?? []).flatMap(r=>tripLegTableRows(r))} rowKey={r=>r.id} onRowClick={r=>setOpenId(r.booking.id)} rowLabel={r=>`Open reservation ${r.booking.id.slice(0,8)}`} empty={q.isLoading?'Loading reservations…':q.error?(q.error as Error).message:'No reservations in this bucket.'} columns={[
+        <RecordTable<TripLegTableRow<any>> tableId="admin-reservations" rows={(q.data ?? []).flatMap((r:any)=>tripLegTableRows(r,r.schedule_legs??[]))} rowKey={r=>r.id} onRowClick={r=>setOpenId(r.booking.id)} rowLabel={r=>`Open reservation ${r.booking.id.slice(0,8)}`} empty={q.isLoading?'Loading reservations…':q.error?(q.error as Error).message:'No reservations in this bucket.'} columns={[
           {id:'patient',label:'Patient',width:240,render:r=>r.first?`${r.booking.patient_first_name} ${r.booking.patient_last_name}`:''},
           ...legColumns<TripLegTableRow<any>>(r=>r.view,{clock,parts:['city','zip'],hideable:false,sortable:false}),
           {id:'type',label:'Type',render:r=>r.first?r.booking.transport_type ?? '—':''},

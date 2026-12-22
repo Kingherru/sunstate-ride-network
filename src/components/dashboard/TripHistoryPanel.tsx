@@ -22,7 +22,8 @@ import {CopyProviderTrip} from '@/components/portal/CopyProviderTrip';
 import {DsButton} from '@/components/ds/controls';
 import {listScheduleLegs} from '@/lib/schedule-legs.functions';
 import type {LegRow} from '@/lib/schedule-legs';
-import {tripLegTableRows,type TripLegTableRow} from '@/lib/trip-table-legs';
+import {tripLegTableRows,type TripLegTableRow,type ReleasedReferralLegs} from '@/lib/trip-table-legs';
+import {listReleasedReferralLegs,type ReferralLeg} from '@/lib/trip-network.functions';
 
 /**
  * TripHistoryPanel
@@ -175,7 +176,7 @@ function groupKeyDaily(dateIso: string): string {
 
 export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=false }: { userId: string; category?:ReservationCategory; workspaceId?:string; includeCanceled?: boolean }) {
   const clock = useLegClock();
-  const listLegs = useServerFn(listScheduleLegs);
+  const listLegs = useServerFn(listScheduleLegs), listReleased = useServerFn(listReleasedReferralLegs);
   const [statusFilter, setStatusFilter] = useState<'all'|'canceled'|'active'>('all');
   const preview = usePortalPreview();
   const openDetails=useRequestDetails();
@@ -273,6 +274,14 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
     for (const leg of legsQ.data ?? []) map.set(leg.trip_id, [...map.get(leg.trip_id) ?? [], leg]);
     return map;
   }, [legsQ.data]);
+  // Accepted leg-scoped referrals: recorded state, ZIP, appointment, estimated drop-off and the booking's own leg position come from the authorized offer read, matched by leg id.
+  const scopedDistributionIds = useMemo(() => Array.from(new Set(allTrips.filter(t => t.legScoped).flatMap(t => [t.network_distribution_id, ...(legMap.get(t.id) ?? []).map(leg => leg.referral_distribution_id)]).filter((id): id is string => !!id))).sort(), [allTrips, legMap]);
+  const releasedQ = usePortalQuery<ReleasedReferralLegs[]>({
+    queryKey: ['trip-history-released-legs', scopedDistributionIds.join(',')],
+    enabled: scopedDistributionIds.length > 0,
+    queryFn: () => listReleased({ data: { distributionIds: scopedDistributionIds } }),
+  });
+  const releasedLegs = useMemo<ReferralLeg[]>(() => (Array.isArray(releasedQ.data) ? releasedQ.data : []).flatMap(row => row.legs ?? []), [releasedQ.data]);
   const driverIds = useMemo(
     () => Array.from(new Set(allTrips.map((t) => t.driver_id).filter(Boolean) as string[])),
     [allTrips],
@@ -308,7 +317,7 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
       if (paymentFilter === "paid" && (t.payment_status ?? "").toLowerCase() !== "paid") return false;
       if (paymentFilter === "unpaid" && (t.payment_status ?? "").toLowerCase() === "paid") return false;
       if (!s) return true;
-      const legText = tripLegTableRows(t, legMap.get(t.id) ?? [], { scopeToRows: t.legScoped }).flatMap(row => [
+      const legText = tripLegTableRows(t, legMap.get(t.id) ?? [], { scopeToRows: t.legScoped, released: releasedLegs }).flatMap(row => [
         row.view.pickup?.street ?? '', row.view.pickup?.city ?? '', row.view.dropoff?.street ?? '', row.view.dropoff?.city ?? '',
       ]);
       const hay = [
@@ -322,7 +331,7 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
         .toLowerCase();
       return hay.includes(s);
     });
-  }, [allTrips, legMap, search, paymentFilter, completion,category,workspaceId,userId,includeCanceled,statusFilter]);
+  }, [allTrips, legMap, releasedLegs, search, paymentFilter, completion,category,workspaceId,userId,includeCanceled,statusFilter]);
 
   const needsCompletionCount = useMemo(
     () => filtered.filter((t) => !isCompleted(t)).length,
@@ -543,7 +552,7 @@ export function TripHistoryPanel({ userId,category,workspaceId,includeCanceled=f
                 · {trips.length} trip{trips.length === 1 ? "" : "s"}
               </span>
             </div>
-            <HistoryTable rows={trips.flatMap(t=>tripLegTableRows(t,legMap.get(t.id)??[],{scopeToRows:t.legScoped}))} columns={[
+            <HistoryTable rows={trips.flatMap(t=>tripLegTableRows(t,legMap.get(t.id)??[],{scopeToRows:t.legScoped,released:releasedLegs}))} columns={[
               {id:'patient',label:'Patient',render:r=>r.first?<span className="inline-flex flex-wrap items-center gap-1.5">{`${r.booking.patient_first_name??''} ${r.booking.patient_last_name??''}`}{isCanceled(r.booking)&&<span className="trip-mini-badge ds-status-red" data-canceled-badge>Canceled</span>}</span>:''},
               ...legColumns<HistoryRow>(r=>r.view,{clock,sortable:false}),
               {id:'driver',label:'Driver',render:r=>r.driverId?driverMap.get(r.driverId)??'Not available':'Unassigned'},

@@ -185,6 +185,10 @@ export const requestCashout = createServerFn({ method: "POST" })
   .inputValidator((i: { amount_cents: number }) =>
     z.object({ amount_cents: z.number().int().min(100).max(10_000_000) }).parse(i))
   .handler(async ({ data, context }) => {
+    // Refused before the balance is touched; the database procedure enforces the same closed state for direct calls.
+    const { currentPayoutGate, moneyEnvironment } = await import("@/lib/payout-activation.server");
+    const gate = currentPayoutGate("cash_out", moneyEnvironment());
+    if (!gate.open) throw new Error("Cash-out is not available yet. No money was moved.");
     const { data: id, error } = await context.supabase.rpc("fin_request_cashout", {
       _amount_cents: data.amount_cents,
     } as never);

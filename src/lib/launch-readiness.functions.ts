@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireMaster } from "@/lib/admin-guard.server";
 import { buildReadiness, LAUNCH_FLAG_KEYS, type ReadinessGroup } from "@/lib/launch-readiness";
-import { CONTACT_INFO } from "@/lib/contact-info";
+import { CONTACT_INFO, PUBLIC_PHONE_CONFIGURED } from "@/lib/contact-info";
 
 /** Master-Admin-only, read-only. Returns statuses/booleans only — never secret values. */
 export const getLaunchReadiness = createServerFn({ method: "GET" })
@@ -38,7 +38,7 @@ export const getLaunchReadiness = createServerFn({ method: "GET" })
       mainSecret: !!process.env.PAYMENTS_SANDBOX_WEBHOOK_SECRET,
       connectSecret,
       flags,
-      placeholderPhone: /555/.test(CONTACT_INFO.phone),
+      placeholderPhone: !PUBLIC_PHONE_CONFIGURED,
       testAccounts: { total: tests?.length ?? 0, disabled },
       settlementLedger: !ledgerErr,
       connectedAccounts: accounts ?? 0,

@@ -134,7 +134,9 @@ export const listPortalRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("ride_requests").select(LIST_COLS).order("created_at", { ascending: false }).limit(500);
     if (error) throw new Error("Could not load requests.");
-    return (data ?? []) as RequestListRow[];
+    // Rows above passed the caller's row-level rules; only their current Schedule date/time per leg is added.
+    const { attachLegSchedule } = await import("./booking-leg-schedule.server");
+    return attachLegSchedule((data ?? []) as RequestListRow[], "request");
   });
 
 const ACCEPTED_STATES = new Set(["accepted", "assigned", "in_progress", "completed", "provider_selected", "reserved"]);
@@ -230,7 +232,9 @@ export const listAdminRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("ride_requests").select(LIST_COLS).order("created_at", { ascending: false }).limit(500);
     if (error) throw new Error("Could not load requests.");
-    return (data ?? []) as RequestListRow[];
+    // Rows above passed the caller's row-level rules; only their current Schedule date/time per leg is added.
+    const { attachLegSchedule } = await import("./booking-leg-schedule.server");
+    return attachLegSchedule((data ?? []) as RequestListRow[], "request");
   });
 
 export const getAdminRequest = createServerFn({ method: "GET" })

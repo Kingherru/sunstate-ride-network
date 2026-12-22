@@ -1,5 +1,5 @@
 // Central public-site configuration. Change values here only.
-import { CONTACT_INFO } from "@/lib/contact-info";
+import { CONTACT_INFO, PUBLIC_PHONE_CONFIGURED } from "@/lib/contact-info";
 
 import heroImg from "@/assets/home/hero-wheelchair-assist.jpg";
 import familyImg from "@/assets/home/path-family.jpg";
@@ -8,13 +8,16 @@ import providerImg from "@/assets/home/path-provider.jpg";
 import stretcherImg from "@/assets/home/service-stretcher.jpg";
 import founderImg from "@/assets/home/founder-provider.jpg";
 
-/** Real public phone number goes in CONTACT_INFO.phone. Empty = show "Call Us" with no link. */
+/** Real public phone number goes in CONTACT_INFO.phone. Empty or a placeholder (any 555 number) hides every public phone link and label. */
 export const PUBLIC_PHONE = CONTACT_INFO.phone;
-export const PUBLIC_PHONE_VALID = /^\+?\d[\d\s().-]{8,}$/.test(PUBLIC_PHONE) && !/555/.test(PUBLIC_PHONE);
+export const PUBLIC_PHONE_VALID = PUBLIC_PHONE_CONFIGURED;
 export const PUBLIC_EMAIL = CONTACT_INFO.email;
-/** Temporary placeholder number; dial string set explicitly. */
-export const PUBLIC_PHONE_TEL = "tel:5555555555";
-export const phoneHref = (_p: string) => PUBLIC_PHONE_TEL;
+/** Dial link derived from the configured number; null while no real number is configured, so nothing can link to a placeholder. */
+export const PUBLIC_PHONE_TEL: string | null = PUBLIC_PHONE_VALID ? `tel:${PUBLIC_PHONE.replace(/[^\d+]/g, "")}` : null;
+/** "Call Us" action for public call-to-action rows; empty while no real number is configured. */
+export function publicCallActions<I>(icon: I): { label: string; to: string; icon: I }[] {
+  return PUBLIC_PHONE_TEL ? [{ label: "Call Us", to: PUBLIC_PHONE_TEL, icon }] : [];
+}
 
 /** Temporary AI-generated placeholder photos — replace with licensed/approved photos. */
 export const HOME_IMAGES = {

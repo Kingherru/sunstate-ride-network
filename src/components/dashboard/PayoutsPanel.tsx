@@ -25,7 +25,6 @@ type PayoutAccount = {
   status: "not_connected" | "pending" | "active" | "restricted";
   payouts_enabled: boolean;
   charges_enabled: boolean;
-  stripe_account_id: string | null;
 };
 
 export function PayoutsPanel({ userId }: { userId: string }) {
@@ -34,7 +33,7 @@ export function PayoutsPanel({ userId }: { userId: string }) {
     queryFn: async (): Promise<PayoutAccount | null> => {
       const { data } = await supabase
         .from("provider_payout_accounts")
-        .select("status, payouts_enabled, charges_enabled, stripe_account_id")
+        .select("status, payouts_enabled, charges_enabled")
         .eq("user_id", userId)
         .maybeSingle();
       return (data as PayoutAccount) ?? null;
@@ -164,15 +163,12 @@ function ConnectCard({ account, loading, userId }: { account: PayoutAccount | nu
         <p className="text-xs font-mono font-bold uppercase tracking-widest text-muted-foreground mb-1">Connected account</p>
         <div className="flex items-center gap-2 mb-2 flex-wrap">
           <span className={`text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-sm border ${m.tone}`}>{m.label}</span>
-          {account?.stripe_account_id && (
-            <span className="text-[10px] font-mono text-muted-foreground">{account.stripe_account_id}</span>
-          )}
         </div>
         <p className="text-sm text-muted-foreground max-w-xl">{m.desc}</p>
         {error && <p className="text-xs text-red-600 mt-2">{error}</p>}
       </div>
       <div className="flex gap-2">
-        {account?.stripe_account_id && status !== "active" && (
+        {account && status !== "not_connected" && status !== "active" && (
           <button
             disabled={busy !== null}
             onClick={onRefresh}

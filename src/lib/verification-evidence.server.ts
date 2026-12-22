@@ -12,14 +12,15 @@ export async function reconcileConnectEvidence(object: { id?: string }, env: Str
   if (error) throw new Error('Connect evidence unavailable.');
   // A legacy account without an environment cannot prove live business entitlement.
   if (!existing || existing.environment !== env) return;
-  const workspaceId = existing.workspace_id ?? account.metadata?.workspaceId;
+  // The business comes only from the stored server binding; Stripe metadata never creates or moves one.
+  const workspaceId = existing.workspace_id;
   if (!workspaceId) return;
   const { data: owner } = await supabaseAdmin.from('workspace_members').select('workspace_id,workspaces!inner(account_type,status,is_test_account)').eq('workspace_id', workspaceId).eq('user_id', existing.user_id).eq('role', 'owner').eq('is_contractor', false).is('removed_at', null).maybeSingle();
   if (!owner || owner.workspaces.account_type !== 'provider' || owner.workspaces.is_test_account) return;
   const requirements = account.requirements;
   const identityReady = !!account.details_submitted && !!account.charges_enabled && !!account.payouts_enabled &&
     !requirements?.disabled_reason && (requirements?.currently_due?.length ?? 0) === 0 && (requirements?.past_due?.length ?? 0) === 0 && (requirements?.pending_verification?.length ?? 0) === 0;
-  const { error: writeError } = await supabaseAdmin.from('provider_payout_accounts').update({ workspace_id: workspaceId, identity_ready: identityReady, status: identityReady ? 'active' : requirements?.disabled_reason ? 'restricted' : 'pending', payouts_enabled: !!account.payouts_enabled, charges_enabled: !!account.charges_enabled, details_submitted: !!account.details_submitted, requirements_due: requirements as unknown as Json ?? null, updated_at: new Date().toISOString() }).eq('user_id', existing.user_id).eq('stripe_account_id', account.id).eq('environment', env);
+  const { error: writeError } = await supabaseAdmin.from('provider_payout_accounts').update({ identity_ready: identityReady, status: identityReady ? 'active' : requirements?.disabled_reason ? 'restricted' : 'pending', payouts_enabled: !!account.payouts_enabled, charges_enabled: !!account.charges_enabled, details_submitted: !!account.details_submitted, requirements_due: requirements as unknown as Json ?? null, updated_at: new Date().toISOString() }).eq('user_id', existing.user_id).eq('stripe_account_id', account.id).eq('environment', env);
   if (writeError) throw new Error('Connect evidence could not be saved.');
 }
 

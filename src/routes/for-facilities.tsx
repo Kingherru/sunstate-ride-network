@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Accessibility, BedSingle, Building2, CalendarClock, CalendarPlus, ClipboardList, Footprints, Home, Hospital, MapPin, Package, Phone, Receipt, Repeat, Stethoscope, UserPlus, UserRound, Users, Workflow } from "lucide-react";
 import { PublicPage } from "@/components/public/PublicPage";
 import { CtaBand, IconItem, NonEmergencyNotice, PageHero, Reveal, SectionHead, Steps, pageHead } from "@/components/public/page-kit";
-import { HOME_IMAGES, LINKS, PUBLIC_PHONE_TEL } from "@/lib/site-config";
+import { HOME_IMAGES, LINKS, publicCallActions } from "@/lib/site-config";
 
 export const Route = createFileRoute("/for-facilities")({
   head: () => pageHead(
@@ -108,7 +108,7 @@ function FacilitiesPage() {
         actions={[
           { label: "Submit Trip Request", to: LINKS.book, icon: CalendarPlus },
           { label: "Create an Account", to: LINKS.createAccount, icon: UserPlus },
-          { label: "Call Us", to: PUBLIC_PHONE_TEL, icon: Phone },
+          ...publicCallActions(Phone),
         ]}
       />
     </PublicPage>

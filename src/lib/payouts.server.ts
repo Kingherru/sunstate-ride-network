@@ -43,8 +43,12 @@ export async function attemptTripPayoutRelease(opts: {
   overrideWait?: boolean;
 }): Promise<ReleaseResult> {
   const { tripId, actorUserId, overrideWait = false } = opts;
+  // Closed before any read or write: live payout transfers wait for separate approval, sandbox for its explicit switch.
+  const { currentPayoutGate, moneyEnvironment, payoutDestination } = await import("@/lib/payout-activation.server");
+  const gate = currentPayoutGate("payout_transfer", moneyEnvironment());
+  if (!gate.open) return { ok: false, tripId, status: "skipped", reason: "payout_transfers_not_activated" };
+  const stripeEnv = gate.environment;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const stripeEnv: "sandbox" | "live" = process.env.STRIPE_LIVE_API_KEY ? "live" : "sandbox";
 
   const { data: trip } = await supabaseAdmin
     .from("trips")
@@ -93,11 +97,9 @@ export async function attemptTripPayoutRelease(opts: {
     }
   }
 
-  const { data: acct } = await supabaseAdmin
-    .from("provider_payout_accounts")
-    .select("stripe_account_id, payouts_enabled")
-    .eq("user_id", t.assigned_to!)
-    .maybeSingle();
+  // Destination is the provider's single ready binding in this environment with a still-valid owner; anything else holds the payout.
+  const destination = await payoutDestination(t.assigned_to!, stripeEnv);
+  const acct = destination ? { stripe_account_id: destination, payouts_enabled: true } : null;
 
   if (!acct?.stripe_account_id || !acct.payouts_enabled) {
     await supabaseAdmin.from("trips").update({

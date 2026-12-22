@@ -3,7 +3,7 @@ import { ArrowRight, CalendarPlus, Phone, UserPlus } from "lucide-react";
 import { PublicPage } from "@/components/public/PublicPage";
 import { CtaBand, PageHero, Reveal, SITE, ldScript, pageHead } from "@/components/public/page-kit";
 import { getServicePage } from "@/lib/services-content";
-import { HOME_IMAGES, LINKS, PUBLIC_PHONE_TEL } from "@/lib/site-config";
+import { HOME_IMAGES, LINKS, publicCallActions } from "@/lib/site-config";
 
 export const Route = createFileRoute("/services/$service")({
   loader: ({ params }) => {
@@ -63,7 +63,7 @@ function ServiceDetail() {
       <CtaBand title={s.cta.title} text={s.cta.text} actions={[
         { label: "Submit Trip Request", to: book, icon: CalendarPlus },
         { label: "Create an Account", to: LINKS.createAccount, icon: UserPlus },
-        { label: "Call Us", to: PUBLIC_PHONE_TEL, icon: Phone },
+        ...publicCallActions(Phone),
       ]} />
     </PublicPage>
   );

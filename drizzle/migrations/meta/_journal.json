@@ -1373,6 +1373,13 @@
       "when": 1797713142631,
       "tag": "0195_admin_request_edit_endpoint_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797966199810,
+      "tag": "0196_payout_accounts_server_managed",
+      "breakpoints": true
     }
   ]
 }

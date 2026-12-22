@@ -6,7 +6,9 @@ export type PayoutKind = 'w2' | 'w9' | 'referral';
 /** One persisted leg row. `id` is the stable leg identity kept across booking edits and stop reordering; `leg_key` is only its current position. */
 export type LegRow = { id?: string; trip_id: string; leg_key: string; leg_date: string; driver_id: string | null; vehicle_id: string | null; start_time: string | null; end_time: string | null;
   sequence?: number | null; from_address?: string | null; from_city?: string | null; to_address?: string | null; to_city?: string | null;
-  status?: LegStatus; completed_at?: string | null; payout_cents?: number | null; payout_kind?: PayoutKind | null; performing_workspace_id?: string | null; referral_distribution_id?: string | null; referral_amount_cents?: number | null; retired_at?: string | null };
+  status?: LegStatus; completed_at?: string | null; payout_cents?: number | null; payout_kind?: PayoutKind | null; performing_workspace_id?: string | null; referral_distribution_id?: string | null; referral_amount_cents?: number | null; retired_at?: string | null;
+  /** The booking's own date and times for this leg; a difference from leg_date/start_time/end_time means the leg was rescheduled on Schedule. */
+  booking_date?: string | null; booking_start?: string | null; booking_end?: string | null };
 export type Place = { address: string; city: string };
 export type ScheduleLeg = { id: string; tripId: string; key: string; index: number; count: number; type: BookingType; date: string; start: string | null; end: string | null; driverId: string | null; vehicleId: string | null; from: Place; to: Place; patient: string; referral: boolean; persisted: boolean; zone?: string | null;
   legId?: string | null; status?: LegStatus; payoutCents?: number | null; payoutKind?: PayoutKind | null; referralAmountCents?: number | null; performingWorkspaceId?: string | null; referredOut?: boolean };

@@ -23,7 +23,11 @@ export const Route = createFileRoute("/api/public/hooks/fin-cashout-tick")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
         const { sendFinanceEmail, formatUsd } = await import("@/lib/finance/notify.server");
-        const env = process.env.STRIPE_LIVE_API_KEY ? "live" : "sandbox";
+        // Closed before the queue is touched: cash-out transfers wait for separate approval (live) or the explicit sandbox switch.
+        const { currentPayoutGate, moneyEnvironment, payoutDestination } = await import("@/lib/payout-activation.server");
+        const gate = currentPayoutGate("cash_out", moneyEnvironment());
+        if (!gate.open) return Response.json({ processed: 0, results: [], disabled: true, reason: gate.reason });
+        const env = gate.environment;
 
         const results: Array<{ id: string; ok: boolean; reason?: string }> = [];
         let errorText: string | null = null;
@@ -56,11 +60,8 @@ export const Route = createFileRoute("/api/public/hooks/fin-cashout-tick")({
           const stripe = createStripeClient(env);
           for (const c of queue ?? []) {
             await supabaseAdmin.rpc("fin_mark_cashout_processing", { _cashout_id: c.id } as never);
-            const { data: acct } = await supabaseAdmin
-              .from("provider_payout_accounts")
-              .select("stripe_account_id, payouts_enabled")
-              .eq("user_id", c.provider_user_id)
-              .maybeSingle();
+            const destination = await payoutDestination(c.provider_user_id, env);
+            const acct = destination ? { stripe_account_id: destination, payouts_enabled: true } : null;
             if (!acct?.stripe_account_id || !acct.payouts_enabled) {
               const reason = "Provider Stripe account not active";
               await supabaseAdmin.rpc("fin_fail_cashout", { _cashout_id: c.id, _reason: reason } as never);
