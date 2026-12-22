@@ -147,7 +147,8 @@ export async function insertPassengerRequest(data: RideRequestInput, own: Insert
   let embedTokenStored: string | null = null;
   if (data.embedToken) {
     const { data: tok } = await supabaseAdmin.from("provider_embed_tokens").select("provider_user_id, revoked_at").eq("token", data.embedToken).maybeSingle();
-    if (tok && !tok.revoked_at) { embedProviderId = tok.provider_user_id; embedTokenStored = data.embedToken; }
+    if (!tok || tok.revoked_at) return { ok: false, code: 'embed_code_inactive' };
+    embedProviderId = tok.provider_user_id; embedTokenStored = data.embedToken;
   }
   const isRound = data.tripType === "round_trip" || data.roundTrip;
   const { error, data: row } = await supabaseAdmin.from("ride_requests").insert({

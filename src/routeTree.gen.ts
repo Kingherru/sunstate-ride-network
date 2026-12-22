@@ -98,6 +98,7 @@ import { Route as AuthenticatedPortalTrainingRouteImport } from './routes/_authe
 import { Route as AuthenticatedPortalTripsRouteImport } from './routes/_authenticated/portal.trips'
 import { Route as AuthenticatedPortalUploadCsvRouteImport } from './routes/_authenticated/portal.upload-csv'
 import { Route as AuthenticatedPortalVehiclesRouteImport } from './routes/_authenticated/portal.vehicles'
+import { Route as EmbedRequestARideTokenRouteImport } from './routes/embed.request-a-ride.$token'
 import { Route as FloridaCoverageRegionIndexRouteImport } from './routes/florida-coverage.$region.index'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as AuthenticatedAdminRequestsIndexRouteImport } from './routes/_authenticated/admin.requests.index'
@@ -612,6 +613,11 @@ const AuthenticatedPortalVehiclesRoute =
     path: '/vehicles',
     getParentRoute: () => AuthenticatedPortalRoute,
   } as any)
+const EmbedRequestARideTokenRoute = EmbedRequestARideTokenRouteImport.update({
+  id: '/embed/request-a-ride/$token',
+  path: '/embed/request-a-ride/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FloridaCoverageRegionIndexRoute =
   FloridaCoverageRegionIndexRouteImport.update({
     id: '/florida-coverage/$region/',
@@ -864,6 +870,7 @@ export interface FileRoutesByFullPath {
   '/portal/trips': typeof AuthenticatedPortalTripsRoute
   '/portal/upload-csv': typeof AuthenticatedPortalUploadCsvRoute
   '/portal/vehicles': typeof AuthenticatedPortalVehiclesRoute
+  '/embed/request-a-ride/$token': typeof EmbedRequestARideTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/learn/': typeof AuthenticatedLearnIndexRoute
@@ -978,6 +985,7 @@ export interface FileRoutesByTo {
   '/portal/trips': typeof AuthenticatedPortalTripsRoute
   '/portal/upload-csv': typeof AuthenticatedPortalUploadCsvRoute
   '/portal/vehicles': typeof AuthenticatedPortalVehiclesRoute
+  '/embed/request-a-ride/$token': typeof EmbedRequestARideTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/learn': typeof AuthenticatedLearnIndexRoute
@@ -1098,6 +1106,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/trips': typeof AuthenticatedPortalTripsRoute
   '/_authenticated/portal/upload-csv': typeof AuthenticatedPortalUploadCsvRoute
   '/_authenticated/portal/vehicles': typeof AuthenticatedPortalVehiclesRoute
+  '/embed/request-a-ride/$token': typeof EmbedRequestARideTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/learn/': typeof AuthenticatedLearnIndexRoute
@@ -1218,6 +1227,7 @@ export interface FileRouteTypes {
     | '/portal/trips'
     | '/portal/upload-csv'
     | '/portal/vehicles'
+    | '/embed/request-a-ride/$token'
     | '/lovable/email/events'
     | '/admin/'
     | '/learn/'
@@ -1332,6 +1342,7 @@ export interface FileRouteTypes {
     | '/portal/trips'
     | '/portal/upload-csv'
     | '/portal/vehicles'
+    | '/embed/request-a-ride/$token'
     | '/lovable/email/events'
     | '/admin'
     | '/learn'
@@ -1451,6 +1462,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/trips'
     | '/_authenticated/portal/upload-csv'
     | '/_authenticated/portal/vehicles'
+    | '/embed/request-a-ride/$token'
     | '/lovable/email/events'
     | '/_authenticated/admin/'
     | '/_authenticated/learn/'
@@ -1524,6 +1536,7 @@ export interface RootRouteChildren {
   ResourcesIndexRoute: typeof ResourcesIndexRoute
   ServicesIndexRoute: typeof ServicesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  EmbedRequestARideTokenRoute: typeof EmbedRequestARideTokenRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   FloridaCoverageRegionIndexRoute: typeof FloridaCoverageRegionIndexRoute
   ApiPublicHooksFinCashoutTickRoute: typeof ApiPublicHooksFinCashoutTickRoute
@@ -2169,6 +2182,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalVehiclesRouteImport
       parentRoute: typeof AuthenticatedPortalRoute
     }
+    '/embed/request-a-ride/$token': {
+      id: '/embed/request-a-ride/$token'
+      path: '/embed/request-a-ride/$token'
+      fullPath: '/embed/request-a-ride/$token'
+      preLoaderRoute: typeof EmbedRequestARideTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/florida-coverage/$region/': {
       id: '/florida-coverage/$region/'
       path: '/florida-coverage/$region'
@@ -2576,6 +2596,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResourcesIndexRoute: ResourcesIndexRoute,
   ServicesIndexRoute: ServicesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  EmbedRequestARideTokenRoute: EmbedRequestARideTokenRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   FloridaCoverageRegionIndexRoute: FloridaCoverageRegionIndexRoute,
   ApiPublicHooksFinCashoutTickRoute: ApiPublicHooksFinCashoutTickRoute,

@@ -2,6 +2,8 @@ import { ApiCredentials } from './ApiCredentials';
 import { EmbedCodePanel } from '@/components/dashboard/EmbedCodePanel';
 import { usePortalPreview } from './preview-data';
 
+/** Plain booking link for the same code, for sites that cannot embed a frame. */
+export const websiteLink = (origin: string, token: string) => `${origin}/embed/request-a-ride/${token}`;
 /** The existing read-only provider endpoints. Names only: a key is sent in the Authorization header, never in the address. */
 export const PROVIDER_API_ENDPOINTS = [
   { name: 'Read schedule', scope: 'schedule:read', method: 'GET', path: '/api/public/provider/v1/schedule', query: 'start=YYYY-MM-DD&end=YYYY-MM-DD&page=1&page_size=100', returns: 'JSON list of your own trips: reference, date and time, trip type, service, status, assignment, driver, vehicle, pickup and destination.' },
@@ -17,7 +19,8 @@ export function SettingsApi({ owner }: { owner: boolean }) {
     <section className="portal-business-section"><div className="portal-business-heading sv2-head"><h2 className="ds-subheading uppercase">API Keys</h2><span className="sv2-pill">Read-only</span></div><div className="portal-business-body"><ApiCredentials docs={false} /></div></section>
     <section className="portal-business-section"><div className="portal-business-heading sv2-head"><h2 className="ds-subheading uppercase">Website Snippet</h2><span className="ds-caption">Request form for your own website</span></div><div className="portal-business-body space-y-3">
       <p className="ds-support">Snippet format: <code className="break-all">{websiteSnippet('https://myfloridanemt.com', 'YOUR-CODE')}</code></p>
-      <p role="note" className="ds-caption">The embedded request page is not available yet, so a pasted snippet will not show a form until it is. Codes can be generated and revoked now.</p>
+      <p className="ds-support">Direct link (use it if your website cannot show an embedded form): <code className="break-all">{websiteLink('https://myfloridanemt.com', 'YOUR-CODE')}</code></p>
+      <p role="note" className="ds-caption">Requests from your code are tagged to your business. A revoked or mistyped code shows no form and accepts nothing.</p>
       {preview.active ? <p className="ds-support">Preview only. No code is generated.</p> : owner ? <EmbedCodePanel /> : <p className="ds-support">Website codes belong to the business owner.</p>}
     </div></section>
     <section className="portal-business-section"><div className="portal-business-heading sv2-head"><h2 className="ds-subheading uppercase">Endpoints</h2><span className="ds-caption">Version 2026-11-v1</span></div><div className="portal-business-body space-y-3">

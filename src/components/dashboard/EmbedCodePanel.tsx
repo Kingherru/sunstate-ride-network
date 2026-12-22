@@ -74,6 +74,7 @@ export function EmbedCodePanel() {
                   >
                     Copy snippet
                   </button>
+                  <p className="mt-2 break-all text-xs text-muted-foreground">Direct link: <a className="font-mono underline" href={`${origin}/embed/request-a-ride/${t.token}`} target="_blank" rel="noopener noreferrer">{origin}/embed/request-a-ride/{t.token}</a></p>
                 </>
               )}
             </div>

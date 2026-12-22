@@ -73,3 +73,24 @@ describe('membership and proposed fee copy', () => {
     expect(read('src/lib/network-settlement-rules.ts')).toContain('NETWORK_FEE_BPS = 200');
   });
 });
+
+describe('website snippet repair', () => {
+  it('an unknown or revoked code is refused on submit, never silently dropped', () => {
+    const svc = read('src/lib/requests/request-service.server.ts');
+    expect(svc).toContain("if (!tok || tok.revoked_at) return { ok: false, code: 'embed_code_inactive' };");
+    expect(read('src/lib/embed-tokens.functions.ts')).not.toContain('providerId');
+  });
+  it('the embed page uses the shared form and hides Medical Delivery, which carries no code', () => {
+    expect(read('src/routes/embed.request-a-ride.$token.tsx')).toMatch(/<RequestForm context="public" embed=/);
+    expect(form).toContain("SERVICE_CHOICES.filter(c => !embed || c.kind === 'ride')");
+  });
+  it('public drop-off estimate returns driving time only', () => {
+    const maps = read('src/lib/maps.functions.ts');
+    const fn = maps.slice(maps.indexOf('export const estimatePublicTripDurations'));
+    expect(fn).toContain('totalMiles: null'); expect(fn).not.toContain('requireSupabaseAuth');
+  });
+  it('fee copy makes no unconfirmed policy claim and the Fleet label reads W2', () => {
+    expect(read('src/components/portal/SettingsBilling.tsx')).not.toMatch(/never both/i);
+    expect(read('src/components/portal/FleetDrivers.tsx')).toContain('Driver Pay (W2)');
+  });
+});

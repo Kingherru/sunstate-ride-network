@@ -10,6 +10,7 @@ import {
 export * from "@/lib/request-schemas";
 
 
+const EMBED_INACTIVE_ERROR = "This booking link is no longer active. Nothing was submitted.";
 const GENERIC_SUBMIT_ERROR = "We could not submit your request. Please try again or call us.";
 
 export const submitRideRequest = createServerFn({ method: "POST" })
@@ -21,7 +22,7 @@ export const submitRideRequest = createServerFn({ method: "POST" })
       requesterUserId: requester.userId, actorUserId: requester.userId,
       workspaceId: requester.workspaceId, submittedVia: requester.isAdmin ? "portal" : requester.submittedVia,
     });
-    if (!r.ok) return { ok: false as const, error: GENERIC_SUBMIT_ERROR };
+    if (!r.ok) return { ok: false as const, error: r.code === 'embed_code_inactive' ? EMBED_INACTIVE_ERROR : GENERIC_SUBMIT_ERROR };
     return { ok: true as const, id: r.id, mfnId: r.mfnId, ownedOperation:r.ownedOperation, enrichmentToken: signEnrichmentToken(r.id) };
   });
 

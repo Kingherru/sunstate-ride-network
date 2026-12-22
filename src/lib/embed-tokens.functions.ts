@@ -72,5 +72,5 @@ export const resolveEmbedToken = createServerFn({ method: "GET" })
       profile?.company_name?.trim() ||
       [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
       "your provider";
-    return { ok: true as const, providerName: name, providerId: row.provider_user_id };
+    return { ok: true as const, providerName: name };
   });

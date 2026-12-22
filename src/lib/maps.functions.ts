@@ -241,17 +241,9 @@ export const estimateTripRoute = createServerFn({ method: "POST" })
     } catch { return { ok: false, durationSeconds: null, miles: null }; }
   });
 
-/**
- * Ordered multi-segment mileage (one way, round trip, multi trip). Geocodes each
- * point server-side and routes every consecutive pair. Any missing segment makes
- * the total null (Review Required) — mileage is never invented.
- */
-export const estimateTripRouteSegments = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ points: z.array(z.string().trim().min(3).max(400)).min(2).max(12) }).strict().parse(i))
-  .handler(async ({ data }) => {
+async function routeSegments(points: string[]) {
     try {
-      const coords = await Promise.all(data.points.map(p => geocode(p).catch(() => null)));
+      const coords = await Promise.all(points.map(p => geocode(p).catch(() => null)));
       const segments: (number | null)[] = [];
       const durationSegments: (number | null)[] = [];
       let firstDuration: number | null = null;
@@ -265,9 +257,30 @@ export const estimateTripRouteSegments = createServerFn({ method: "POST" })
         if (i === 0) firstDuration = durationSegments[i] ?? null;
       }
       const ok = segments.every(s => s != null);
-      const durationComplete = durationSegments.length === data.points.length - 1 && durationSegments.every(s => s != null);
+      const durationComplete = durationSegments.length === points.length - 1 && durationSegments.every(s => s != null);
       return { ok, segments, totalMiles: ok ? Math.round(segments.reduce<number>((t, s) => t + (s as number), 0) * 10) / 10 : null, firstDurationSeconds: firstDuration, totalDurationSeconds: durationComplete ? durationSegments.reduce<number>((t, s) => t + (s ?? 0), 0) : null };
     } catch {
       return { ok: false, segments: [] as (number | null)[], totalMiles: null, firstDurationSeconds: null, totalDurationSeconds: null };
     }
+}
+
+/**
+ * Ordered multi-segment mileage (one way, round trip, multi trip). Geocodes each
+ * point server-side and routes every consecutive pair. Any missing segment makes
+ * the total null (Review Required) — mileage is never invented.
+ */
+export const estimateTripRouteSegments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ points: z.array(z.string().trim().min(3).max(400)).min(2).max(12) }).strict().parse(i))
+  .handler(async ({ data }) => routeSegments(data.points));
+
+/**
+ * Public Book a Trip drop-off estimate. Same routing as the portal read, but returns driving time only:
+ * no mileage, coordinates or pricing leave the server, and nothing is stored.
+ */
+export const estimatePublicTripDurations = createServerFn({ method: "POST" })
+  .inputValidator((i: unknown) => z.object({ points: z.array(z.string().trim().min(3).max(400)).min(2).max(12) }).strict().parse(i))
+  .handler(async ({ data }) => {
+    const r = await routeSegments(data.points);
+    return { ok: r.ok, segments: [] as (number | null)[], totalMiles: null, firstDurationSeconds: r.firstDurationSeconds, totalDurationSeconds: r.totalDurationSeconds };
   });

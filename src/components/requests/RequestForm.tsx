@@ -84,11 +84,13 @@ export type RequestFormContext = "public" | "portal";
  */
 /** When set, the form submits for this customer through the admin-on-behalf
  *  server functions (same schemas). The admin's own session is never replaced. */
+/** A provider's website code: the public form tags the request to that provider; the server re-checks the code. */
+export type EmbedTarget = { token: string; providerName: string };
 export type OnBehalfTarget = { targetUserId: string; workspaceId: string | null };
 export const OnBehalfContext = createContext<OnBehalfTarget | null>(null);
 
-export function RequestForm({ context = "public", initialService, initialDraft, allowProviderSelection = false }: { context?: RequestFormContext; initialService?: string; initialDraft?: { id: string; payload: Record<string, unknown> }; allowProviderSelection?: boolean }) {
-  return <RequestRidePage context={context} service={initialService} initialDraft={initialDraft} allowProviderSelection={allowProviderSelection} />;
+export function RequestForm({ context = "public", initialService, initialDraft, allowProviderSelection = false, embed }: { context?: RequestFormContext; initialService?: string; embed?: EmbedTarget; initialDraft?: { id: string; payload: Record<string, unknown> }; allowProviderSelection?: boolean }) {
+  return <RequestRidePage context={context} service={initialService} initialDraft={initialDraft} allowProviderSelection={allowProviderSelection} embed={embed} />;
 }
 
 const empty: RideRequestInput = {
@@ -228,9 +230,10 @@ const inputCls =
  * One document frame for every booking entry point (public Book a Trip, patient, facility,
  * contractor, staff, admin on-behalf). The Provider New Trip workspace supplies the same frame itself.
  */
-function TripDocumentFrame({ embedded, portal, children }: { embedded: boolean; portal: boolean; children: React.ReactNode }) {
+function TripDocumentFrame({ embedded, portal, provider, children }: { embedded: boolean; portal: boolean; provider?: string | undefined; children: React.ReactNode }) {
   if (embedded) return <>{children}</>;
   const doc = <div data-trip-document className="trip-workspace provider-trip-document min-w-0 bg-ds-surface p-4 sm:p-5 lg:p-6"><div className="min-w-0">{portal && <h1 className="sr-only">New trip</h1>}{children}</div></div>;
+  if (provider) return <div className="bg-ds-bg p-3 sm:p-5"><div className="mx-auto max-w-3xl"><h1 className="ds-section-title mb-4 uppercase text-ds-primary">Request a ride with {provider}</h1>{doc}</div></div>;
   return portal ? doc : <div className="bg-ds-bg px-5 py-16 sm:px-6 lg:py-20"><div className="mx-auto max-w-5xl"><h1 className="ds-display mb-8 text-center uppercase text-ds-primary">Book a trip</h1>{doc}</div></div>;
 }
 
@@ -244,7 +247,7 @@ function haversineMiles(lat1: number | null, lng1: number | null, lat2: number |
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-function RequestRidePage({ context, service, initialDraft, allowProviderSelection }: { context: RequestFormContext; service?: string; initialDraft?: { id: string; payload: Record<string, unknown> }; allowProviderSelection: boolean }) {
+function RequestRidePage({ context, service, initialDraft, allowProviderSelection, embed }: { context: RequestFormContext; service?: string; embed?: EmbedTarget | undefined; initialDraft?: { id: string; payload: Record<string, unknown> }; allowProviderSelection: boolean }) {
   const commerce = useContext(TripCommerceContext);
   const auditReferralFailure=useServerFn(recordOwnedReferralFailure);
   const ownedSubmit=useServerFn(submitProviderOwnedTrip),createReferral=useServerFn(createNetworkDistribution),sendWave=useServerFn(sendNetworkWave),readiness=useServerFn(getDistributionReadiness),fundingReview=useServerFn(getReferralFundingPreparation);
@@ -332,7 +335,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
   const children = (form.children ?? []) as ChildRow[];
   const setChildren = (rows: ChildRow[]) => setForm(f => ({ ...f, children: rows, transportType: childCareTransport(rows), passengerCount: totalPassengers(additionalFromTotal(f.passengerCount, (f.children ?? []).length), rows.length) }));
   const additionalPassengers = additionalFromTotal(form.passengerCount, childCare ? children.length : 0);
-  const routed = useTripRoute(routePoints(form), portal && kind === 'ride');
+  const routed = useTripRoute(routePoints(form), kind === 'ride', !portal);
   const routeEstimate = form.tripType === 'multi_trip' ? null : estimateDropoffTime(form.pickupTime, routed.firstSeconds);
   const arrivalDate = routeEstimate ? estimateDropoffDate(form.pickupDate, form.pickupTime, routed.firstSeconds) : null;
   const autoArrival = useRef(false);
@@ -409,6 +412,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
     setErrors({});
     const withBilling: RideRequestInput = {
       ...form,recurrence:"none",recurrenceEndDate:"",
+      ...(embed ? { embedToken: embed.token } : {}),
       customerQuoteDraftId: commerce?.quote?.draftId ?? null,
       customerQuoteId: commerce?.quote?.id ?? null,
       selectedProviderWorkspaceId: allowProviderSelection ? selectedProvider?.workspace_id ?? form.selectedProviderWorkspaceId ?? null : null,
@@ -573,7 +577,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
             Your request was received for review. Submitting <strong>does not guarantee availability or acceptance</strong> — a participating independent provider must review and accept it. We'll contact you using the details you provided.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            {portal ? (
+            {embed ? null : portal ? (
               <Link to="/portal/requests" className="ds-button-text inline-flex min-h-12 items-center rounded-ds-sm bg-ds-primary px-6 uppercase text-ds-on-primary hover:bg-ds-primary-hover">View my requests</Link>
             ) : (<>
               <Link to="/" className="ds-button-text inline-flex min-h-12 items-center rounded-ds-sm bg-ds-primary px-6 uppercase text-ds-on-primary hover:bg-ds-primary-hover">Back to home</Link>
@@ -587,7 +591,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
 
   return (
     <CompactTimeContext.Provider value={true}>
-    <TripDocumentFrame embedded={!!commerce} portal={portal}>
+    <TripDocumentFrame embedded={!!commerce} portal={portal} provider={embed?.providerName}>
     <section>
       <div className="min-w-0 w-full">
         {!commerce?.provider && <p className="ds-body-lg mx-auto mt-4 max-w-[46rem] text-center text-ds-text-2">
@@ -643,7 +647,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
         <fieldset data-form-section="Transportation Type" className="mb-8">
           <legend className="ds-label mb-3 block text-ds-on-surface">Transportation type</legend>
           <div role="radiogroup" aria-label="Transportation type" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-            {SERVICE_CHOICES.map((c) => {
+            {SERVICE_CHOICES.filter(c => !embed || c.kind === 'ride').map((c) => {
               const on = c.kind === "delivery" ? kind === "delivery" : c.id === "child-care" ? kind === "ride" && childCare : kind === "ride" && !childCare && form.transportType === c.type;
               return (
                 <DsButton key={c.id} type="button" role="radio" aria-checked={on} variant={on ? "primary" : "secondary"}
@@ -1053,7 +1057,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
             ))}
           </datalist>
 
-          {!portal && <p className="ds-body rounded-ds-sm bg-ds-sky p-4 text-ds-on-surface">
+          {!portal && !embed && <p className="ds-body rounded-ds-sm bg-ds-sky p-4 text-ds-on-surface">
             Want to track requests and save details for next time? <a href={LINKS.createAccount} className="font-semibold text-ds-link underline underline-offset-4">Create your own Patient/Personal or Facility account</a> — it's optional.
           </p>}
 

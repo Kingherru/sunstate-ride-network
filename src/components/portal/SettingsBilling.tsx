@@ -68,7 +68,7 @@ export function SettingsBilling({ workspaceId, role, financialTools }: { workspa
 
     <section className="portal-business-section"><div className="portal-business-heading sv2-head"><h2 className="ds-subheading uppercase">Platform &amp; Referral Fees</h2><span className="ds-caption">Trip fees are separate from membership</span></div><div className="portal-business-body space-y-2"><div className="sv2-grid2 sv2-equal">
       {PROPOSED_FEES.map(f => <div key={f.title} className="sv2-stat" data-proposed-fee><p className="ds-caption uppercase">{f.tag}</p><div className="sv2-row"><p className="ds-label text-ds-primary">{f.title}</p><span className="sv2-pill">Pending final confirmation</span></div><p className="ds-support">{f.copy}</p></div>)}
-    </div><p className="ds-caption">Proposed only — neither fee is active or charged. A trip would carry one of these fees, never both.</p></div></section>
+    </div><p className="ds-caption">Proposed only — neither fee is active or charged.</p></div></section>
 
     <section className="portal-business-section"><div className="portal-business-heading sv2-head"><h2 className="ds-subheading uppercase">Stripe Express</h2><span className="sv2-pill">Connected account setup</span></div><div className="portal-business-body space-y-4">
       <div className="flex flex-wrap gap-2"><DsButton type="button" disabled={!!blocked || busy} onClick={() => setAction('express_onboard')}>Set Up Stripe Express Account</DsButton><DsButton type="button" variant="secondary" disabled={!!blocked || busy} onClick={() => setAction('express_dashboard')}>Open Stripe Express Dashboard</DsButton></div>
