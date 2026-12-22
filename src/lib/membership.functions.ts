@@ -63,7 +63,7 @@ async function buildSummary(admin: any, workspaceId: string, environment: string
   if (sub && base !== 'canceled') {
     if (legacy) items.push({ label: 'Former Provider Membership (includes Network until renewal transition)', cents: 1000 });
     else {
-      items.push({ label: 'Provider Base Membership', cents: sub.base_price_cents ?? MEMBERSHIP_PRICING.baseCents });
+      items.push({ label: 'Provider Base Membership', cents: sub.base_price_cents ?? sub.membership_paid_cents ?? MEMBERSHIP_PRICING.baseCents });
       if (['trialing', 'active', 'past_due'].includes(addon)) items.push({ label: 'Referral Network add-on', cents: MEMBERSHIP_PRICING.networkCents });
     }
   }
@@ -200,13 +200,12 @@ export const prepareMembershipTransitions = createServerFn({ method: 'POST' }).m
   });
 
 /**
- * Settings → Membership & Billing "Pay Membership" / "Pay Yearly". Owner-only and closed until the owner approves
- * switching the billing price: live billing today is the original monthly price, with no yearly plan. No charge, no Stripe call.
+ * Settings → Membership & Billing "Pay Yearly". Owner-only. The yearly price exists, but nothing sells it yet:
+ * the Network add-on and membership recognition are monthly. No charge, no Stripe call.
  */
-export const requestMembershipPlan = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid(), plan: z.enum(['monthly', 'yearly']) }).strict().parse(i))
+export const requestYearlyMembership = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ workspaceId: z.string().uuid() }).strict().parse(i))
   .handler(async ({ data, context }): Promise<{ error: string }> => {
     try { await authorizeWorkspace(context, data.workspaceId, true); } catch { return { error: 'Only the business owner can pay for membership.' }; }
-    const { data: flag } = await context.supabase.from('platform_launch_flags').select('enabled').eq('key', 'membership_plan_25_270').maybeSingle();
-    return { error: flag?.enabled ? `The ${data.plan} plan still needs its billing price set up before payment can open. No charge was made.` : `Payment for the ${data.plan} plan is not open yet. No charge was made.` };
+    return { error: 'Yearly payment is not open yet. No charge was made.' };
   });

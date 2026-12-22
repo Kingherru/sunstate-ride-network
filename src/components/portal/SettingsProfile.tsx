@@ -36,7 +36,7 @@ export function SettingsProfile({ workspaceId, canManage }: { workspaceId: strin
     setForm({ businessName: d.businessName, phone: d.phone, email: d.email, city: d.city, state: d.state, zip: d.zip, description: d.description, serviceZips: d.serviceZips.join(', '), hoursDays: d.hoursDays, hoursFrom: d.hoursFrom, hoursTo: d.hoursTo, vehicleCounts: Object.fromEntries(VEHICLE_KIND_KEYS.map(k => [k, String(d.vehicleCounts[k])])) as Record<VehicleKind, string>, services: d.services, visibility: d.visibility, legalName: d.legalName, dispatcherPhone: d.dispatcherPhone, dispatcherEmail: d.dispatcherEmail, locations: d.locations.map(l => ({ city: l.city, state: l.state, zips: l.zips.join(', '), services: l.services })), npi: d.npi, medicaid: d.medicaid, ein: d.ein });
   }, [d]);
   const set = <K extends keyof Form>(key: K, value: Form[K]) => { setMessage(''); setForm(f => ({ ...f, [key]: value })); };
-  const locked = !canManage || preview.active || !!busy || (!preview.active && !d);
+  const locked = !canManage || !!busy || (!preview.active && !d);
   const setLocation = (i: number, patch: Partial<Location>) => set('locations', form.locations.map((l, n) => n === i ? { ...l, ...patch } : l));
 
   async function submit() {
@@ -101,7 +101,7 @@ export function SettingsProfile({ workspaceId, canManage }: { workspaceId: strin
           <DsField label={label}>{p => <DsInput {...p} placeholder={placeholder} value={form[slot]} disabled={slot !== 'ein' && d ? !d.canEditNumbers : undefined} onChange={e => set(slot, e.target.value.trim())} />}</DsField>
           <label className="sv2-file"><span className="ds-caption min-w-0 truncate">{d?.documents[slot] ?? 'No document selected'}</span><span className="ds-label text-ds-primary">{busy === slot ? 'Uploading…' : '+ Upload'}</span><input type="file" className="sr-only" accept="application/pdf,image/png,image/jpeg,image/webp" aria-label={`Upload ${label} document`} onChange={e => { void document(slot, e.target.files?.[0]); e.target.value = ''; }} /></label>
         </div>)}</div>
-        <p className="ds-caption">Uploaded images and documents are added to your private <Link to="/portal/media" className="text-ds-link underline">Media Library</Link> automatically. Verification documents and these numbers stay private.</p>
+        <p className="ds-caption">Uploaded images and documents are added to your private <Link to="/portal/media" search={{driver:null}} className="text-ds-link underline">Media Library</Link> automatically. Verification documents and these numbers stay private.</p>
       </fieldset>
     </div></section>
 

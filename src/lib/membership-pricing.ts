@@ -1,26 +1,29 @@
 /** Approved provider pricing. Network transaction/platform fee is separate and unchanged. */
 export const BASE_MEMBERSHIP_PRICE = 'nemt_provider_base_monthly';
+/** Yearly base membership ($299.99, billed annually). No checkout path sells it yet. */
+export const BASE_MEMBERSHIP_YEARLY_PRICE = 'nemt_provider_base_yearly';
 export const NETWORK_ADDON_PRICE = 'nemt_network_addon_monthly';
 /** Former $10 full-network membership; existing subscribers move to the new pricing at renewal only. */
 export const LEGACY_MEMBERSHIP_PRICE = 'nemt_membership_monthly_v2';
 
 export const MEMBERSHIP_PRICING = {
-  baseCents: 2000,
+  baseCents: 2500,
+  yearlyCents: 29999,
   networkCents: 1000,
-  combinedCents: 3000,
+  combinedCents: 3500,
   trialDays: 30,
 } as const;
 
 export const PRICING_COPY = {
   trial: '30 DAYS FREE',
-  base: '$20/MONTH PROVIDER BASE MEMBERSHIP',
+  base: '$25/MONTH PROVIDER BASE MEMBERSHIP',
   network: 'OPTIONAL $10/MONTH REFERRAL NETWORK ADD-ON',
-  combined: '$30/MONTH WITH BOTH BEFORE USAGE FEES',
-  sentence: '30 days free for new businesses, then $20 per month for the Provider Base Membership. The optional Referral Network add-on is $10 per month and requires the base membership ($30 per month with both, before usage fees).',
+  combined: '$35/MONTH WITH BOTH BEFORE USAGE FEES',
+  sentence: '30 days free for new businesses, then $25 per month for the Provider Base Membership. The optional Referral Network add-on is $10 per month and requires the base membership ($35 per month with both, before usage fees).',
 } as const;
 
-/** Base amounts that count as a qualifying base payment: current $20 and existing members' $15. */
-export const QUALIFYING_BASE_CENTS: readonly number[] = [1500, 2000];
+/** Base amounts that count as a qualifying base payment: current $25 and existing members' $20 and $15. */
+export const QUALIFYING_BASE_CENTS: readonly number[] = [1500, 2000, 2500];
 
 export type BaseStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'pending_transition' | 'needs_review' | 'none';
 export type AddonStatus = 'not_selected' | 'trialing' | 'active' | 'past_due' | 'canceling' | 'canceled' | 'needs_review';

@@ -12,7 +12,7 @@ export function usePayerSpecialRate(payerId?:string){
  // Privileged rate read runs only after the capability check grants it.
  const q=usePortalQuery({queryKey:['payer-special-rate',payerId],queryFn:()=>read({data:{payerId:payerId??''}}),enabled:!!payerId&&allowed});
  const [enabled,setEnabled]=useState(false),[values,setValues]=useState<Record<string,Record<string,string>>>({});
- useEffect(()=>{if(q.data&&!Array.isArray(q.data)){setEnabled(q.data.enabled);setValues(Object.fromEntries(Object.entries(q.data.rates).map(([service,r])=>[service,Object.fromEntries(SPECIAL_FIELDS.map(k=>[k,String(r[k]/100)]))])));}},[q.data]);
+ useEffect(()=>{if(q.data&&!Array.isArray(q.data)){setEnabled(q.data.enabled);setValues(Object.fromEntries((['ambulatory','wheelchair','stretcher','medical_delivery'] as const).map(service=>[service,Object.fromEntries(SPECIAL_FIELDS.map(k=>[k,String(q.data.rates[service][k]/100)]))])));}},[q.data]);
  const overrides=()=>specialOverrides.parse(Object.fromEntries(Object.keys(CUSTOMER_SERVICES).map(service=>[service,Object.fromEntries(SPECIAL_FIELDS.map(k=>[k,values[service]?.[k]?.trim()?Math.round(Number(values[service]?.[k])*100):null]))])));
  const readState=!payerId?'ready':q.isError?'error':q.data&&!Array.isArray(q.data)?'ready':'pending';
  const busy=!!payerId&&readState!=='ready';

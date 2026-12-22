@@ -49,7 +49,7 @@ export function SettingsRates({ workspaceId, canEdit }: { workspaceId: string; c
   const draft = drafts[service] ?? toDraft(savedFor(service));
   const change = (next: Draft) => { setMessage(''); setDrafts(d => ({ ...d, [service]: next })); setEdited(e => ({ ...e, [service]: true })); };
   const column = (key: RateColumnKey, patch: Partial<DraftColumn>) => change({ ...draft, columns: { ...draft.columns, [key]: { ...draft.columns[key], ...patch } } });
-  const locked = !canEdit || preview.active || busy || (!preview.active && !q.data);
+  const locked = !canEdit || busy || (!preview.active && !q.data);
   const name = RATE_SERVICES[service];
   const test = useMemo(() => { const r = fromDraft(draft); const m = Math.max(0, Number(miles) || 0); return 'rates' in r ? RATE_COLUMN_KEYS.map(k => `${k === 'provider' ? 'Provider' : k === 'connections' ? 'Connections' : 'Contractor'} $${dollars(mileageCents(m, r.rates[k]))}`).join('   ·   ') : 'Complete the rates to test mileage.'; }, [draft, miles]);
 

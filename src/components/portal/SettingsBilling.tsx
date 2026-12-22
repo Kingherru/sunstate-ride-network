@@ -5,22 +5,21 @@ import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { DsButton } from '@/components/ds/controls';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { getMembershipBilling, getNetworkEntitlement, requestMembershipPlan, setNetworkAddon } from '@/lib/membership.functions';
+import { getMembershipBilling, getNetworkEntitlement, requestYearlyMembership, setNetworkAddon } from '@/lib/membership.functions';
 import { getPlatformFeePct } from '@/lib/platform-fee.functions';
 import { expressPayoutLink } from '@/lib/connect-express.functions';
 import { getStripeEnvironment } from '@/lib/stripe';
-import { BASE_STATUS_LABEL } from '@/lib/membership-pricing';
+import { BASE_STATUS_LABEL, MEMBERSHIP_PRICING } from '@/lib/membership-pricing';
+import { useTrainingCart } from '@/components/training/TrainingCart';
 import { SubscriptionCancel } from './SubscriptionCancel';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
 
-/** Prices shown in Settings. Real checkout stays on the approved billing price until the owner approves the switch. */
-export const SETTINGS_PLAN = { monthlyCents: 2500, yearlyCents: 27000, networkCents: 1000 } as const;
-export const yearlySavingsCents = SETTINGS_PLAN.monthlyCents * 12 - SETTINGS_PLAN.yearlyCents;
+const usd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 function envOrNull() { try { return getStripeEnvironment(); } catch { return null; } }
 type Action = 'monthly' | 'yearly' | 'network_on' | 'network_off' | 'express_onboard' | 'express_dashboard';
 const COPY: Record<Action, [string, string]> = {
-  monthly: ['Pay Membership', 'Review the $25 payment for one month of membership.'],
-  yearly: ['Pay Yearly', 'One year of membership costs $270 instead of $300. Network access is billed separately.'],
+  monthly: ['Pay Membership', 'Review the $25 per month membership in your cart before paying.'],
+  yearly: ['Pay Yearly', 'One year of membership costs $299.99, billed annually. Network access is billed separately.'],
   network_on: ['Add Network', 'Add Network access for $10 per month.'],
   network_off: ['Cancel Network', 'Cancel the Network add-on only. Your provider membership stays active.'],
   express_onboard: ['Set Up Stripe Express Account', 'The business owner continues to Stripe to verify business details and connect a payout account.'],
@@ -29,10 +28,11 @@ const COPY: Record<Action, [string, string]> = {
 
 export function SettingsBilling({ workspaceId, role, financialTools }: { workspaceId: string; role: string; financialTools?: React.ReactNode }) {
   const preview = usePortalPreview(), qc = useQueryClient(), env = envOrNull(), owner = role === 'owner';
-  const get = useServerFn(getMembershipBilling), entitled = useServerFn(getNetworkEntitlement), plan = useServerFn(requestMembershipPlan), addon = useServerFn(setNetworkAddon), fee = useServerFn(getPlatformFeePct), link = useServerFn(expressPayoutLink);
+  const get = useServerFn(getMembershipBilling), entitled = useServerFn(getNetworkEntitlement), plan = useServerFn(requestYearlyMembership), addon = useServerFn(setNetworkAddon), fee = useServerFn(getPlatformFeePct), link = useServerFn(expressPayoutLink);
   const q = usePortalQuery({ queryKey: ['membership-billing', workspaceId], queryFn: () => get({ data: { environment: env ?? 'sandbox', workspaceId } }) });
   const net = useQuery({ queryKey: ['network-entitlement', workspaceId], queryFn: () => entitled({ data: { workspaceId } }), enabled: !preview.active });
   const feeQ = useQuery({ queryKey: ['platform-fee-pct'], queryFn: () => fee(), enabled: !preview.active });
+  const cart = useTrainingCart();
   const [action, setAction] = useState<Action | null>(null), [busy, setBusy] = useState(false), [note, setNote] = useState('');
   const s = (q.data as Awaited<ReturnType<typeof getMembershipBilling>> | undefined)?.summary;
   const networkOn = !!net.data?.entitled || (!!s && ['trialing', 'active', 'past_due'].includes(s.addon));
@@ -43,7 +43,8 @@ export function SettingsBilling({ workspaceId, role, financialTools }: { workspa
     if (!action) return; if (preview.active) { setAction(null); return previewBlocked(); }
     setBusy(true);
     try {
-      if (action === 'monthly' || action === 'yearly') { const r = await plan({ data: { workspaceId, plan: action } }); setNote(r.error); toast(r.error); }
+      if (action === 'monthly') { if (s?.linked && s.base !== 'canceled') throw new Error('This business already has a membership.'); cart.setMembership({ base: true, network: false, baseActive: false, addonActive: false, trialEligible: !s?.trialEnd }); cart.open(); }
+      else if (action === 'yearly') { const r = await plan({ data: { workspaceId } }); setNote(r.error); toast(r.error); }
       else if (action === 'network_on' || action === 'network_off') { if (!env) throw new Error('Payments are not configured for this build.'); const r = await addon({ data: { environment: env, workspaceId, enabled: action === 'network_on' } }); if ('error' in r) throw new Error(r.error); toast.success(action === 'network_on' ? 'Network added.' : 'Network canceled.'); await Promise.all([qc.invalidateQueries({ queryKey: ['membership-billing', workspaceId] }), qc.invalidateQueries({ queryKey: ['network-entitlement', workspaceId] })]); }
       else { const w = window.open('', '_blank'); if (!w) throw new Error('Allow pop-ups to open Stripe securely.'); w.opener = null; try { const r = await link({ data: { workspaceId, environment: getStripeEnvironment(), action: action === 'express_onboard' ? 'onboard' : 'dashboard' } }); if ('error' in r) throw new Error(r.error); w.location.href = r.url; } catch (e) { w.close(); throw e; } }
     } catch (e) { const m = e instanceof Error ? e.message : 'This action is unavailable.'; setNote(m); toast.error(m); }
@@ -52,11 +53,11 @@ export function SettingsBilling({ workspaceId, role, financialTools }: { workspa
   const status = !s ? (q.isLoading ? 'Loading…' : 'Membership settings') : s.cancelAtPeriodEnd && s.base !== 'canceled' ? 'Cancellation scheduled' : BASE_STATUS_LABEL[s.base];
   return <div className="space-y-5">
     <section className="portal-business-section"><div className="portal-business-heading sv2-head"><h2 className="ds-subheading uppercase">Membership &amp; Billing</h2><span className="sv2-pill">{status}</span></div><div className="portal-business-body space-y-4">
-      <div className="sv2-row"><div><p className="ds-caption uppercase">Provider Membership</p><p className="sv2-price"><span className="portal-money">$25</span> <span className="ds-support">/ month</span></p><p className="ds-support"><strong>$270 yearly · Save 10%</strong> (${yearlySavingsCents / 100} per year)</p></div>
+      <div className="sv2-row"><div><p className="ds-caption uppercase">Provider Membership</p><p className="sv2-price"><span className="portal-money">{usd(MEMBERSHIP_PRICING.baseCents)}</span> <span className="ds-support">/ month</span></p><p className="ds-support"><strong><span className="portal-money">{usd(MEMBERSHIP_PRICING.yearlyCents)}</span> yearly</strong> · billed annually</p></div>
         <div className="flex flex-wrap items-center gap-2"><DsButton type="button" disabled={!!blocked || busy} onClick={() => setAction('monthly')}>Pay Membership</DsButton><DsButton type="button" variant="secondary" disabled={!!blocked || busy} onClick={() => setAction('yearly')}>Pay Yearly</DsButton>
           {s?.linked && !s.cancelAtPeriodEnd && s.base !== 'canceled' ? <SubscriptionCancel workspaceId={workspaceId} owner={owner} effectiveDate={s.renewalAt} onChanged={() => { void qc.invalidateQueries({ queryKey: ['membership-billing', workspaceId] }); }} /> : <DsButton type="button" variant="ghost" disabled title="No active membership to cancel">Cancel Membership</DsButton>}</div></div>
       {s?.linked && <p className="ds-caption">Your current membership bills <span className="portal-money">${(s.totalCents / 100).toFixed(2)}</span> per month{s.renewalAt ? ` and renews ${new Date(s.renewalAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' })}` : ''}. It is not changed by the prices shown here.</p>}
-      <div className="sv2-sub sv2-row"><div><h3 className="ds-label text-ds-primary">Network Access</h3><p className="ds-support"><strong><span className="portal-money">$10</span> / month</strong> · Separate add-on<br />{networkOn ? '✓ Active · Network page unlocked' : s?.addon === 'canceled' ? 'Canceled · Add Network to restore access.' : 'Unlock the Network page for provider referrals.'}</p></div>
+      <div className="sv2-sub sv2-row"><div><h3 className="ds-label text-ds-primary">Network Access</h3><p className="ds-support"><strong><span className="portal-money">{usd(MEMBERSHIP_PRICING.networkCents)}</span> / month</strong> · Separate add-on<br />{networkOn ? '✓ Active · Network page unlocked' : s?.addon === 'canceled' ? 'Canceled · Add Network to restore access.' : 'Unlock the Network page for provider referrals.'}</p></div>
         <DsButton type="button" variant="secondary" disabled={!!blocked || busy} onClick={() => setAction(networkOn ? 'network_off' : 'network_on')}>{networkOn ? 'Cancel Network' : '+ Add Network'}</DsButton></div>
       <p role="status" className="ds-caption">{blocked ?? note}</p>
     </div></section>

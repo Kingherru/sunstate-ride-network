@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { FINANCIAL_VERSION, reconstructCart, connectChecklist, type CatalogLine } from './financial-preparation-rules';
-import { BASE_MEMBERSHIP_PRICE, NETWORK_ADDON_PRICE } from './membership-pricing';
+import { BASE_MEMBERSHIP_PRICE, NETWORK_ADDON_PRICE, MEMBERSHIP_PRICING } from './membership-pricing';
 import { TERMS_VERSION, PAYMENT_POLICY_VERSION } from './payment-policy';
 
 /** No Stripe reads or writes, no acceptance/event inserts. Amounts and targets are reconstructed here. */
@@ -38,7 +38,7 @@ export const reviewFinancialCart = createServerFn({method:'POST'}).middleware([r
     ]);
     if(courseError||ownedError||(courses?.length??0)!==ids.length)throw new Error('Catalog unavailable');
     const line=(productId:string,kind:CatalogLine['kind'],title:string,priceKey:string,unitCents:number,recurrence:'month'|null):CatalogLine=>({productId,kind,title,priceKey,unitCents,recurrence,stripeProductId:null,stripePriceId:null,quantity:1,currency:'usd',catalogVersion:FINANCIAL_VERSION,environment:'sandbox',termsVersion:TERMS_VERSION,refundVersion:PAYMENT_POLICY_VERSION});
-    const catalog:CatalogLine[]=[line('contractor_membership','contractor','Independent Contractor Membership','unmapped',2000,'month'),line('provider_base','base','Provider Base Membership',BASE_MEMBERSHIP_PRICE,2000,'month'),line('network_addon','network_addon','Referral Network add-on',NETWORK_ADDON_PRICE,1000,'month'),...(courses??[]).map(c=>{
+    const catalog:CatalogLine[]=[line('contractor_membership','contractor','Independent Contractor Membership','unmapped',2000,'month'),line('provider_base','base','Provider Base Membership',BASE_MEMBERSHIP_PRICE,MEMBERSHIP_PRICING.baseCents,'month'),line('network_addon','network_addon','Referral Network add-on',NETWORK_ADDON_PRICE,1000,'month'),...(courses??[]).map(c=>{
       if(c.price_cents===null)throw new Error('Price configuration required');
       const kind:CatalogLine['kind']=c.product_kind==='digital_guide'?'digital_guide':c.product_kind==='test'?'test':'course';
       return line(c.id,kind,c.title,c.price_id??'unmapped',c.price_cents,null);

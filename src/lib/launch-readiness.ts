@@ -53,7 +53,7 @@ export function buildReadiness(i: ReadinessInput): ReadinessGroup[] {
   const f = (k: string) => i.flags[k] === true;
   return [
     { title: "Commerce", items: [
-      price(i.prices.nemt_provider_base_monthly, 2000, "Base membership price (monthly)"),
+      price(i.prices.nemt_provider_base_monthly, 2500, "Base membership price (monthly)"),
       price(i.prices.nemt_network_addon_monthly, 1000, "Network add-on price (monthly)"),
       price(i.prices.course_nemt_v2, 5000, "Florida Basic NEMT Test course"),
       price(i.prices.course_hipaa_v2, 5000, "HIPAA Training for NEMT course"),

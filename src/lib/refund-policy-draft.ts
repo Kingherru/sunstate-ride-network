@@ -7,7 +7,7 @@ export const OWNER_DECISIONS = [
   'Referral cancellation before/after acceptance, completion and transfer',
 ] as const;
 const categories = [
-  ['provider_base', '$20 Provider base membership', 'Cancellation stops future renewal; no automatic retroactive or prorated refund. Uncharged trial has no monetary refund.'],
+  ['provider_base', '$25 Provider base membership', 'Cancellation stops future renewal; no automatic retroactive or prorated refund. Uncharged trial has no monetary refund.'],
   ['network_addon', 'Optional $10 Network add-on', 'Cancellation stops future renewal; no automatic retroactive or prorated refund.'],
   ['training_tests', 'Training / tests', 'Review delivery, access, start and completion evidence; cutoff undecided.'],
   ['planning_guide', '$50 planning guide', 'Review delivery and access evidence; cutoff undecided.'],

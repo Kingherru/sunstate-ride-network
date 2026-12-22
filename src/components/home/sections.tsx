@@ -119,7 +119,7 @@ export function Membership() {
           <p className="ds-label flex items-center gap-2 text-ds-accent-active"><Truck className="size-5" aria-hidden />Provider membership</p>
           <h2 id="member-title" className="mt-4 font-heading text-6xl font-bold uppercase leading-none sm:text-7xl">30 DAYS <span className="text-ds-accent">FREE</span></h2>
           <p className="ds-section-title mt-5 uppercase">TRY THE COMPLETE PROVIDER NETWORK FREE FOR 30 DAYS.</p>
-          <p className="ds-body mt-5 text-ds-text-2">Provider Membership: <strong>$20/month after the 30-day trial.</strong><br />Referral Network access: optional <strong>$10/month add-on.</strong></p>
+          <p className="ds-body mt-5 text-ds-text-2">Provider Membership: <strong>$25/month after the 30-day trial.</strong><br />Referral Network access: optional <strong>$10/month add-on.</strong></p>
           <div className="mt-7"><a href="/create-account?type=provider" className={`${btnAction} home-primary-cta whitespace-nowrap`}><UserPlus aria-hidden />Create Provider Account</a></div>
         </div>
         <div>

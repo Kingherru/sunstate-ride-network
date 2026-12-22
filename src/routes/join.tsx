@@ -5,9 +5,9 @@ export const Route = createFileRoute("/join")({
   head: () => ({
     meta: [
       { title: "Join the Provider Network — My Florida NEMT" },
-      { name: "description", content: "Join the My Florida NEMT provider network. Free for 30 days, then $20 per month base membership; optional $10/month Referral Network add-on." },
+      { name: "description", content: "Join the My Florida NEMT provider network. Free for 30 days, then $25 per month base membership; optional $10/month Referral Network add-on." },
       { property: "og:title", content: "Join the Provider Network — My Florida NEMT" },
-      { property: "og:description", content: "Join the My Florida NEMT provider network. Free for 30 days, then $20 per month base membership; optional $10/month Referral Network add-on." },
+      { property: "og:description", content: "Join the My Florida NEMT provider network. Free for 30 days, then $25 per month base membership; optional $10/month Referral Network add-on." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
