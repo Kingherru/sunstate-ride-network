@@ -11,7 +11,6 @@ const slides = [
     "lead": "Find a provider serving your pickup and destination. Request a one-way ride, a round trip, or several stops for a medical appointment.",
     "cta": "Request a ride",
     "href": "/book",
-    "image": "/images/home-audiences/ride.webp",
     "alt": "A Florida transport driver talks with a wheelchair user outside an outpatient clinic."
   },
   {
@@ -22,7 +21,6 @@ const slides = [
     "lead": "Plan your next appointment ride. Tell the provider about wheelchair access, a return pickup, or a driver who needs to wait.",
     "cta": "Plan my trip",
     "href": "/book",
-    "image": "/images/home-audiences/patient.webp",
     "alt": "A patient and her daughter wait on a shaded porch with an appointment folder."
   },
   {
@@ -33,7 +31,6 @@ const slides = [
     "lead": "Schedule your drivers and vehicles, find providers for referrals, and share the legs your team needs help covering.",
     "cta": "Explore provider tools",
     "href": "/for-providers",
-    "image": "/images/home-audiences/provider.webp",
     "alt": "A transportation business owner checks her tablet beside an accessible van."
   },
   {
@@ -44,7 +41,6 @@ const slides = [
     "lead": "Coordinate ride requests with transportation providers in the areas your riders need. Keep pickup details, timing and handoffs together.",
     "cta": "Explore coordination",
     "href": "/how-it-works",
-    "image": "/images/home-audiences/broker.webp",
     "alt": "A transportation coordinator wearing a headset reviews scheduling information with a colleague."
   },
   {
@@ -55,7 +51,6 @@ const slides = [
     "lead": "Arrange rides for residents, communicate mobility needs, and plan the return before the resident leaves for an appointment.",
     "cta": "Explore facility booking",
     "href": "/for-facilities",
-    "image": "/images/home-audiences/facility.webp",
     "alt": "A nursing-home team member walks beside a resident using a rollator near the facility entrance."
   },
   {
@@ -66,16 +61,24 @@ const slides = [
     "lead": "When a patient travels beyond your usual service area, find a network provider or driver for the pickup, return, or remaining leg.",
     "cta": "Find coverage",
     "href": "/join",
-    "image": "/images/home-audiences/coverage.webp",
     "alt": "Two transportation professionals compare a route beside their vans in North Florida."
   }
 ] as const;
+
+const photoWidths = [768, 1600, 1920, 2560, 3840] as const;
+// The photo covers the slide vertically as well as horizontally, including the mobile crop.
+const photoSizes = "(max-width: 760px) max(100vw, 46.3rem, calc(110.23svh - 5.24rem)), max(72vw, 65.8rem, calc(177.78svh - 8.44rem)), 100vw";
+
+function photoUrl(id: typeof slides[number]["id"], width: typeof photoWidths[number]) {
+  return `/images/home-audiences/large/${id}-${width}.webp`;
+}
 
 const motionKey = "mfn.banner.motion";
 const wrap = (index: number) => (index + slides.length) % slides.length;
 
 export function HeroSlider() {
   const [current, setCurrent] = useState(0);
+  const [visitedPhotos, setVisitedPhotos] = useState<readonly number[]>([0]);
   const [deviceReduced, setDeviceReduced] = useState(true);
   const [optedOut, setOptedOut] = useState(false);
   const [auto, setAuto] = useState(true);
@@ -107,6 +110,10 @@ export function HeroSlider() {
     const timer = window.setTimeout(() => setCurrent((index) => wrap(index + 1)), 10000);
     return () => window.clearTimeout(timer);
   }, [auto, current, focus, hidden, hover, motion]);
+
+  useEffect(() => {
+    setVisitedPhotos((visited) => visited.includes(current) ? visited : [...visited, current]);
+  }, [current]);
 
   function choose(index: number) {
     const selected = wrap(index);
@@ -157,12 +164,20 @@ export function HeroSlider() {
       <h1 id="hero-title" className="sr-only">My Florida NEMT transportation and provider network</h1>
       {slides.map((slide, index) => {
         const active = index === current;
+        const loadLargePhoto = active || visitedPhotos.includes(index) || (motion && auto && index === wrap(current + 1));
         return (
           <article key={slide.id} id={"audience-" + slide.id} className={styles.slide}
             data-active={active} data-reverse={slide.reverse} role="group" aria-roledescription="slide"
             aria-label={(index + 1) + " of " + slides.length + ", " + slide.label} aria-hidden={!active}>
             <div className={styles.photo}>
-              <img src={slide.image} width={680} height={382} alt={slide.alt} loading={index === 0 ? "eager" : "lazy"} />
+              <img
+                src={photoUrl(slide.id, 768)}
+                srcSet={loadLargePhoto ? photoWidths.map((width) => `${photoUrl(slide.id, width)} ${width}w`).join(", ") : undefined}
+                sizes={loadLargePhoto ? photoSizes : undefined}
+                width={3840} height={2160} alt={slide.alt}
+                loading={active ? "eager" : "lazy"}
+                fetchPriority={active ? "high" : "low"}
+              />
             </div>
             <div className={styles.panel}>
               <h2>{slide.title}</h2>
