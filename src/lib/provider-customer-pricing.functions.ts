@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { customerPricingInput, customerQuoteInput, customerRateBook, calculateCustomerQuote } from './provider-customer-pricing';
+import { serviceRatesV2 } from './rate-book-v2';
 const workspaceInput = z.object({ workspaceId: z.string().uuid() }).strict();
 /** Unsaved estimate only; uses the same validated formula as immutable new-trip quotes. */
 export const previewCustomerPricing = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
@@ -32,4 +33,23 @@ export const getTripWaitDefault = createServerFn({ method: 'POST' }).middleware(
   .handler(async ({ data, context }) => {
     const { tripWaitDefault } = await import('./provider-customer-pricing.server');
     return tripWaitDefault(context.supabase, data.workspaceId, data.service, data.pickupDate, data.payerId);
+  });
+
+/** Settings Rates & Payments: each service is saved on its own; other services keep their saved rates. Future quotes only. */
+export const saveServiceRates = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => workspaceInput.extend({ service: z.enum(['ambulatory','wheelchair','stretcher','child_care','medical_delivery']), rates: serviceRatesV2 }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const { saveServiceRatesV2 } = await import('./provider-customer-pricing.server');
+    return saveServiceRatesV2(context.supabase, data.workspaceId, data.service, data.rates);
+  });
+/** Reference totals for the same trip under the Connections / out-of-area and Contractor columns. Read-only: nothing is charged, saved or paid. */
+export const calculateRateColumnTotals = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ workspaceId: z.string().uuid(), trip: customerQuoteInput, payerId: z.string().uuid().nullable().optional() }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const { quoteNewProviderCustomerTrip } = await import('./provider-customer-pricing.server');
+    const out: { connectionsCents: number | null; contractorCents: number | null } = { connectionsCents: null, contractorCents: null };
+    for (const column of ['connections', 'contractor'] as const) {
+      try { const q = await quoteNewProviderCustomerTrip(context.supabase, data.workspaceId, { ...data.trip, rateColumn: column }, data.payerId); if (column === 'connections') out.connectionsCents = q.totalCents; else out.contractorCents = q.totalCents; } catch { /* column not saved for this service */ }
+    }
+    return out;
   });

@@ -38,3 +38,12 @@ export async function quoteNewProviderCustomerTrip(client: SupabaseClient<Databa
   if(!selected)throw new Error('Pricing setup required for this trip date.');const rates=customerRateBook.parse(selected.rates);
   return { ...calculateCustomerQuote(rates, trip), pricingSnapshot: { workspaceId,payerId:payerId??null, rateVersionId: selected.id, version: selected.version, effectiveAt: selected.effective_at, rates: structuredClone(rates) }, quotedAt: new Date().toISOString() };
 }
+/** Saves one service's three rate columns as a new version; every other service is carried over from the latest saved book, read as the caller. */
+export async function saveServiceRatesV2(client: SupabaseClient<Database>, workspaceId: string, service: import('./rate-book-v2').RateService, rates: import('./rate-book-v2').ServiceRatesV2) {
+  const { withServiceRates } = await import('./provider-customer-pricing');
+  const current = await readCustomerPricing(client, workspaceId);
+  const next = customerRateBook.parse(withServiceRates(current.rates, service, rates));
+  const { error } = await client.rpc('save_provider_customer_pricing_v2', { _workspace: workspaceId, _rates: next, _expected_version: current.version, _confirmed: true });
+  if (error) throw new Error(/reload/i.test(error.message) ? 'These rates changed in another window. Reload and save again.' : 'Rates could not be saved. Previously saved rates are unchanged.');
+  return { ok: true as const, version: current.version + 1 };
+}

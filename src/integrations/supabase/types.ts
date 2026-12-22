@@ -5995,6 +5995,114 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_profile_images: {
+        Row: {
+          content_type: string
+          kind: string
+          media_id: string | null
+          screened_at: string
+          screened_by: string | null
+          storage_path: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_type: string
+          kind: string
+          media_id?: string | null
+          screened_at?: string
+          screened_by?: string | null
+          storage_path: string
+          workspace_id: string
+        }
+        Update: {
+          content_type?: string
+          kind?: string
+          media_id?: string | null
+          screened_at?: string
+          screened_by?: string | null
+          storage_path?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_profile_images_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      provider_profile_settings: {
+        Row: {
+          additional_fees: NonNullable<Json>
+          dispatcher_email: string | null
+          document_media: NonNullable<Json>
+          ein: string | null
+          hours_days: string
+          hours_from: string | null
+          hours_to: string | null
+          locations: NonNullable<Json>
+          service_zips: string[]
+          services: string[]
+          state: string
+          updated_at: string
+          updated_by: string | null
+          vehicle_counts: NonNullable<Json>
+          visibility: NonNullable<Json>
+          workspace_id: string
+          zip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          additional_fees?: NonNullable<Json>
+          dispatcher_email?: string | null
+          document_media?: NonNullable<Json>
+          ein?: string | null
+          hours_days?: string
+          hours_from?: string | null
+          hours_to?: string | null
+          locations?: NonNullable<Json>
+          service_zips?: string[]
+          services?: string[]
+          state?: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_counts?: NonNullable<Json>
+          visibility?: NonNullable<Json>
+          workspace_id: string
+          zip?: string | null
+        }
+        Update: {
+          additional_fees?: NonNullable<Json>
+          dispatcher_email?: string | null
+          document_media?: NonNullable<Json>
+          ein?: string | null
+          hours_days?: string
+          hours_from?: string | null
+          hours_to?: string | null
+          locations?: NonNullable<Json>
+          service_zips?: string[]
+          services?: string[]
+          state?: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_counts?: NonNullable<Json>
+          visibility?: NonNullable<Json>
+          workspace_id?: string
+          zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_profile_settings_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       provider_ratings: {
         Row: {
           cleanliness: number | null
@@ -11085,6 +11193,7 @@ export type Database = {
         Args: { _workspace: string }
         Returns: boolean
       }
+      can_manage_provider_profile: { Args: { _ws: string }; Returns: boolean }
       can_manage_workspace_requests: {
         Args: { _user_id: string; _workspace_id: string }
         Returns: boolean
@@ -13063,6 +13172,15 @@ export type Database = {
         Returns: undefined
       }
       save_provider_customer_pricing: {
+        Args: {
+          _confirmed: boolean
+          _expected_version: number
+          _rates: Json
+          _workspace: string
+        }
+        Returns: string
+      }
+      save_provider_customer_pricing_v2: {
         Args: {
           _confirmed: boolean
           _expected_version: number

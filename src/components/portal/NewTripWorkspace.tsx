@@ -15,7 +15,7 @@ import { confirmTripCustomerQuote, getReferralFundingPreparation } from '@/lib/t
 import { calculateProviderCustomerQuote } from '@/lib/provider-customer-pricing.functions';
 import { appendInvoiceAdjustments } from '@/lib/trip-invoice-rules';
 import { workspaceQuoteInput, tripReviewKey, canAttachTripQuote } from '@/lib/trip-workspace-review';
-import { getTripWaitDefault } from '@/lib/provider-customer-pricing.functions';
+import { getTripWaitDefault, calculateRateColumnTotals } from '@/lib/provider-customer-pricing.functions';
 import { tripWaitTerms, waitLineCents, billedWaitMinutes, WAIT_UNITS, WAIT_UNIT_LABEL, type WaitUnit } from '@/lib/trip-wait-terms';
 import { saveTripDraft } from '@/lib/trip-drafts.functions';
 import { usePortalPreview, previewBlocked } from './preview-data';
@@ -83,6 +83,7 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
   const waitService = form && 'tripType' in form && form.serviceLine !== 'child_care' ? (form.transportType === 'gurney' ? 'stretcher' : form.transportType) : null;
   const waitDate = form && 'tripType' in form && /^\d{4}-\d{2}-\d{2}$/.test(form.pickupDate) ? form.pickupDate : null;
   const waitDefault = useServerFn(getTripWaitDefault);
+  const columnTotals = useServerFn(calculateRateColumnTotals); const [otherColumns, setOtherColumns] = useState<{ connectionsCents: number | null; contractorCents: number | null } | null>(null);
   useEffect(() => {
     if (!provider || preview.active || waitPriceSet.current || !waitService || !waitDate) return;
     let canceled = false;
@@ -93,11 +94,13 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
   useEffect(() => {
     if (!provider || network || preview.active || !estimateKey || pricingReview || !manualConfirmed || route.status === 'loading') { setCalculated(null); setEstimating(false); return; }
     let canceled = false;
-    setCalculated(null); setEstimating(true); setEstimateMessage('');
+    setCalculated(null); setOtherColumns(null); setEstimating(true); setEstimateMessage('');
     const timer = window.setTimeout(async () => {
       try {
         const {payerId,...trip}=JSON.parse(estimateKey);const result = await calculate({ data: { workspaceId, trip,payerId } });
         if (!canceled) { setCalculated(result); setEstimateMessage(''); }
+        // Reference only: the same trip under the saved Connections / out-of-area and Contractor rate columns.
+        columnTotals({ data: { workspaceId, trip, payerId } }).then(t => { if (!canceled) setOtherColumns(t); }).catch(() => { if (!canceled) setOtherColumns(null); });
       } catch (e) { if (!canceled) setEstimateMessage(e instanceof Error ? e.message : 'Not Configured — customer quote unavailable.'); }
       finally { if (!canceled) setEstimating(false); }
     }, 600);
@@ -149,6 +152,7 @@ export function NewTripWorkspace({ workspaceId, provider, patient = false, initi
               <div><dt className="ds-caption">Trip Type</dt><dd data-invoice-trip-type className="font-semibold">{form && 'tripType' in form ? TRIP_TYPE_DISPLAY[form.tripType] : 'Medical Delivery'}</dd></div>
               <div><dt className="ds-caption">Total Mileage</dt><dd data-invoice-miles className="font-semibold">{route.status === 'loading' ? 'Calculating…' : manualConfirmed && miles ? `${miles} mi${route.status === 'ok' ? ' (route)' : ''}` : 'Review Required'}</dd></div>
               <div><dt className="ds-caption">Calculated Price</dt><dd data-invoice-price className="portal-money">{network ? funding?.totalCents != null ? money(funding.totalCents) : 'Funding required' : priceReview ? 'Pricing Review Required' : estimating ? 'Updating…' : shown ? money(shown.totalCents) : 'Pricing Review Required'}</dd></div>
+              {!network && !priceReview && !estimating && shown && otherColumns && (otherColumns.connectionsCents != null || otherColumns.contractorCents != null) && <div data-invoice-rate-columns><dt className="ds-caption">Other saved rates (reference, not charged)</dt><dd className="ds-support">{otherColumns.connectionsCents != null && <>Connections / out-of-area <span className="portal-money">{money(otherColumns.connectionsCents)}</span></>}{otherColumns.connectionsCents != null && otherColumns.contractorCents != null && ' · '}{otherColumns.contractorCents != null && <>Contractor <span className="portal-money">{money(otherColumns.contractorCents)}</span></>}</dd></div>}
             </dl>
             {!network && shown && !priceReview && <details className="invoice-fees"><summary className="ds-label cursor-pointer">Additional Fees · {money(shown.lines.slice(1).reduce((t, l) => t + l.cents, 0))}</summary><ul className="divide-y divide-ds-border">{shown.lines.map((l, i) => <li key={i} className="flex justify-between gap-3 py-1.5 ds-support"><span>{l.label}</span><span className="portal-money shrink-0">{money(l.cents)}</span></li>)}</ul></details>}
             {route.status === 'unavailable' && !manualConfirmed && <p role="status" className="ds-caption">Route unavailable — Review Required. Enter confirmed route miles in Invoice details; nothing is estimated.</p>}

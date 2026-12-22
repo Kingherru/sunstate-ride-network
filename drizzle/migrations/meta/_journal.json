@@ -1380,6 +1380,13 @@
       "when": 1797966199810,
       "tag": "0196_payout_accounts_server_managed",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797971118399,
+      "tag": "0197_settings_v2_profile_rates",
+      "breakpoints": true
     }
   ]
 }
