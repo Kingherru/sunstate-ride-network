@@ -4,6 +4,7 @@ import { Settings } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
+import { W2PaySettings } from "@/components/portal/W2PaySettings";
 import { ScheduleEmailPreview } from "@/components/portal/ScheduleEmailPreview";
 import { DsButton, DsField, DsInput } from "@/components/ds/controls";
 import { DriverDialog, VehicleDialog, availabilitySummary, DriverAvailabilitySharing } from "@/components/dashboard/FleetPanel";
@@ -15,12 +16,15 @@ import { listSharedPartnerDrivers, getOperatingLocation } from "@/lib/schedule-l
 import { listMyDrivers } from "@/lib/schedule-board.functions";
 import { fleetRows, driverKind, driverAreaLocation, vehiclesWithoutDriver, isOnVacation, type FleetDriver, type FleetVehicle } from "@/lib/fleet-table";
 
-type Section = "fleet" | "availability";
+type Section = "fleet" | "availability" | "pay";
 export function FleetDrivers(_: { initial?: "vehicles" | "drivers" } = {}) {
   const [section, setSection] = useState<Section>("fleet");
+  const { access } = useRouteContext({ strict: false }) as { access?: { primary?: { id?: string; role?: string } } };
+  const preview = usePortalPreview();
+  const ws = preview.active ? "preview-ws" : access?.primary?.id, canPay = preview.active || ["owner", "admin"].includes(access?.primary?.role ?? "");
   return <div className="portal-compact-module min-w-0 max-w-full space-y-5"><PortalTabbedLayout label="Fleet sections" queryKey="view" value={section} onChange={setSection} options={[
-    { value: "fleet", label: "Fleet & Drivers" }, { value: "availability", label: "Assignments & Availability" },
-  ]} >{section === "availability" ? <div className="space-y-5"><Availability /><section className="portal-business-section min-w-0"><DriverAvailabilitySharing /></section><RoutePreparation /></div> : <FleetTable />}</PortalTabbedLayout></div>;
+    { value: "fleet", label: "Fleet & Drivers" }, { value: "availability", label: "Assignments & Availability" }, { value: "pay", label: "Driver Pay (W-2)" },
+  ]} >{section === "pay" ? (ws && canPay ? <W2PaySettings workspaceId={ws} canEdit={canPay} /> : <p className="ds-support">W-2 driver pay can be changed by the business owner or an admin.</p>) : section === "availability" ? <div className="space-y-5"><Availability /><section className="portal-business-section min-w-0"><DriverAvailabilitySharing /></section><RoutePreparation /></div> : <FleetTable />}</PortalTabbedLayout></div>;
 }
 
 const KIND_LABEL = { provider: "W-2", contractor: "W-9", referral: "Referral" } as const;

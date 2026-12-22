@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { DsButton, DsCheckbox, DsField, DsInput, DsSelect, DsTextarea } from '@/components/ds/controls';
 import { getOwnProviderProfile, saveOwnProviderProfile, uploadProviderProfileImage, resetProviderProfileImage, uploadProviderIdentifierDocument } from '@/lib/provider-profile.functions';
-import { DEFAULT_VISIBILITY, HOURS_DAYS, PROFILE_SERVICES, PROFILE_SERVICE_KEYS, VEHICLE_KINDS, VEHICLE_KIND_KEYS, VISIBILITY_FIELDS, businessInitials, cleanZipList, profileInput, type HoursDays, type ProfileService, type VehicleKind, type Visibility } from '@/lib/provider-profile';
+import { PROFILE_IMAGE_LIMIT, DEFAULT_VISIBILITY, HOURS_DAYS, PROFILE_SERVICES, PROFILE_SERVICE_KEYS, VEHICLE_KINDS, VEHICLE_KIND_KEYS, VISIBILITY_FIELDS, businessInitials, cleanZipList, profileInput, type HoursDays, type ProfileService, type VehicleKind, type Visibility } from '@/lib/provider-profile';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
 import { useConnectionSharing } from './ContactSharing';
 import { ProviderClassification } from './ProviderClassification';
@@ -84,7 +84,7 @@ export function SettingsProfile({ workspaceId, canManage }: { workspaceId: strin
         </div>
       </div>
       <div className="space-y-2"><p className="ds-label text-ds-primary">Profile Banner</p><div className="sv2-banner" style={d?.bannerUrl ? { backgroundImage: `url(${d.bannerUrl})` } : undefined} role="img" aria-label={d?.bannerUrl ? 'Custom profile banner' : 'Standard profile banner'} />
-        <div className="flex flex-wrap items-center gap-2"><label className="inline-flex"><input ref={bannerInput} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" disabled={locked} onChange={e => void image('banner', e.target.files?.[0])} /><span className="ds-label text-ds-primary">{busy === 'banner' ? 'Checking image…' : 'Upload Banner'}</span></label><DsButton type="button" size="sm" variant="ghost" disabled={locked || !d?.bannerUrl} onClick={() => void reset('banner')}>Reset Banner</DsButton><span className="ds-caption">PNG, JPEG or WebP up to 5 MB. Images are reviewed before they appear.</span></div>
+        <div className="flex flex-wrap items-center gap-2"><label className="inline-flex"><input ref={bannerInput} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" disabled={locked} onChange={e => void image('banner', e.target.files?.[0])} /><span className="ds-label text-ds-primary">{busy === 'banner' ? 'Checking image…' : 'Upload Banner'}</span></label><DsButton type="button" size="sm" variant="ghost" disabled={locked || !d?.bannerUrl} onClick={() => void reset('banner')}>Reset Banner</DsButton><span className="ds-caption" data-banner-guidance>Recommended 1600 × 400 px (4:1, wide). PNG, JPEG or WebP, {PROFILE_IMAGE_LIMIT / 1024 / 1024} MB maximum file size. Images are reviewed before they appear.</span></div>
       </div>
       <fieldset disabled={locked} className="min-w-0 space-y-4">
         <div className="sv2-grid3">

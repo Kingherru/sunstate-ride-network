@@ -1424,6 +1424,9 @@ body[data-portal-contrast="true"] .theme-portal .provider-overview-action { bord
 .theme-portal .sv2-tier { border: 1px solid var(--section-edge, var(--ds-border)); border-radius: var(--ds-radius); padding: .75rem; }
 .theme-portal .sv2-stat { border: 1px solid var(--section-edge, var(--ds-border)); border-radius: var(--ds-radius); background: var(--ds-surface); padding: .75rem; }
 .theme-portal .sv2-price { font-size: 1.75rem; font-weight: 700; color: var(--ds-primary); line-height: 1.1; }
+.theme-portal .sv2-equal { align-items: stretch; }
+.theme-portal .sv2-equal > * { height: 100%; min-width: 0; }
+.theme-portal .sv2-prefs { display: grid; gap: .625rem .75rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); align-items: start; }
 .theme-portal .sv2-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 /* Visitor profile: centered circular logo overlapping a plain gray-blue band. */
 .theme-portal .pp-card { overflow: hidden; border: 1px solid var(--section-edge, var(--ds-border)); border-radius: var(--ds-radius); background: var(--ds-surface); }

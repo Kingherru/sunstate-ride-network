@@ -224,6 +224,16 @@ function Field({
 const inputCls =
   "w-full bg-ds-surface border border-ds-border rounded-ds-sm px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-ds-focus focus:border-ds-sky-border transition-all";
 
+/**
+ * One document frame for every booking entry point (public Book a Trip, patient, facility,
+ * contractor, staff, admin on-behalf). The Provider New Trip workspace supplies the same frame itself.
+ */
+function TripDocumentFrame({ embedded, portal, children }: { embedded: boolean; portal: boolean; children: React.ReactNode }) {
+  if (embedded) return <>{children}</>;
+  const doc = <div data-trip-document className="trip-workspace provider-trip-document min-w-0 bg-ds-surface p-4 sm:p-5 lg:p-6"><div className="min-w-0">{portal && <h1 className="sr-only">New trip</h1>}{children}</div></div>;
+  return portal ? doc : <div className="bg-ds-bg px-5 py-16 sm:px-6 lg:py-20"><div className="mx-auto max-w-5xl"><h1 className="ds-display mb-8 text-center uppercase text-ds-primary">Book a trip</h1>{doc}</div></div>;
+}
+
 function haversineMiles(lat1: number | null, lng1: number | null, lat2: number | null, lng2: number | null): number {
   if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return 0;
   const R = 3958.8;
@@ -576,10 +586,10 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
   }
 
   return (
-    <CompactTimeContext.Provider value={!!commerce?.provider}>
-    <section className={portal ? "" : "bg-ds-bg px-5 py-16 sm:px-6 lg:py-20"}>
-      <div className={portal ? 'min-w-0 w-full' : 'mx-auto max-w-3xl'}>
-        {!commerce && (portal ? <h1 className="ds-section-title uppercase text-ds-primary">New trip</h1> : <h1 className="ds-display text-center uppercase text-ds-primary">Book a trip</h1>)}
+    <CompactTimeContext.Provider value={true}>
+    <TripDocumentFrame embedded={!!commerce} portal={portal}>
+    <section>
+      <div className="min-w-0 w-full">
         {!commerce?.provider && <p className="ds-body-lg mx-auto mt-4 max-w-[46rem] text-center text-ds-text-2">
           {patientAccount ? 'Choose your provider and enter your trip details. Acceptance is not guaranteed.' : commerce ? allowProviderSelection ? 'Prepare a request for your selected provider. Your facility’s billing responsibility and approved agreement are reviewed separately. Acceptance is not guaranteed.' : 'Prepare your own workspace trip. Saving or submitting does not share it to the Referral Network, send an invoice or collect payment.' : 'Share the trip details below. Requests stay under MY FLORIDA NEMT review unless you intentionally select a provider. Submitting does not guarantee a ride.'}
         </p>}
@@ -587,7 +597,6 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
           <strong>We recommend submitting requests 48–72 hours in advance.</strong> Short-notice requests may be submitted for review, but availability and acceptance are not guaranteed.
         </div>}
         {!commerce?.provider && <NonEmergencyNotice className="mb-10" />}
-        {portal && !onBehalf && !commerce?.provider && kind === 'ride' && <div className="mb-5 flex justify-end"><DsButton type="button" variant="secondary" disabled={savingDraft} onClick={onSaveDraft}>{savingDraft ? 'Saving…' : 'Save draft'}</DsButton></div>}
 
         {kind === "ride" && <fieldset data-form-section="Trip Type" className="mb-6">
           <legend className="ds-label mb-3 block text-ds-on-surface">Trip type</legend>
@@ -633,7 +642,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
 
         <fieldset data-form-section="Transportation Type" className="mb-8">
           <legend className="ds-label mb-3 block text-ds-on-surface">Transportation type</legend>
-          <div role="radiogroup" aria-label="Transportation type" className={commerce?.provider ? "grid gap-2 sm:grid-cols-2 xl:grid-cols-5" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"}>
+          <div role="radiogroup" aria-label="Transportation type" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
             {SERVICE_CHOICES.map((c) => {
               const on = c.kind === "delivery" ? kind === "delivery" : c.id === "child-care" ? kind === "ride" && childCare : kind === "ride" && !childCare && form.transportType === c.type;
               return (
@@ -739,13 +748,10 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
               <Field label="Pickup unit / suite (optional)" error={(errors as any).pickupUnit}><input className={inputCls} maxLength={60} value={form.pickupUnit ?? ""} onChange={(e) => upd("pickupUnit", e.target.value)} /></Field>
               <Field label="Pickup building access code (optional)" error={(errors as any).pickupAccessCode}><input className={inputCls} maxLength={40} autoComplete="off" value={form.pickupAccessCode ?? ""} onChange={(e) => upd("pickupAccessCode", e.target.value)} /><p className="mt-1 text-xs text-ds-text-2">Shared only with the assigned provider and driver.</p></Field>
             </div>
-            {!commerce?.provider && <Field label="Building / Doctor's office / Suite (optional)" error={errors.pickupAddressDetails}>
-              <input className={inputCls} value={form.pickupAddressDetails ?? ""} onChange={(e) => upd("pickupAddressDetails", e.target.value)} placeholder="e.g. Baptist MOB Suite 304, side entrance" />
-            </Field>}
             <Field label="City" required error={errors.pickupCity}>
               <input className={inputCls} value={form.pickupCity} onChange={(e) => upd("pickupCity", e.target.value)} list="fl-cities" />
             </Field>
-            <div className={commerce?.provider ? "trip-native-timing flex flex-wrap gap-3" : "grid gap-6 md:grid-cols-3"}>
+            <div className="trip-native-timing flex flex-wrap gap-3">
               <Field label="Pickup Date" required error={errors.pickupDate}>
                 <DatePickerField
                   value={form.pickupDate}
@@ -786,7 +792,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
               <legend className="ds-label mb-2 text-ds-primary">Pickup options</legend>
               <div className="trip-checkbox-grid">{PICKUP_OPTIONS.map(option=><DsCheckbox key={option} label={option} checked={readPickupOptions(form.mobilityNotes).includes(option)} onChange={e=>{const cur=readPickupOptions(form.mobilityNotes);upd('mobilityNotes',writePickupOptions(form.mobilityNotes,e.target.checked?[...cur,option]:cur.filter(v=>v!==option)));}}/>)}</div>
             </fieldset>
-            {<div data-manual-location="pickup" data-location-resolved={locationResolved(form.pickupState, form.pickupZip) || undefined} className="space-y-2"><p className="ds-caption">{locationResolved(form.pickupState, form.pickupZip) ? 'State and ZIP from the selected address — correct them if needed.' : 'Address not matched by map lookup — enter the state and ZIP manually.'}</p><RegionalAddressFields hideAdvanced={!!commerce?.provider || locationResolved(form.pickupState, form.pickupZip)} value={form} side="pickup" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
+            {<div data-manual-location="pickup" data-location-resolved={locationResolved(form.pickupState, form.pickupZip) || undefined} className="space-y-2"><p className="ds-caption">{locationResolved(form.pickupState, form.pickupZip) ? 'State and ZIP from the selected address — correct them if needed.' : 'Address not matched by map lookup — enter the state and ZIP manually.'}</p><RegionalAddressFields hideAdvanced value={form} side="pickup" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
           </fieldset>
 
           {/* Dropoff */}
@@ -816,7 +822,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
               <TimeSelect label="Estimated Drop-Off Time" value={form.dropoffTime ?? ""} onChange={(v) => { manualArrival.current = true; autoArrival.current = false; setDropoffManual(true); setForm(f=>({...f,dropoffTime:v,dropoffDate:v ? (f.dropoffDate || f.pickupDate) : ''})); }} />
               <p role="status" className="mt-1 text-xs text-ds-text-2">{dropoffManual ? 'Manual estimate — retained when the route changes.' : routeEstimate ? `Estimated from outbound Google Maps driving time.${arrivalDate && arrivalDate !== form.pickupDate ? ` Arrival ${formatUsDate(arrivalDate)} (next day).` : ''} Final timing is confirmed by the provider.` : routed.status === 'loading' ? 'Calculating route duration… You can enter a manual estimate.' : 'Review Required — route estimate unavailable. Enter a manual estimate or leave blank for provider review.'}</p>
             </Field>}
-            {<div data-manual-location="dropoff" data-location-resolved={locationResolved(form.dropoffState, form.dropoffZip) || undefined} className="space-y-2"><p className="ds-caption">{locationResolved(form.dropoffState, form.dropoffZip) ? 'State and ZIP from the selected address — correct them if needed.' : 'Address not matched by map lookup — enter the state and ZIP manually.'}</p><RegionalAddressFields hideAdvanced={!!commerce?.provider || locationResolved(form.dropoffState, form.dropoffZip)} hideTimezone={commerce?.provider} value={form} side="dropoff" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
+            {<div data-manual-location="dropoff" data-location-resolved={locationResolved(form.dropoffState, form.dropoffZip) || undefined} className="space-y-2"><p className="ds-caption">{locationResolved(form.dropoffState, form.dropoffZip) ? 'State and ZIP from the selected address — correct them if needed.' : 'Address not matched by map lookup — enter the state and ZIP manually.'}</p><RegionalAddressFields hideAdvanced hideTimezone value={form} side="dropoff" onChange={fields=>setForm(f=>({...f,...fields}) as RideRequestInput)}/></div>}
             {!commerce && !childCare && form.pickupState==='FL' && form.dropoffState==='FL' && (
               <PriceEstimate
                 pickupZip={pickupMeta.zip}
@@ -936,7 +942,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
                       <Field label={`Leg ${i + 2} unit / suite (optional)`}><input className={inputCls} maxLength={60} value={stop.unit ?? ""} onChange={(e) => setStop({ unit: e.target.value })} /></Field>
                       <Field label={`Leg ${i + 2} building access code (optional)`}><input className={inputCls} maxLength={40} autoComplete="off" value={stop.accessCode ?? ""} onChange={(e) => setStop({ accessCode: e.target.value })} /><p className="mt-1 text-xs text-ds-text-2">Shared only with the assigned provider and driver.</p></Field>
                     </div>
-                    {stop.address.length > 2 && <RegionalAddressFields hideAdvanced={!!commerce?.provider || locationResolved(stop.state, stop.zip)} hideTimezone={commerce?.provider} value={{pickupState:stop.state,pickupZip:stop.zip,pickupCounty:stop.county,pickupTimezone:stop.timezone}} side="pickup" onChange={fields=>setStop({...(fields.pickupState!==undefined?{state:fields.pickupState}:{}),...(fields.pickupZip!==undefined?{zip:fields.pickupZip}:{}),...(fields.pickupCounty!==undefined?{county:fields.pickupCounty}:{}),...(fields.pickupTimezone!==undefined?{timezone:fields.pickupTimezone as RideRequestInput['pickupTimezone']}:{})})}/>}
+                    {stop.address.length > 2 && <RegionalAddressFields hideAdvanced hideTimezone value={{pickupState:stop.state,pickupZip:stop.zip,pickupCounty:stop.county,pickupTimezone:stop.timezone}} side="pickup" onChange={fields=>setStop({...(fields.pickupState!==undefined?{state:fields.pickupState}:{}),...(fields.pickupZip!==undefined?{zip:fields.pickupZip}:{}),...(fields.pickupCounty!==undefined?{county:fields.pickupCounty}:{}),...(fields.pickupTimezone!==undefined?{timezone:fields.pickupTimezone as RideRequestInput['pickupTimezone']}:{})})}/>}
                     {err && <p role="alert" className="text-xs text-ds-error">{err}</p>}
                   </li>);
                 })}
@@ -969,76 +975,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
           </div>}
 
           <div data-form-section="Billing">
-          {commerce?.provider && (<fieldset className="space-y-4">
-            <legend className="text-sm font-bold uppercase tracking-widest text-ds-primary mb-2">
-              Billing information
-            </legend>
-            {portal && <div className="space-y-3"><Field label="Authorized payer"><select className={inputCls} value={form.payerId??''} onChange={e=>{if(e.target.value)applyPayer(e.target.value);else upd('payerId',null);}}><option value="">No saved payer selected</option>{payers.filter(p=>p.active!==false).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Trip coordination contact"><select className={inputCls} value={form.coordinationContactId??''} onChange={e=>upd('coordinationContactId',e.target.value||null)}><option value="">No contact selected</option>{contacts.filter(c=>c.active && c.coordination_allowed).map(c=><option key={c.id} value={c.id}>{c.company_name||`${c.first_name??''} ${c.last_name??''}`}</option>)}</select></Field><div className="flex flex-wrap gap-2"><DsButton type="button" variant="ghost" onClick={()=>setAddingPayer(true)}>Add payer</DsButton><DsButton type="button" variant="ghost" onClick={()=>setAddingContact(true)}>Add contact</DsButton></div><p className="ds-support">Billing and trip coordination only. Secure payment-method collection is not activated.</p></div>}
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={form.billingSource === "account"}
-                onChange={(e) =>
-                  setForm(f=>({...f,billingSource:e.target.checked?'account':savedBilling?'saved':'custom',payerId:null}))
-                }
-              />
-              <span>Use same information as account holder</span>
-            </label>
-
-            {form.billingSource !== "account" && (
-              <div className="space-y-4 pl-6 border-l-2 border-ds-border">
-                {savedBilling && (
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="billingSource"
-                        checked={form.billingSource === "saved"}
-                        onChange={() => upd("billingSource", "saved")}
-                      />
-                      <span>
-                        Use saved billing contact ({savedBilling.firstName} {savedBilling.lastName})
-                      </span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="billingSource"
-                        checked={form.billingSource === "custom"}
-                        onChange={() => upd("billingSource", "custom")}
-                      />
-                      <span>Enter different billing contact for this trip</span>
-                    </label>
-                  </div>
-                )}
-
-                {form.billingSource === "custom" && (
-                  <div className="grid md:grid-cols-2 gap-6">
-                    <Field label="First name" required error={errors["billingContact.firstName"]}>
-                      <input className={inputCls} value={customBilling.firstName}
-                        onChange={(e) => setCustomBilling((b) => ({ ...b, firstName: e.target.value }))} />
-                    </Field>
-                    <Field label="Last name" required error={errors["billingContact.lastName"]}>
-                      <input className={inputCls} value={customBilling.lastName}
-                        onChange={(e) => setCustomBilling((b) => ({ ...b, lastName: e.target.value }))} />
-                    </Field>
-                    <Field label="Email" required error={errors["billingContact.email"]}>
-                      <input type="email" className={inputCls} value={customBilling.email}
-                        onChange={(e) => setCustomBilling((b) => ({ ...b, email: e.target.value }))} />
-                    </Field>
-                    <Field label="Phone" required error={errors["billingContact.phone"]}>
-                      <input type="tel" className={inputCls} value={customBilling.phone}
-                        onChange={(e) => setCustomBilling((b) => ({ ...b, phone: e.target.value }))} />
-                    </Field>
-                  </div>
-                )}
-              </div>
-            )}
-          </fieldset>)}
-
-
-          {!commerce?.provider && (<fieldset className="space-y-4">
+          {(<fieldset className="space-y-4">
             <legend className="text-sm font-bold uppercase tracking-widest text-ds-primary mb-2">
               Billing information
             </legend>
@@ -1116,7 +1053,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
             ))}
           </datalist>
 
-          {!commerce?.provider && <p className="ds-body rounded-ds-sm bg-ds-sky p-4 text-ds-on-surface">
+          {!portal && <p className="ds-body rounded-ds-sm bg-ds-sky p-4 text-ds-on-surface">
             Want to track requests and save details for next time? <a href={LINKS.createAccount} className="font-semibold text-ds-link underline underline-offset-4">Create your own Patient/Personal or Facility account</a> — it's optional.
           </p>}
 
@@ -1149,6 +1086,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
         {addingContact && <ContactDialog contact={{contact_type:'personal',coordination_allowed:true}} payers={payers.map(p=>({id:p.id,name:p.name}))} onClose={()=>setAddingContact(false)} onSaved={()=>{setAddingContact(false);if(!preview.active)void loadContacts().then(setContacts);}}/>}
       </div>
     </section>
+    </TripDocumentFrame>
     </CompactTimeContext.Provider>
   );
 }
@@ -1264,7 +1202,7 @@ function DeliveryRequestForm({ portal, initialDraft }: { portal: boolean; initia
 
       <fieldset className="space-y-6">
         <legend className="mb-2 text-sm font-bold uppercase tracking-widest text-ds-primary">Pickup location</legend>
-        <RegionalAddressFields hideAdvanced={!!commerce?.provider} value={form} side="pickup" onChange={fields=>setForm(f=>({...f,...fields}) as DeliveryRequestInput)}/>
+        <RegionalAddressFields hideAdvanced value={form} side="pickup" onChange={fields=>setForm(f=>({...f,...fields}) as DeliveryRequestInput)}/>
         <Field label="Pickup address" required error={errors.pickupAddress}><input className={inputCls} value={form.pickupAddress} onChange={(e) => upd("pickupAddress", e.target.value)} maxLength={300} /></Field>
         <div className="grid gap-6 md:grid-cols-2">
           <Field label="City" required error={errors.pickupCity}><input className={inputCls} list="fl-cities-delivery" value={form.pickupCity} onChange={(e) => upd("pickupCity", e.target.value)} maxLength={100} /></Field>
@@ -1274,7 +1212,7 @@ function DeliveryRequestForm({ portal, initialDraft }: { portal: boolean; initia
 
       <fieldset className="space-y-6">
         <legend className="mb-2 text-sm font-bold uppercase tracking-widest text-ds-primary">Delivery destination</legend>
-        <RegionalAddressFields hideAdvanced={!!commerce?.provider} value={form} side="dropoff" onChange={fields=>setForm(f=>({...f,...fields}) as DeliveryRequestInput)}/>
+        <RegionalAddressFields hideAdvanced value={form} side="dropoff" onChange={fields=>setForm(f=>({...f,...fields}) as DeliveryRequestInput)}/>
         <Field label="Delivery address" required error={errors.dropoffAddress}><input className={inputCls} value={form.dropoffAddress} onChange={(e) => upd("dropoffAddress", e.target.value)} maxLength={300} /></Field>
         <Field label="City" required error={errors.dropoffCity}><input className={inputCls} list="fl-cities-delivery" value={form.dropoffCity} onChange={(e) => upd("dropoffCity", e.target.value)} maxLength={100} /></Field>
       </fieldset>

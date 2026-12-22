@@ -10,6 +10,10 @@ export const MEMBERSHIP_PRICING = {
   baseCents: 2500,
   yearlyCents: 29999,
   networkCents: 1000,
+  /** Network access for a year. Display only: no yearly Network price is sold yet. */
+  networkYearlyCents: 12000,
+  /** Yearly membership plus yearly Network ($299.99 + $120). */
+  combinedYearlyCents: 41999,
   combinedCents: 3500,
   trialDays: 30,
 } as const;

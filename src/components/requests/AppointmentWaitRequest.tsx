@@ -21,8 +21,8 @@ export function AppointmentWaitRequest<S extends Stop>({ form, onChange, inputCl
   const value = (o = other, t = text, h = hours, m = mins) => o ? parseWaitDuration(t) ?? 0 : fromParts(h, m);
   const invalid = !!current && current.minutes <= 0;
   const small = `${inputCls} !w-20 text-center`;
-  return <fieldset data-form-section="Appointment Wait" className="space-y-3 rounded-ds-sm bg-ds-sky p-4">
-    <legend className="sr-only">Driver wait during the appointment</legend>
+  return <fieldset data-form-section="Wait time" className="trip-option-group space-y-2">
+    <legend className="ds-label mb-2 text-ds-primary">Wait time</legend>
     <DsCheckbox label="Request driver wait during this appointment" checked={!!current} onChange={e => set(e.target.checked ? value() : null)} />
     {current && <div className="space-y-3">
       {multi && <label className="block space-y-1"><span className="ds-label">Appointment stop</span>

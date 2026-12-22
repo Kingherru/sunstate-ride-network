@@ -83,7 +83,7 @@ export function MembershipBilling({ workspaceId, role }: { workspaceId: string; 
         </article>
         <article className={box}>
           <h3 className="ds-label text-ds-primary">Referral Network add-on</h3>
-          <p className="ds-heading mt-1"><span className="portal-money">{money(MEMBERSHIP_PRICING.networkCents)}</span><span className="ds-support"> /month, optional</span></p>
+          <p className="ds-heading mt-1"><span className="portal-money">{money(MEMBERSHIP_PRICING.networkCents)}</span><span className="ds-support"> /month or {money(MEMBERSHIP_PRICING.networkYearlyCents)}/year, optional</span></p>
           <p className="ds-body mt-3"><span className="font-semibold">Status: </span>{s.legacy ? 'Included until renewal transition' : ADDON_STATUS_LABEL[s.addon]}</p>
           {s.addon === 'canceling' && <p className="ds-support">Access continues until {date(s.addonCancelAt)}.</p>}
           {!s.legacy && s.linked && (s.base === 'active' || s.base === 'trialing') && (
@@ -107,7 +107,7 @@ export function MembershipBilling({ workspaceId, role }: { workspaceId: string; 
       <div className={soft}>
         <h3 className="ds-label text-ds-primary">Recurring total</h3>
         {s.items.length ? <ul className="ds-body mt-2 space-y-1">{s.items.map(i => <li key={i.label} className="flex justify-between gap-4"><span>{i.label}</span><span><span className="portal-money">{money(i.cents)}</span></span></li>)}<li className="flex justify-between gap-4 border-t border-ds-border pt-1 font-semibold"><span>Total per month</span><span><span className="portal-money">{money(s.totalCents)}</span></span></li></ul> : <p className="ds-support mt-2">No recurring charges.</p>}
-        <p className="ds-caption mt-3">Provider Base Membership $25/month; optional Referral Network add-on $10/month (requires the base membership); $35/month with both before usage fees. The 2% Network fee applies only to applicable referral transactions. Courses are separate one-time purchases. Prices are subject to change.</p>
+        <p className="ds-caption mt-3">Provider Membership $25/month or $299.99/year; optional Network access $10/month or $120/year (requires the membership); $419.99/year (about $420) with both, excluding trip and payment processing fees. The 2% Network fee applies only to applicable referral transactions. Courses are separate one-time purchases. Prices are subject to change.</p>
       </div>
 
       {s.transition && <div className={box}><h3 className="ds-label text-ds-primary">Pending renewal transition</h3><p className="ds-body mt-2"><span className="portal-money">{s.transition.currentCents != null ? money(s.transition.currentCents) : '—'}</span> → <span className="portal-money">{money(s.transition.proposedCents)}</span> at {date(s.transition.renewalAt)}. Status: {s.transition.status}. Not active until launch approval.</p></div>}

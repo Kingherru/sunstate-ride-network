@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -16,7 +17,8 @@ import { SecureEmailChange } from './SecureEmailChange';
  *  reset link to self, sign out, sign out of other sessions. Reused behind
  *  every portal's top-header Settings action and the admin Security tab.
  *  Never displays or stores a password; uses Supabase Auth directly. */
-export function PersonalSecurity({ email, securityOnly = false, inline = false }: { email?: string | null; securityOnly?: boolean; inline?: boolean }) {
+export function PersonalSecurity({ email, securityOnly = false, inline = false, compact = false }: { email?: string | null; securityOnly?: boolean; inline?: boolean; compact?: boolean }) {
+  const [pwOpen, setPwOpen] = useState(false);
   const preview = usePortalPreview();
   const [pw, setPw] = useState("");
   const [currentPw, setCurrentPw] = useState('');
@@ -29,7 +31,7 @@ export function PersonalSecurity({ email, securityOnly = false, inline = false }
   const [showPw, setShowPw] = useState(false);
   const [ok, setOk] = useState<string | null>(null);
   const auditFn = useServerFn(listPersonalSecurityAudit);
-  const audit = usePortalQuery({ queryKey: ['personal-security-audit'], queryFn: () => auditFn(), enabled: inline || tab === 'security' });
+  const audit = usePortalQuery({ queryKey: ['personal-security-audit'], queryFn: () => auditFn(), enabled: !compact && (inline || tab === 'security') });
   const [currentEmail, setCurrentEmail] = useState<string | null | undefined>(email);
 
   useEffect(() => {
@@ -89,19 +91,7 @@ export function PersonalSecurity({ email, securityOnly = false, inline = false }
   const pwType = showPw ? "text" : "password";
   const card = "portal-business-section p-4 sm:p-5";
   const H = ({ icon: I, children }: { icon: typeof KeyRound; children: React.ReactNode }) => <h2 className="portal-business-heading ds-subheading flex items-center gap-2 uppercase"><I className="size-4 shrink-0" aria-hidden />{children}</h2>;
-  const Layout = inline ? InlineSecurity : PortalTabbedLayout;
-  return (
-    <div className="portal-business-form min-w-0 w-full space-y-4">
-      <Layout label="Profile and security" queryKey="securityView" value={tab} onChange={setTab} options={[...(securityOnly ? [] : [{ value: 'profile' as const, label: 'Profile & contact' }]), { value: 'password', label: 'Password & sign-in' }, { value: 'sessions', label: 'Sessions & devices' }, { value: 'security', label: 'Security activity' }]} >
-      {!securityOnly && (inline || tab === 'profile') && <div className="space-y-5">
-        <PersonalSettings />
-        <section className={`${card} space-y-4`}>
-          <H icon={UserRound}>Email &amp; confirmation</H>
-          <dl className="grid gap-1"><dt className="ds-label">Current email</dt><dd className="ds-body min-w-0 break-words">{currentEmail ?? "—"}</dd></dl>
-          <SecureEmailChange />
-        </section>
-      </div>}
-      {(inline || tab === 'password') && <details open={!inline} className="space-y-5"><summary className="ds-label cursor-pointer py-3">Password & sign-in</summary><div className="space-y-5">
+  const passwordForm = (
         <form onSubmit={submit} className={`${card} space-y-4`} noValidate>
           <H icon={KeyRound}>Change password</H>
           <div><label htmlFor="ps-current" className="portal-label">Current password</label><input id="ps-current" type={pwType} autoComplete="current-password" className="portal-input" value={currentPw} onChange={e => setCurrentPw(e.target.value)} /></div>
@@ -115,6 +105,27 @@ export function PersonalSecurity({ email, securityOnly = false, inline = false }
           <p className="ds-caption">At least 8 characters. Your current password is verified before any change.</p>
           <div className="portal-business-actions"><DsButton type="submit" disabled={preview.active || busy || !currentPw || pw.length < 8 || pw !== pw2}>{busy ? "Saving…" : "Save Changes"}</DsButton><DsButton type="button" variant="ghost" disabled={busy || (!currentPw && !pw && !pw2)} onClick={() => {setCurrentPw('');setPw('');setPw2('');setErr(null);setOk(null);}}>Cancel</DsButton></div>
         </form>
+  );
+  // Compact Settings card: the two actions only; the same verified password form opens in a dialog.
+  if (compact) return <section className="portal-business-section h-full" aria-label="Security"><div className="portal-business-heading sv2-head"><h2 className="ds-subheading uppercase">Security</h2><span className="ds-caption">Web portal only</span></div><div className="portal-business-body space-y-3">
+    <div className="sv2-row"><div className="min-w-0"><h3 className="ds-label text-ds-primary">Change Password</h3><p className="ds-caption">Update the password used to access the Provider Portal.</p></div><DsButton type="button" size="sm" variant="secondary" onClick={() => setPwOpen(true)}>Change Password</DsButton></div>
+    <div className="sv2-sub sv2-row"><div className="min-w-0"><h3 className="ds-label text-ds-primary">Sessions &amp; Devices</h3><p className="ds-caption">Ends every other web session and device. This one stays signed in.</p></div><DsButton type="button" size="sm" variant="secondary" onClick={signOutEverywhere} disabled={signOutBusy}>Sign Out of Sessions and Devices</DsButton></div>
+    <Dialog open={pwOpen} onOpenChange={setPwOpen}><DialogContent className="theme-portal max-h-[85dvh] overflow-y-auto"><DialogTitle className="sr-only">Change password</DialogTitle><DialogDescription className="sr-only">Verify your current password, then choose a new one.</DialogDescription>{passwordForm}</DialogContent></Dialog>
+  </div></section>;
+  const Layout = inline ? InlineSecurity : PortalTabbedLayout;
+  return (
+    <div className="portal-business-form min-w-0 w-full space-y-4">
+      <Layout label="Profile and security" queryKey="securityView" value={tab} onChange={setTab} options={[...(securityOnly ? [] : [{ value: 'profile' as const, label: 'Profile & contact' }]), { value: 'password', label: 'Password & sign-in' }, { value: 'sessions', label: 'Sessions & devices' }, { value: 'security', label: 'Security activity' }]} >
+      {!securityOnly && (inline || tab === 'profile') && <div className="space-y-5">
+        <PersonalSettings />
+        <section className={`${card} space-y-4`}>
+          <H icon={UserRound}>Email &amp; confirmation</H>
+          <dl className="grid gap-1"><dt className="ds-label">Current email</dt><dd className="ds-body min-w-0 break-words">{currentEmail ?? "—"}</dd></dl>
+          <SecureEmailChange />
+        </section>
+      </div>}
+      {(inline || tab === 'password') && <details open={!inline} className="space-y-5"><summary className="ds-label cursor-pointer py-3">Password & sign-in</summary><div className="space-y-5">
+        {passwordForm}
         <section className={`${card} space-y-3`}>
           <H icon={SendHorizonal}>Password reset link</H>
           <p className="ds-support text-ds-text-2">Send a password reset link to your own email instead of typing a new password here.</p>
