@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
@@ -7,11 +7,15 @@ import { listMyPayers } from '@/lib/payers.functions';
 import { listSavedPatients } from '@/lib/saved-patients.functions';
 import { setPayerLink } from '@/lib/people-links.functions';
 import { savePatientPeople } from '@/lib/patient-people.functions';
-import { buildPeople, contactName, formatPeopleLink, patientName, peopleContact, peopleDirectory, peopleStatus, type PContact, type PPatient, type PPayer, type PeopleSort, type PeopleRecord } from '@/lib/people-table';
+import { buildPeople, contactName, formatPeopleLink, patientName, peopleContact, peopleStatus, type PContact, type PPatient, type PPayer, type PeopleRecord } from '@/lib/people-table';
+import { updateSavedPatient } from '@/lib/saved-patients.functions';
+import { listProviderPatientItinerary } from '@/lib/patient-itinerary.functions';
+import { addressText, itineraryDate, itineraryMoney, itineraryTime, upcomingBookings, type PatientBooking } from '@/lib/patient-itinerary';
+import type { ExportColumn } from '@/lib/table-export';
 import { ContactDialog } from '@/components/dashboard/ContactsPanel';
 import { PayerDialog } from '@/components/dashboard/PayersPanel';
 import { PatientManagement } from './PatientManagement';
-import { SplitView, SplitProfile, SplitGroup, SplitFacts, SplitActions } from './SplitView';
+import { SplitBoard, SplitProfile, SplitGroup, SplitFacts, SplitActions, SplitTabs, type CsvRows } from './SplitView';
 import { StatusPill } from '@/components/ds/status';
 import { PatientItinerary } from './PatientItinerary';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
@@ -61,7 +65,41 @@ function PayerPatientLinks({ payerId, patients, onChanged }: { payerId: string; 
 }
 
 const kindText = (k: 'patient' | 'contact' | 'payer') => k === 'patient' ? 'Patient' : k === 'contact' ? 'Contact' : 'Payer';
-/** Provider/facility People grid with separate Phone and Email columns over the existing saved records. */
+const CATEGORY = { patient: 'Patients', facility: 'Facilities', broker: 'Brokers', contact: 'Contacts', payer: 'Payers' } as const;
+type Category = keyof typeof CATEGORY;
+/** Tab for one record, from its saved type: broker payers and broker or facility contacts get their own tabs. */
+export function peopleCategory(r: PeopleRecord): Category {
+  if (r.kind === 'patient') return 'patient';
+  const kind = String((r.payer as { payer_type?: string | null } | null)?.payer_type ?? (r.contact as { contact_type?: string | null } | null)?.contact_type ?? '').toLowerCase();
+  return kind.includes('broker') ? 'broker' : kind.includes('facil') ? 'facility' : r.kind;
+}
+const singular = (c: Category) => c === 'facility' ? 'Facility' : CATEGORY[c].slice(0, -1);
+type Trips = { upcoming: PatientBooking[]; history: PatientBooking[] };
+/** One linked patient's bookings from the existing authorized itinerary read, split into upcoming and earlier. */
+function usePatientTrips(patientId: string): Trips & { loading: boolean; error: boolean } {
+  const get = useServerFn(listProviderPatientItinerary);
+  const q = usePortalQuery({ queryKey: ['provider-patient-itinerary', patientId], queryFn: () => get({ data: { patientId } }) });
+  const all = (q.data ?? []) as PatientBooking[], upcoming = upcomingBookings(all), ids = new Set(upcoming.map(b => b.id));
+  return { upcoming, history: all.filter(b => !ids.has(b.id)), loading: q.isLoading, error: q.isError };
+}
+const legRows = (bookings: PatientBooking[]) => bookings.flatMap(b => b.legs.map(l => ({ b, l })));
+function PatientTrips({ patientId, name, mode, heading, onData }: { patientId: string; name: string; mode: keyof Trips | 'next'; heading: boolean; onData: (id: string, t: Trips) => void }) {
+  const t = usePatientTrips(patientId); onData(patientId, t);
+  if (t.loading) return <p role="status" className="ds-support">Loading trips…</p>;
+  if (t.error) return <p role="alert" className="ds-support">Trips for {name} are unavailable right now.</p>;
+  if (mode === 'next') { const next = legRows(t.upcoming)[0]; return <><SplitGroup tone="route" title={heading ? name : undefined}>{next ? <><small className="ds-support">Next trip · {itineraryDate(next.l.date)}</small><p className="ds-body font-semibold" data-text-wrap>{itineraryTime(next.l.pickupTime)} · {addressText(next.l.pickup)} → {addressText(next.l.dropoff)}</p><p className="ds-support">{[next.b.service, next.b.type].filter(Boolean).join(' · ')}</p></> : <p className="ds-support">No upcoming trips.</p>}</SplitGroup><SplitFacts items={[['Upcoming legs', legRows(t.upcoming).length], ['Earlier legs', legRows(t.history).length], ['Last trip', t.history[0] ? itineraryDate(t.history.map(b => b.date).sort().reverse()[0]!) : 'None recorded']]} /></>; }
+  const rows = legRows(t[mode]), known = rows.filter(x => x.l.fareCents != null);
+  return <div className="min-w-0">{heading && <h3 className="psv-eyebrow mb-2">{name}</h3>}{rows.length ? <><table className="psv-trips"><thead><tr><th>Date</th><th>Pickup</th><th>From</th><th>To</th><th>Fare</th></tr></thead><tbody>{rows.map(({ b, l }) => <tr key={`${b.id}:${l.key}`}><td>{itineraryDate(l.date)}</td><td>{itineraryTime(l.pickupTime)}</td><td>{addressText(l.pickup)}</td><td>{addressText(l.dropoff)}</td><td>{itineraryMoney(l.fareCents)}</td></tr>)}</tbody></table><p className="ds-support mt-3">{rows.length} {rows.length === 1 ? 'leg' : 'legs'}{known.length === rows.length && <> · {itineraryMoney(known.reduce((s, x) => s + (x.l.fareCents ?? 0), 0))} total</>}</p></> : <p className="ds-support">{mode === 'upcoming' ? 'No upcoming trips.' : 'No earlier trips recorded.'}</p>}</div>;
+}
+function PatientNotes({ patient, onSaved }: { patient: PPatient; onSaved: () => Promise<unknown> }) {
+  const preview = usePortalPreview(), save = useServerFn(updateSavedPatient), saved = (patient as { notes?: string | null }).notes ?? '';
+  const [value, setValue] = useState(saved), [busy, setBusy] = useState(false);
+  async function go() { if (preview.active) return previewBlocked(); setBusy(true);
+    try { await save({ data: { ...patient, notes: value } as never }); toast.success('Note saved.'); await onSaved(); } catch { toast.error('Note not saved. Nothing has changed.'); } finally { setBusy(false); } }
+  return <><label className="ds-support block">Notes<textarea rows={4} maxLength={2000} value={value} onChange={e => setValue(e.target.value)} placeholder="Add a note for this patient" /></label><SplitActions><button type="button" className="psv-btn psv-btn-primary" disabled={busy || value === saved} onClick={() => void go()}>Save note</button></SplitActions></>;
+}
+
+/** Provider/facility People: one split view over the existing saved patients, contacts and payers. */
 export function PeopleTable() {
   const preview = usePortalPreview(); const qc = useQueryClient();
   const canContact = useRecordEditAccess('contacts'), canPayer = useRecordEditAccess('payers');
@@ -71,10 +109,9 @@ export function PeopleTable() {
   const patients = (pq.data as PPatient[] | undefined) ?? [], contacts = (cq.data as PContact[] | undefined) ?? [], payers = (yq.data as PPayer[] | undefined) ?? [];
   const activePatients = patients.filter(p => (p.kind ?? 'patient') === 'patient' && p.active !== false);
   const { rows: allRows } = buildPeople(patients, contacts, payers);
-  const [search,setSearch]=useState(''),[kind,setKind]=useState('all'),[page,setPage]=useState(0),[selectedPatient,setSelectedPatient]=useState<PPatient|null>(null);
-  const [sort,setSort]=useState<PeopleSort>(null);
-  const directory=peopleDirectory(allRows,{search,kind,sort,page});const rows=directory.rows,shown=directory.page,lastPage=directory.pages-1;
-  const unassigned=allRows.filter(r=>r.kind==='payer'&&!r.links.some(l=>l.kind==='patient')); 
+  const [tab, setTab] = useState('all'), [selectedPatient, setSelectedPatient] = useState<PPatient | null>(null);
+  const trips = useRef<Record<string, Trips>>({});
+  const unassigned = allRows.filter(r => r.kind === 'payer' && !r.links.some(l => l.kind === 'patient'));
   const [editing, setEditing] = useState<Editing>(null);
   const payerOpts = payers.filter(p => p.active !== false).map(p => ({ id: p.id, name: p.name }));
   const contactOpts = contacts.filter(c => c.active !== false).map(c => ({ id: c.id, name: contactName(c) }));
@@ -87,39 +124,44 @@ export function PeopleTable() {
       ? <ContactDialog inline key={editing.row.id ?? 'new-contact'} contact={editing.row} payers={payerOpts} onClose={() => setEditing(null)} onSaved={saved}>{editing.row.id && <ContactPatientLinks contactId={editing.row.id} patients={activePatients} onChanged={refresh} />}</ContactDialog>
       : <PayerDialog inline key={editing.row.id ?? 'new-payer'} payer={editing.row} contacts={contactOpts} onClose={() => setEditing(null)} onSaved={saved}>{editing.row.id && <PayerPatientLinks payerId={editing.row.id} patients={activePatients} onChanged={refresh} />}</PayerDialog>);
   const loading = pq.isLoading || cq.isLoading || yq.isLoading;
+  const record = (r: PeopleRecord) => (r.patient ?? r.contact ?? r.payer) as Record<string, any>;
+  const notes = (r: PeopleRecord) => String(record(r)?.['notes'] ?? '');
+  // Trips come from the patient record itself, or from the patients linked to a facility, broker, contact or payer.
+  const tripPatients = (r: PeopleRecord) => r.kind === 'patient' ? [{ id: r.id, name: r.name }] : r.links.filter(l => l.kind === 'patient').map(l => ({ id: l.id, name: l.name }));
+  const keep = (id: string, t: Trips) => { trips.current[id] = t; };
+  const place = (r: PeopleRecord) => { const x = record(r) ?? {}; return [x['city'] ?? x['default_pickup_city'] ?? x['billing_city'], x['state'] ?? x['billing_state'], x['zip'] ?? x['billing_zip']].filter(Boolean).join(', '); };
+  const count = (c: Category) => allRows.filter(r => peopleCategory(r) === c).length;
+  const rows = tab === 'all' ? allRows : tab === 'assign' ? unassigned : allRows.filter(r => peopleCategory(r) === tab);
+  const columns: ExportColumn<PeopleRecord>[] = [
+    { label: 'Name', value: r => r.name }, { label: 'Category', value: r => singular(peopleCategory(r)) }, { label: 'Phone', value: r => peopleContact(r).phone }, { label: 'Email', value: r => peopleContact(r).email },
+    { label: 'Location', value: place }, { label: 'Status', value: peopleStatus }, { label: 'Linked records', value: r => r.links.map(formatPeopleLink).join('; ') },
+  ];
+  const tripCsv = (title: string, name: string, bookings: PatientBooking[]): CsvRows => legRows(bookings).map(({ b, l }) => [title, name, b.reference, itineraryDate(l.date), itineraryTime(l.pickupTime), `Leg ${l.number} · ${l.name}`, addressText(l.pickup), addressText(l.dropoff), b.status, l.fareCents == null ? '' : (l.fareCents / 100).toFixed(2)]);
+  const recordCsv = (r: PeopleRecord): CsvRows => [['Notes', notes(r)], [], ['Trips', 'Patient', 'Booking', 'Date', 'Pickup time', 'Leg', 'Pickup', 'Drop-off', 'Status', 'Fare'], ...tripPatients(r).flatMap(p => { const t = trips.current[p.id]; return t ? [...tripCsv('Upcoming', p.name, t.upcoming), ...tripCsv('History', p.name, t.history)] : []; })];
+  const detail = (r: PeopleRecord) => {
+    if (editing?.row.id === r.id && editing.kind === r.kind) return <>{form}</>;
+    const linked = tripPatients(r), contact = peopleContact(r), editable = canEdit(r.kind, r.id), edit = () => setEditing({ kind: r.kind, row: record(r) });
+    const tripList = (mode: keyof Trips | 'next') => linked.length ? <>{linked.map(p => <PatientTrips key={`${mode}:${p.id}`} patientId={p.id} name={p.name} mode={mode} heading={r.kind !== 'patient'} onData={keep} />)}</> : <p className="ds-support">No patient is linked to this record, so there are no trips to show.</p>;
+    return <>
+      <SplitProfile name={r.name} sub={[place(r), singular(peopleCategory(r))].filter(Boolean).join(' · ')} pill={<StatusPill status={String(peopleStatus(r))} />} />
+      <SplitTabs label={`${r.name} record`} tabs={[
+        { id: 'overview', label: 'Overview', content: () => <><SplitFacts items={[['Phone', contact.phone || 'Not recorded'], ['Email', contact.email || 'Not recorded'], ['Location', place(r) || 'Not recorded'], ['Account type', singular(peopleCategory(r))], ['Status', peopleStatus(r)], ['Linked records', r.links.length || 'None']]} />{tripList('next')}<SplitActions>{editable ? <button type="button" className="psv-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={edit}>{tab === 'assign' ? 'Assign payer' : 'Edit'}</button> : <span className="text-ds-muted">View only</span>}{r.kind === 'patient' && <button type="button" className="psv-btn" aria-label={`Upcoming trips for ${r.name}`} onClick={() => { setEditing(null); setSelectedPatient(r.patient); }}>Itinerary downloads (PDF / Excel)</button>}</SplitActions></> },
+        { id: 'upcoming', label: 'Upcoming trips', content: () => tripList('upcoming') },
+        { id: 'history', label: 'Trip history', content: () => tripList('history') },
+        { id: 'contacts', label: 'Contacts', content: () => <><SplitFacts items={[['Primary', r.name], ['Phone', contact.phone || 'Not recorded'], ['Email', contact.email || 'Not recorded']]} /><SplitGroup title="Linked records">{r.links.length ? <ul className="ds-body space-y-0.5 font-semibold">{r.links.map(l => { const other = allRows.find(o => o.kind === l.kind && o.id === l.id), c = other ? peopleContact(other) : null; return <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}{c && (c.phone || c.email) && <span className="ds-support font-normal"> · {[c.phone, c.email].filter(Boolean).join(' · ')}</span>}</li>; })}</ul> : <p className="ds-support">{r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records'}</p>}</SplitGroup></> },
+        { id: 'notes', label: 'Notes', content: () => r.kind === 'patient' ? <PatientNotes key={r.id} patient={r.patient!} onSaved={refresh} /> : <><SplitGroup title="Saved notes"><p className="ds-body whitespace-pre-wrap" data-text-wrap>{notes(r) || 'No notes recorded.'}</p></SplitGroup>{editable && <SplitActions><button type="button" className="psv-btn" onClick={edit}>Edit notes</button></SplitActions>}</> },
+      ]} />
+    </>; };
 
   if(selectedPatient)return <PatientItinerary key={selectedPatient.id} patientId={selectedPatient.id} patientName={patientName(selectedPatient)} onBack={()=>setSelectedPatient(null)}/>;
-  return <section className="portal-business-section min-w-0 space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="ds-label uppercase text-ds-primary">People</h2>
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="fleet-btn" onClick={() => setEditing({ kind: 'patient', row: {} })}>+ Add Patient</button>
-        <button type="button" className="fleet-btn" onClick={() => setEditing({ kind: 'contact', row: { contact_type: 'personal' } })}>+ Add Contact</button>
-        <button type="button" className="fleet-btn" onClick={() => setEditing({ kind: 'payer', row: { active: true, multi_load_ok: false } })}>+ Add Payer</button>
-      </div>
-    </div>
-    {form}
-    <div className="people-table-actions"><label className="ds-support">Search<input className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Search people" placeholder="Name, phone, email or linked record" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><label className="ds-support">Type<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="People type" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="all">All people</option><option value="patient">Patients</option><option value="contact">Contacts</option><option value="payer">Payers</option></select></label><label className="ds-support">Sort<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Sort people" value={sort ? `${sort.id}:${sort.desc ? 'desc' : 'asc'}` : ''} onChange={e=>{const [id,dir]=e.target.value.split(':');setSort(id?{id,desc:dir==='desc'}:null);setPage(0);}}><option value="">Default order</option><option value="name:asc">Name A–Z</option><option value="name:desc">Name Z–A</option><option value="type:asc">Type</option><option value="phone:asc">Phone</option><option value="email:asc">Email</option><option value="status:asc">Status</option></select></label></div>
-    {loading ? <p role="status" className="ds-support">Loading…</p> : pq.isError || cq.isError || yq.isError ? <p role="alert" className="ds-support">People are unavailable right now.</p>
-      : <SplitView<PeopleRecord> label="People" rows={rows} rowKey={r => r.key} empty="No people match. Add a patient, contact or payer."
-          item={r => ({ title: r.name, pill: <span className="ds-caption font-semibold">{kindText(r.kind)}</span>, sub: [peopleContact(r).phone, peopleContact(r).email].filter(Boolean).join(' · ') || 'No phone or email recorded', sub2: r.links.length ? r.links.map(formatPeopleLink).join(', ') : r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records' })}
-          detail={r => { const notes = ((r.patient ?? r.contact ?? r.payer) as { notes?: string | null } | null)?.notes; return <>
-            <SplitProfile name={r.name} sub={kindText(r.kind)} pill={<StatusPill status={String(peopleStatus(r))} />} />
-            <SplitGroup title="Contact"><SplitFacts items={[['Phone', peopleContact(r).phone || 'Not recorded'], ['Email', peopleContact(r).email || 'Not recorded'], ['Type', kindText(r.kind)], ['Status', peopleStatus(r)]]} /></SplitGroup>
-            <SplitGroup title="Relationship">{r.links.length ? <ul className="ds-body space-y-0.5 font-semibold">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <p className="ds-support">{r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records'}</p>}</SplitGroup>
-            <SplitGroup title="Notes"><p className="ds-body whitespace-pre-wrap" data-text-wrap>{notes || 'No notes recorded.'}</p></SplitGroup>
-            {r.kind === 'patient' && <SplitGroup title="Upcoming trips"><PatientItinerary key={r.id} patientId={r.id} patientName={r.name} /></SplitGroup>}
-            <SplitActions>{canEdit(r.kind, r.id) ? <button type="button" className="fleet-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Edit</button> : <span className="text-ds-muted">View only</span>}{r.kind === 'patient' && <button type="button" className="fleet-btn" aria-label={`Upcoming trips for ${r.name}`} onClick={() => { setEditing(null); setSelectedPatient(r.patient); }}>Open full itinerary</button>}</SplitActions>
-          </>; }} />}
-    <div className="people-table-actions"><button type="button" className="fleet-btn" disabled={!shown} onClick={()=>setPage(shown-1)}>Previous people</button><span className="ds-support" role="status">Page {shown+1} of {directory.pages} · {directory.total} people</span><button type="button" className="fleet-btn" disabled={shown>=lastPage} onClick={()=>setPage(shown+1)}>Next people</button></div>
-    {!!unassigned.length&&<section className="space-y-2 pt-2" aria-label="Payers to Assign"><h3 className="ds-label uppercase text-ds-primary">Payers to Assign</h3>
-      <SplitView<PeopleRecord> label="Payers to assign" rows={unassigned} rowKey={r => r.key}
-        item={r => ({ title: r.name, sub: r.links.length ? `No patient linked · ${r.links.map(formatPeopleLink).join(', ')}` : 'No patient or contact linked' })}
-        detail={r => <>
-          <SplitProfile name={r.name} sub="Payer" />
-          <SplitGroup title="Relationship"><p className="ds-body font-semibold">{r.links.length ? `No patient linked · ${r.links.map(formatPeopleLink).join(', ')}` : 'No patient or contact linked'}</p></SplitGroup>
-          <SplitActions>{canPayer(r.id) ? <button type="button" className="fleet-btn" aria-label={`Assign payer ${r.name}`} onClick={()=>setEditing({kind:'payer',row:r.payer!})}>Assign payer</button> : <span className="text-ds-muted">View only</span>}</SplitActions>
-        </>} /></section>}
-    {preview.active && <p className="ds-caption">Synthetic records only. Open / Edit shows the real forms; saves and relationship changes are disabled.</p>}
-  </section>;
+  return <SplitBoard<PeopleRecord> title="People" sub="Open a record to see trips, contacts and notes." label="People"
+    actions={<><button type="button" className="psv-btn" onClick={() => setEditing({ kind: 'payer', row: { active: true, multi_load_ok: false } })}>+ Add Payer</button><button type="button" className="psv-btn" onClick={() => setEditing({ kind: 'contact', row: { contact_type: 'personal' } })}>+ Add Contact</button><button type="button" className="psv-btn psv-btn-primary" onClick={() => setEditing({ kind: 'patient', row: {} })}>+ Add Patient</button></>}
+    banner={<>{editing && !editing.row.id && <div className="psv-banner">{form}</div>}{preview.active && <p className="ds-caption mt-2">Synthetic records only. Edit shows the real forms; saves and relationship changes are disabled.</p>}</>}
+    tabs={[{ id: 'all', label: 'All', count: allRows.length }, ...(Object.keys(CATEGORY) as Category[]).map(c => ({ id: c, label: CATEGORY[c], count: count(c) })), ...(unassigned.length ? [{ id: 'assign', label: 'Payers to assign', count: unassigned.length }] : [])]}
+    tab={tab} onTab={setTab} rows={rows} rowKey={r => r.key}
+    item={r => ({ title: r.name, pill: <span className="ds-caption font-semibold">{singular(peopleCategory(r))}</span>, sub: [place(r), peopleContact(r).phone || peopleContact(r).email].filter(Boolean).join(' · ') || 'No phone or email recorded', sub2: r.links.length ? r.links.map(formatPeopleLink).join(', ') : r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records' })} detail={detail}
+    searchPlaceholder="Search by primary details or city" searchText={r => [r.name, kindText(r.kind), singular(peopleCategory(r)), peopleContact(r).phone, peopleContact(r).email, place(r), ...r.links.map(l => l.name)].join(' ')} filterLabel="All statuses" filterOf={r => String(peopleStatus(r))}
+    note="Select a record to view details" empty="No people yet. Add a patient, contact or payer."
+    body={loading ? <p role="status" className="ds-support">Loading…</p> : pq.isError || cq.isError || yq.isError ? <p role="alert" className="ds-support">People are unavailable right now.</p> : undefined}
+    csv={{ file: 'people', columns, record: recordCsv }} />;
 }

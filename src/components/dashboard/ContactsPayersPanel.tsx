@@ -32,9 +32,7 @@ export function ContactsPayersPanel({ tab, onTab,patient=false }: { tab: "patien
 
   if (!patient) {
     // Provider/facility People: one combined table; old patients/contacts/payers deep links land on it.
-    return <div className="portal-compact-module space-y-4"><PortalTabbedLayout label="People sections" value="patients" onChange={onTab}
-      options={[{ value: 'patients' as const, label: 'People' }]}>
-      <PeopleTable /></PortalTabbedLayout></div>;
+    return <div className="portal-compact-module min-w-0"><PeopleTable /></div>;
   }
   return (
     <div className="portal-compact-module space-y-4">

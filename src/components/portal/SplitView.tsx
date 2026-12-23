@@ -1,4 +1,6 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { safeCsvCell } from '@/lib/provider-export-rules';
+import type { ExportColumn } from '@/lib/table-export';
 import type { RecordColumn } from './RecordTable';
 import './SplitView.css';
 
@@ -7,14 +9,14 @@ type Props<T> = {
   /** Names the list and the detail region for assistive technology. */
   label: string; rows: T[]; rowKey: (row: T) => string;
   item: (row: T) => SplitItem; detail: (row: T) => ReactNode;
-  empty?: ReactNode; initialKey?: string | null; onSelect?: (row: T) => void;
+  empty?: ReactNode; initialKey?: string | null; onSelect?: (row: T) => void; listFooter?: ReactNode;
 };
 
 /**
  * Shared split view: a compact selectable list beside the selected record's details (stacked on phones).
  * Presentation only: the first available record is selected, and the selection follows whatever rows the caller passes.
  */
-export function SplitView<T>({ label, rows, rowKey, item, detail, empty = 'No records match these filters.', initialKey = null, onSelect }: Props<T>) {
+export function SplitView<T>({ label, rows, rowKey, item, detail, empty = 'No records match these filters.', initialKey = null, onSelect, listFooter }: Props<T>) {
   const [picked, setPicked] = useState<string | null>(initialKey);
   const list = useRef<HTMLDivElement>(null);
   const current = rows.find(r => rowKey(r) === picked) ?? rows[0];
@@ -34,13 +36,13 @@ export function SplitView<T>({ label, rows, rowKey, item, detail, empty = 'No re
     list.current?.querySelectorAll<HTMLButtonElement>('.psv-pick')[to]?.focus();
   };
   return <div className="psv" data-split-view>
-    <div ref={list} className="psv-list" role="group" aria-label={`${label} list`} onKeyDown={onKeyDown}>
+    <div className="psv-side"><div ref={list} className="psv-list" role="group" aria-label={`${label} list`} onKeyDown={onKeyDown}>
       {rows.map(row => { const key = rowKey(row), it = item(row); return <button type="button" key={key} className="psv-pick" data-split-pick={key} aria-current={key === currentKey ? 'true' : undefined} onClick={() => pick(row)}>
         <span className="psv-pick-row"><span className="psv-pick-title">{it.title}</span>{it.pill}</span>
         {it.sub != null && it.sub !== '' && <small>{it.sub}</small>}
         {it.sub2 != null && it.sub2 !== '' && <small>{it.sub2}</small>}
       </button>; })}
-    </div>
+    </div>{listFooter}</div>
     <div key={currentKey} className="psv-detail" role="region" aria-label={`${label} details`} data-split-detail={currentKey}>{detail(current)}</div>
   </div>;
 }
@@ -69,4 +71,68 @@ export function SplitActions({ children }: { children: ReactNode }) { return <di
 /** Existing worksheet columns as detail facts, so a cell's content and controls stay exactly as they were. */
 export function columnFacts<T>(columns: RecordColumn<T>[], row: T, ids?: string[]): SplitFact[] {
   return (ids ? ids.flatMap(id => columns.filter(c => c.id === id)) : columns).map(c => [c.label, c.render(row)] as SplitFact);
+}
+
+/** Inline tabs inside the detail pane; the first tab shows whenever another record is picked. */
+export function SplitTabs({ label, tabs }: { label: string; tabs: { id: string; label: string; content: () => ReactNode }[] }) {
+  const [id, setId] = useState(tabs[0]?.id), current = tabs.find(t => t.id === id) ?? tabs[0];
+  return <div className="psv-tabbed"><div className="psv-inside" role="tablist" aria-label={label}>{tabs.map(t => <button key={t.id} type="button" role="tab" aria-selected={t.id === current?.id} data-detail-tab={t.id} onClick={() => setId(t.id)}>{t.label}</button>)}</div><div role="tabpanel" className="psv-tabpanel" aria-label={current?.label}>{current?.content()}</div></div>;
+}
+
+export type CsvRows = unknown[][];
+/** Excel-compatible CSV: byte-order mark, CRLF rows, every cell quoted, formula-leading cells neutralised. */
+export const csvText = (rows: CsvRows) => '\uFEFF' + rows.map(r => r.map(safeCsvCell).join(',')).join('\r\n');
+export function downloadCsv(name: string, rows: CsvRows) {
+  const url = URL.createObjectURL(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = `${name.replace(/[^\w-]+/g, '-').toLowerCase()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+export const BOARD_PAGE_SIZE = 5;
+/** Search and filter first, then five rows per page; the page number is clamped to what is left. */
+export function boardPage<T>(rows: T[], q: { search: string; filter: string; page: number }, text: (row: T) => string, filterOf?: (row: T) => string | string[]) {
+  const needle = q.search.trim().toLowerCase();
+  const all = rows.filter(r => (!q.filter || !filterOf || [filterOf(r)].flat().includes(q.filter)) && (!needle || text(r).toLowerCase().includes(needle)));
+  const page = Math.min(Math.max(0, q.page), Math.max(0, Math.ceil(all.length / BOARD_PAGE_SIZE) - 1)), start = page * BOARD_PAGE_SIZE;
+  return { all, page, start, shown: all.slice(start, start + BOARD_PAGE_SIZE) };
+}
+export type BoardTab = { id: string; label: string; count?: number };
+type BoardProps<T> = {
+  title: string; sub?: ReactNode; actions?: ReactNode; banner?: ReactNode;
+  tabs: BoardTab[]; tab: string; onTab: (id: string) => void;
+  label: string; rows: T[]; rowKey: (row: T) => string; item: (row: T) => SplitItem; detail: (row: T) => ReactNode;
+  searchText: (row: T) => string; searchPlaceholder?: string; filterLabel?: string; filterOf?: (row: T) => string | string[];
+  note?: ReactNode; empty?: ReactNode; onSelect?: (row: T) => void; initialKey?: string | null;
+  /** Replaces the list and details, e.g. while loading. */
+  body?: ReactNode;
+  /** `columns` feed the list download (every filtered row, all pages); `record` adds the selected record's own sections. */
+  csv?: { file: string; columns: ExportColumn<T>[]; record?: (row: T) => CsvRows | Promise<CsvRows> };
+};
+/** One page layout for Network, Connections, Fleet & Drivers and People: heading, count tabs, toolbar, paged split view. */
+export function SplitBoard<T>(p: BoardProps<T>) {
+  const [search, setSearch] = useState(''), [filter, setFilter] = useState(''), [page, setPage] = useState(0), [busy, setBusy] = useState(false);
+  useEffect(() => { setSearch(''); setFilter(''); setPage(0); }, [p.tab]);
+  const options = [...new Set(p.filterOf ? p.rows.flatMap(r => [p.filterOf!(r)].flat()) : [])].filter(Boolean).sort();
+  const view = boardPage(p.rows, { search, filter: options.includes(filter) ? filter : '', page }, p.searchText, p.filterOf), csv = p.csv;
+  const cell = (v: unknown) => v == null ? '' : v;
+  const exportList = () => { if (csv) downloadCsv(`${csv.file}-${p.tab}`, [csv.columns.map(c => c.label), ...view.all.map(r => csv.columns.map(c => cell(c.value(r))))]); };
+  const exportRecord = async (row: T) => { if (!csv || busy) return; setBusy(true); try { downloadCsv(`${csv.file}-record`, [['Field', 'Value'], ...csv.columns.map(c => [c.label, cell(c.value(row))]), ...(await csv.record?.(row) ?? [])]); } finally { setBusy(false); } };
+  const clear = () => { setSearch(''); setFilter(''); setPage(0); };
+  return <div className="psv-board" data-split-board={p.tab}>
+    <div className="psv-bar"><div className="psv-grow"><h2 className="psv-title">{p.title}</h2>{p.sub && <p>{p.sub}</p>}</div>{p.actions}</div>
+    {p.banner}
+    <div className="psv-tabs" role="tablist" aria-label={`${p.title} sections`}>{p.tabs.map(t => <button key={t.id} type="button" role="tab" aria-selected={t.id === p.tab} data-board-tab={t.id} onClick={() => p.onTab(t.id)}>{t.label}{t.count != null && <span className="psv-count">{t.count}</span>}</button>)}</div>
+    <div className="psv-panel">{p.body ?? <>
+      <div className="psv-tools">
+        <input type="search" aria-label="Search" placeholder={p.searchPlaceholder ?? 'Search'} value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} />
+        {p.filterOf && <select aria-label="Filter" value={options.includes(filter) ? filter : ''} onChange={e => { setFilter(e.target.value); setPage(0); }}><option value="">{p.filterLabel ?? 'All'}</option>{options.map(o => <option key={o} value={o}>{o}</option>)}</select>}
+        <span className="psv-grow" />
+        {csv && <button type="button" className="psv-btn psv-small" data-export-list disabled={!view.all.length} onClick={exportList}>Download CSV</button>}
+        {p.note && <small>{p.note}</small>}
+      </div>
+      <SplitView<T> key={p.tab} label={p.label} rows={view.shown} rowKey={p.rowKey} item={p.item} initialKey={p.initialKey} onSelect={p.onSelect}
+        empty={<>{p.rows.length ? 'No matches here.' : p.empty ?? 'Nothing here yet.'}{p.rows.length > 0 && <> <button type="button" className="psv-link" onClick={clear}>Clear filters</button></>}</>}
+        listFooter={<footer className="psv-foot" role="status">{view.start + 1}–{view.start + view.shown.length} of {view.all.length}<span className="psv-grow" />{view.page > 0 && <button type="button" className="psv-btn psv-small" onClick={() => setPage(view.page - 1)}>‹ Previous</button>}{view.start + BOARD_PAGE_SIZE < view.all.length && <button type="button" className="psv-btn psv-small" onClick={() => setPage(view.page + 1)}>Next ›</button>}</footer>}
+        detail={row => <>{p.detail(row)}{csv && <div className="psv-record-export"><button type="button" className="psv-btn psv-small" data-export-record disabled={busy} onClick={() => void exportRecord(row)}>Download this record (CSV)</button></div>}</>} />
+    </>}</div>
+  </div>;
 }

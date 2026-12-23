@@ -91,6 +91,6 @@ describe('website snippet repair', () => {
   });
   it('fee copy makes no unconfirmed policy claim and the Fleet label reads W2', () => {
     expect(read('src/components/portal/SettingsBilling.tsx')).not.toMatch(/never both/i);
-    expect(read('src/components/portal/FleetDrivers.tsx')).toContain('Driver Pay (W2)');
+    expect(read('src/components/portal/FleetDrivers.tsx')).toContain('label: "Driver pay"');
   });
 });

@@ -8,27 +8,15 @@ import { W2PaySettings } from "@/components/portal/W2PaySettings";
 import { ScheduleEmailPreview } from "@/components/portal/ScheduleEmailPreview";
 import { DsButton, DsField, DsInput } from "@/components/ds/controls";
 import { DriverDialog, VehicleDialog, availabilitySummary, DriverAvailabilitySharing } from "@/components/dashboard/FleetPanel";
-import { SplitView, SplitProfile, SplitGroup, SplitFacts, SplitActions } from "@/components/portal/SplitView";
-import { PortalTabbedLayout } from "@/components/portal/PortalTabbedLayout";
+import { SplitBoard, SplitProfile, SplitGroup, SplitFacts, SplitActions, SplitTabs } from "@/components/portal/SplitView";
+import type { ExportColumn } from "@/lib/table-export";
 import { usePortalPreview, usePortalQuery } from "@/components/portal/preview-data";
 import { useRecordEditAccess } from "@/components/portal/use-record-edit-access";
 import { listDrivers, listVehicles, getVehicleForEditing } from "@/lib/fleet.functions";
 import { listSharedPartnerDrivers, getOperatingLocation } from "@/lib/schedule-legs.functions";
-import { listMyDrivers } from "@/lib/schedule-board.functions";
 import { fleetRows, driverKind, driverAreaLocation, vehiclesWithoutDriver, isOnVacation, type FleetDriver, type FleetVehicle } from "@/lib/fleet-table";
 
-type Section = "fleet" | "availability" | "pay";
-export function FleetDrivers(_: { initial?: "vehicles" | "drivers" } = {}) {
-  const [section, setSection] = useState<Section>("fleet");
-  const { access } = useRouteContext({ strict: false }) as { access?: { primary?: { id?: string; role?: string } } };
-  const preview = usePortalPreview();
-  const ws = preview.active ? "preview-ws" : access?.primary?.id, canPay = preview.active || ["owner", "admin"].includes(access?.primary?.role ?? "");
-  return <div className="portal-compact-module min-w-0 max-w-full space-y-5"><PortalTabbedLayout label="Fleet sections" queryKey="view" value={section} onChange={setSection} options={[
-    { value: "fleet", label: "Fleet & Drivers" }, { value: "availability", label: "Assignments & Availability" }, { value: "pay", label: "Driver Pay (W2)" },
-  ]} >{section === "pay" ? (ws && canPay ? <W2PaySettings workspaceId={ws} canEdit={canPay} /> : <p className="ds-support">W2 driver pay can be changed by the business owner or an admin.</p>) : section === "availability" ? <div className="space-y-5"><Availability /><section className="portal-business-section min-w-0"><DriverAvailabilitySharing /></section><RoutePreparation /></div> : <FleetTable />}</PortalTabbedLayout></div>;
-}
-
-const KIND_LABEL = { provider: "W-2", contractor: "W-9", referral: "Referral" } as const;
+const KIND_LABEL = { provider: "W2", contractor: "W9", referral: "Referral" } as const;
 const VEHICLE_TYPE: Record<string, string> = { sedan: "Sedan", suv: "SUV", van: "Van", wheelchair_van: "Wheelchair van", stretcher_van: "Stretcher van", ambulance: "Ambulance" };
 const cap = (s?: string | null) => s ? s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()) : "Not set";
 
@@ -48,23 +36,24 @@ function useFleetContext() {
   const lq = usePortalQuery({ queryKey: ["operating-location", workspaceId], queryFn: () => getOperatingLocation({ data: { workspaceId } }), enabled: preview.active || !!workspaceId });
   return { today, referrals: (rq.data ?? []) as Referral[], loc: (lq.data ?? { city: null, state: null, zip: null }) as Loc };
 }
-type FleetEntry = { key: string; driver?: FleetDriver; vehicles?: FleetVehicle[]; referral?: Referral };
+type FleetEntry = { key: string; driver?: FleetDriver; vehicles?: FleetVehicle[]; referral?: Referral; vehicle?: FleetVehicle };
+type Tool = 'sharing' | 'route' | null;
 const referralHours = (r: Referral) => r.day_start && r.day_end ? `Today ${r.day_start.slice(0, 5)}–${r.day_end.slice(0, 5)}` : "Not shared today";
 const Kind = ({ kind }: { kind: keyof typeof KIND_LABEL }) => <span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span>;
 
-/** One compact table: each driver once, one line per assigned vehicle; referral drivers come from the existing opt-in sharing read. */
-function FleetTable() {
-  const preview = usePortalPreview();
-  const qc = useQueryClient();
+/** Fleet & Drivers: every driver once with vehicle, availability and pay beside the list; referral drivers come from the existing opt-in sharing read. */
+export function FleetDrivers(_: { initial?: "vehicles" | "drivers" } = {}) {
+  const preview = usePortalPreview(), qc = useQueryClient();
+  const { access } = useRouteContext({ strict: false }) as { access?: { primary?: { id?: string; role?: string } } };
+  const ws = preview.active ? "preview-ws" : access?.primary?.id, canPay = preview.active || ["owner", "admin"].includes(access?.primary?.role ?? "");
   const canDriver = useRecordEditAccess("drivers"), canVehicle = useRecordEditAccess("vehicles");
   const { today, referrals, loc } = useFleetContext();
   const dq = usePortalQuery({ queryKey: ["drivers"], queryFn: () => listDrivers(), refetchOnWindowFocus: true, refetchInterval: 60_000 });
   const vq = usePortalQuery({ queryKey: ["vehicles"], queryFn: () => listVehicles() });
+  const [tab, setTab] = useState("all"), [tool, setTool] = useState<Tool>(null), [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [editing, setEditing] = useState<{ kind: "driver" | "vehicle"; row: any } | null>(null);
   const drivers = (dq.data ?? []) as FleetDriver[], vehicles = (vq.data ?? []) as FleetVehicle[];
-  const rows = fleetRows(drivers, vehicles);
-  const missing = vehiclesWithoutDriver(drivers, vehicles);
-  const saved = () => { setEditing(null); void qc.invalidateQueries({ queryKey: ["drivers"] }); void qc.invalidateQueries({ queryKey: ["vehicles"] }); void qc.invalidateQueries({ queryKey: ["my-drivers"] }); };
+  const saved = () => { setEditing(null); for (const k of ["drivers", "vehicles", "my-drivers"]) void qc.invalidateQueries({ queryKey: [k] }); };
   async function editVehicle(v: FleetVehicle) {
     if (!canVehicle(v.id)) return;
     if (preview.active) { setEditing({ kind: "vehicle", row: { ...v, vin: "" } }); return; }
@@ -73,63 +62,45 @@ function FleetTable() {
   const form = editing && (editing.kind === "driver"
     ? <DriverDialog inline key={editing.row.id ?? "new-driver"} d={editing.row} vehicles={vehicles} onClose={() => setEditing(null)} onSaved={saved} />
     : <VehicleDialog inline key={editing.row.id ?? "new-vehicle"} v={editing.row} drivers={drivers} onClose={() => setEditing(null)} onSaved={saved} />);
-  const vehicleCell = (v: FleetVehicle | undefined) => v ? <span className="inline-flex max-w-full items-center"><span className="truncate">{v.name}{v.plate ? ` (${v.plate})` : ""}</span>{canVehicle(v.id) && <Gear label={`Edit vehicle ${v.name}`} onClick={() => void editVehicle(v)} />}</span> : <span className="text-muted-foreground">No vehicle</span>;
-  return <section className="portal-business-section min-w-0 space-y-3">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-      <h2 className="ds-label truncate uppercase text-ds-primary">Fleet &amp; Drivers</h2>
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="fleet-btn" onClick={() => setEditing({ kind: "driver", row: { status: "active" } })}>+ Add Driver</button>
-        <button type="button" className="fleet-btn" onClick={() => setEditing({ kind: "vehicle", row: { vehicle_type: "sedan", status: "active" } })}>+ Add Vehicle</button>
-      </div>
-    </div>
-    {form}
-    {missing.length > 0 && <div role="region" aria-label="Missing Driver" className="rounded-ds-sm border border-ds-sky-border bg-ds-bg px-3 py-2">
-      <h3 className="ds-caption font-bold uppercase text-ds-primary">Missing Driver</h3>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">{missing.map(v => <li key={v.id} className="inline-flex items-center"><span className="truncate">{v.name}{v.plate ? ` (${v.plate})` : ""} · {VEHICLE_TYPE[v.vehicle_type ?? ""] ?? cap(v.vehicle_type)}</span>{canVehicle(v.id) && <Gear label={`Edit vehicle ${v.name}`} onClick={() => void editVehicle(v)} />}</li>)}</ul>
-    </div>}
-    {dq.isError || vq.isError ? <p role="alert" className="ds-support text-ds-error">Fleet couldn't load. <button className="underline" onClick={() => { void dq.refetch(); void vq.refetch(); }}>Try again</button></p>
-      : dq.isLoading ? <p className="ds-support">Loading…</p>
-      : <SplitView<FleetEntry> label="Fleet and drivers" rows={[...rows.map(r => ({ key: r.driver.id, driver: r.driver, vehicles: r.vehicles })), ...referrals.map(r => ({ key: `ref-${r.driver_id}`, referral: r }))]} rowKey={e => e.key} empty="No drivers yet."
-          item={e => { if (e.referral) return { title: e.referral.display_name, pill: <Kind kind="referral" />, sub: 'Partner vehicle · Shared', sub2: referralHours(e.referral) }; const d = e.driver!, vs = e.vehicles ?? []; return { title: `${d.first_name} ${d.last_name}`, pill: <Kind kind={driverKind(d.employment_type)} />, sub: vs.length ? vs.map(v => v.name).join(', ') : 'No vehicle', sub2: `${cap(d.status)} · ${isOnVacation(d, today) ? 'Vacation' : availabilitySummary(d.availability)}` }; }}
-          detail={e => { if (e.referral) { const r = e.referral; return <>
-            <SplitProfile name={r.display_name} sub="Referral driver · shared by a connected provider" pill={<StatusPill status="Shared" />} />
-            <SplitGroup title="Driver"><SplitFacts items={[['Employment type', 'Referral'], ['Phone', 'Not shared'], ['Email', 'Not shared'], ['Status', 'Shared']]} /></SplitGroup>
-            <SplitGroup title="Vehicle and type"><SplitFacts items={[['Vehicle', 'Partner vehicle'], ['Vehicle type', '—']]} /></SplitGroup>
-            <SplitGroup title="Location"><SplitFacts items={[['City', r.city || '—'], ['State', r.state || '—'], ['ZIP', r.zip || '—']]} /></SplitGroup>
-            <SplitGroup title="Availability"><p className="ds-body font-semibold">{referralHours(r)}</p></SplitGroup>
-          </>; }
-            const d = e.driver!, vs = e.vehicles ?? [], kind = driverKind(d.employment_type), name = `${d.first_name} ${d.last_name}`, a = driverAreaLocation(d.regional_service_areas);
-            return <>
-              <SplitProfile name={name} sub={`${KIND_LABEL[kind]} driver`} pill={<StatusPill status={cap(d.status)} />} />
-              <SplitGroup title="Driver"><SplitFacts items={[['Employment type', KIND_LABEL[kind]], ['Phone', d.phone || '—'], ['Email', d.email || '—'], ['Status', cap(d.status)]]} /></SplitGroup>
-              <SplitGroup title="Vehicle and type">{vs.length ? <div className="grid gap-3">{vs.map(v => <SplitFacts key={v.id} items={[['Vehicle', vehicleCell(v)], ['Vehicle type', VEHICLE_TYPE[v.vehicle_type ?? ""] ?? cap(v.vehicle_type)]]} />)}</div> : <p className="ds-support">No vehicle</p>}</SplitGroup>
-              <SplitGroup title="Location"><SplitFacts items={[['City', a.city ?? loc.city ?? '—'], ['State', a.state ?? (a.zip ? null : loc.state) ?? '—'], ['ZIP', a.zip ?? loc.zip ?? '—']]} /></SplitGroup>
-              <SplitGroup title="Availability">{isOnVacation(d, today) ? <StatusPill tone="yellow" status="Vacation" /> : <p className="ds-body font-semibold">{availabilitySummary(d.availability)}</p>}</SplitGroup>
-              {canDriver(d.id) && <SplitActions><DsButton size="sm" aria-label={`Edit driver ${name}`} onClick={() => setEditing({ kind: "driver", row: d })}>Edit driver</DsButton></SplitActions>}
-            </>; }} />}
-  </section>;
-}
-
-/** Read-only availability table over the same authorized driver records; assignment happens on the Schedule board. */
-function Availability() {
-  const q = usePortalQuery({ queryKey: ["my-drivers"], queryFn: () => listMyDrivers(), refetchOnWindowFocus: true, refetchInterval: 60_000 });
-  const vq = usePortalQuery({ queryKey: ["vehicles"], queryFn: () => listVehicles() });
-  const rows = (q.data ?? []) as FleetDriver[];
-  if (q.isError) return <p role="alert" className="ds-support text-ds-error">Availability could not be loaded.</p>;
-  const { today, referrals, loc } = useFleetContext();
-  const vehicles = (vq.data ?? []) as FleetVehicle[];
-  return <section className="portal-business-section min-w-0"><h2 className="ds-label mb-2 uppercase text-ds-primary">Assignments &amp; Availability</h2>
-    <SplitView<FleetEntry> label="Assignments and availability" rows={[...rows.map(d => ({ key: d.id, driver: d, vehicles: fleetRows([d], vehicles)[0]?.vehicles ?? [] })), ...referrals.map(r => ({ key: `ref-${r.driver_id}`, referral: r }))]} rowKey={e => e.key} empty="No authorized drivers yet."
-      item={e => e.referral ? { title: e.referral.display_name, pill: <Kind kind="referral" />, sub: 'Partner vehicle', sub2: referralHours(e.referral) } : { title: `${e.driver!.first_name} ${e.driver!.last_name}`, pill: <Kind kind={driverKind(e.driver!.employment_type)} />, sub: (e.vehicles ?? []).map(v => v.name).join(', ') || 'No assigned vehicle', sub2: isOnVacation(e.driver!, today) ? 'Vacation' : availabilitySummary(e.driver!.availability) }}
-      detail={e => { const r = e.referral, d = e.driver, a = d ? driverAreaLocation(d.regional_service_areas) : null; const place = r ? { city: r.city, state: r.state ?? null, zip: r.zip ?? null } : { city: a!.city ?? loc.city, state: a!.state ?? (a!.zip ? null : loc.state), zip: a!.zip ?? loc.zip }; const name = r ? r.display_name : `${d!.first_name} ${d!.last_name}`; return <>
-        <SplitProfile name={name} sub={r ? 'Referral driver' : `${KIND_LABEL[driverKind(d!.employment_type)]} driver`} pill={<StatusPill status={r ? 'Shared' : cap(d!.status)} />} />
-        <SplitGroup title="Assignment"><SplitFacts items={[['Employment type', r ? 'Referral' : KIND_LABEL[driverKind(d!.employment_type)]], ['Status', r ? 'Shared' : cap(d!.status)], ['Assigned vehicles', r ? 'Partner vehicle' : (e.vehicles ?? []).map(v => v.name).join(', ') || '—']]} /></SplitGroup>
-        <SplitGroup title="Location"><SplitFacts items={[['City', place.city || '—'], ['State', place.state || '—'], ['ZIP', place.zip || '—']]} /></SplitGroup>
-        <SplitGroup title="Availability">{r ? <p className="ds-body font-semibold">{referralHours(r)}</p> : isOnVacation(d!, today) ? <StatusPill tone="yellow" status={d!.vacation_end && d!.vacation_end < "2099-01-01" ? `Vacation through ${d!.vacation_end.slice(0, 10)}` : "Vacation"} /> : <p className="ds-body font-semibold">{availabilitySummary(d!.availability)}</p>}</SplitGroup>
-      </>; }} /></section>;
-}
-
-function RoutePreparation() {
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  return <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Route preparation</h2><div className="portal-business-body space-y-4"><div className="max-w-xs"><DsField label="Schedule date">{p => <DsInput {...p} type="date" value={date} onChange={e => setDate(e.target.value)} />}</DsField></div><ScheduleEmailPreview selectedDate={date} /></div></section>;
+  const entries: FleetEntry[] = [...fleetRows(drivers, vehicles).map(r => ({ key: r.driver.id, driver: r.driver, vehicles: r.vehicles })), ...referrals.map(r => ({ key: `ref-${r.driver_id}`, referral: r })), ...vehiclesWithoutDriver(drivers, vehicles).map(v => ({ key: `veh-${v.id}`, vehicle: v }))];
+  const kindOf = (e: FleetEntry) => e.referral ? "referral" : e.vehicle ? "vehicle" : driverKind(e.driver!.employment_type);
+  const nameOf = (e: FleetEntry) => e.referral ? e.referral.display_name : e.vehicle ? e.vehicle.name : `${e.driver!.first_name} ${e.driver!.last_name}`;
+  const typeText = (v: FleetVehicle) => VEHICLE_TYPE[v.vehicle_type ?? ""] ?? cap(v.vehicle_type);
+  const vehicleNames = (e: FleetEntry) => e.referral ? "Partner vehicle" : e.vehicle ? `${e.vehicle.name}${e.vehicle.plate ? ` (${e.vehicle.plate})` : ""}` : (e.vehicles ?? []).map(v => `${v.name}${v.plate ? ` (${v.plate})` : ""}`).join("; ") || "Unassigned";
+  const availability = (e: FleetEntry) => e.referral ? "Shared" : e.vehicle ? "Needs driver" : isOnVacation(e.driver!, today) ? "Vacation" : e.driver!.status === "active" ? "Available" : cap(e.driver!.status);
+  const hours = (e: FleetEntry) => e.referral ? referralHours(e.referral) : e.vehicle ? "—" : isOnVacation(e.driver!, today) ? (e.driver!.vacation_end && e.driver!.vacation_end < "2099-01-01" ? `Vacation through ${e.driver!.vacation_end.slice(0, 10)}` : "Vacation") : availabilitySummary(e.driver!.availability);
+  const place = (e: FleetEntry) => { if (e.referral) return { city: e.referral.city, state: e.referral.state ?? null, zip: e.referral.zip ?? null }; if (e.vehicle) return loc; const a = driverAreaLocation(e.driver!.regional_service_areas); return { city: a.city ?? loc.city, state: a.state ?? (a.zip ? null : loc.state), zip: a.zip ?? loc.zip }; };
+  const label = (e: FleetEntry) => { const k = kindOf(e); return k === "vehicle" ? "Vehicle" : KIND_LABEL[k]; };
+  const count = (k: string) => entries.filter(e => kindOf(e) === k).length;
+  const rows = tab === "all" ? entries : entries.filter(e => kindOf(e) === tab);
+  const columns: ExportColumn<FleetEntry>[] = [
+    { label: "Name", value: nameOf }, { label: "Type", value: label }, { label: "Phone", value: e => e.driver?.phone ?? (e.referral ? "Not shared" : "") }, { label: "Email", value: e => e.driver?.email ?? (e.referral ? "Not shared" : "") },
+    { label: "Status", value: e => e.driver ? cap(e.driver.status) : e.vehicle ? cap((e.vehicle as { status?: string | null }).status) : "Shared" }, { label: "Vehicle", value: vehicleNames },
+    { label: "Vehicle type", value: e => e.vehicle ? typeText(e.vehicle) : (e.vehicles ?? []).map(typeText).join("; ") }, { label: "City", value: e => place(e).city }, { label: "State", value: e => place(e).state }, { label: "ZIP", value: e => place(e).zip },
+    { label: "Availability", value: availability }, { label: "Working hours", value: hours },
+  ];
+  const vehicleFacts = (v: FleetVehicle) => <SplitFacts key={v.id} items={[["Vehicle", <span className="inline-flex max-w-full items-center">{v.name}{canVehicle(v.id) && <Gear label={`Edit vehicle ${v.name}`} onClick={() => void editVehicle(v)} />}</span>], ["Service", typeText(v)], ["Plate", v.plate || "—"]]} />;
+  const detail = (e: FleetEntry) => { const name = nameOf(e), where = place(e);
+    if (editing?.row.id && (editing.kind === "driver" ? editing.row.id === e.driver?.id : editing.row.id === e.vehicle?.id || (e.vehicles ?? []).some(v => v.id === editing.row.id))) return <>{form}</>;
+    const head = <SplitProfile name={name} sub={[[where.city, where.state].filter(Boolean).join(", "), label(e)].filter(Boolean).join(" · ")} pill={<StatusPill tone={availability(e) === "Vacation" ? "yellow" : undefined} status={availability(e)} />} />;
+    if (e.vehicle) return <>{head}<SplitGroup title="Vehicle without a driver">{vehicleFacts(e.vehicle)}</SplitGroup>{canVehicle(e.vehicle.id) && <SplitActions><DsButton size="sm" onClick={() => void editVehicle(e.vehicle!)}>Edit vehicle or assign driver</DsButton></SplitActions>}</>;
+    const d = e.driver, w2 = kindOf(e) === "provider", edit = d && canDriver(d.id) ? <SplitActions><DsButton size="sm" aria-label={`Edit driver ${name}`} onClick={() => setEditing({ kind: "driver", row: d })}>Edit driver</DsButton></SplitActions> : null;
+    return <>{head}<SplitTabs label={`${name} record`} tabs={[
+      { id: "overview", label: "Overview", content: () => <><SplitFacts items={[["Phone", d?.phone || (d ? "—" : "Not shared")], ["Email", d?.email || (d ? "—" : "Not shared")], ["Location", [where.city, where.state, where.zip].filter(Boolean).join(", ") || "—"], ["Driver type", label(e)], ["Assigned vehicle", vehicleNames(e)], ["Availability", availability(e)]]} /><SplitGroup title="Working hours" tone="route"><p className="ds-body font-semibold">{hours(e)}</p></SplitGroup>{edit}</> },
+      { id: "vehicle", label: "Vehicle", content: () => <>{d ? ((e.vehicles ?? []).length ? <SplitGroup title="Assigned vehicles"><div className="grid gap-3">{e.vehicles!.map(vehicleFacts)}</div></SplitGroup> : <p className="ds-support">No vehicle assigned.</p>) : <SplitFacts items={[["Vehicle", "Partner vehicle"], ["Service", "—"]]} />}{d && canDriver(d.id) && <SplitActions><DsButton size="sm" onClick={() => setEditing({ kind: "driver", row: d })}>Change vehicle assignment</DsButton></SplitActions>}</> },
+      { id: "availability", label: "Availability", content: () => <><SplitGroup title="Working hours" tone="route"><p className="ds-body font-semibold">{hours(e)}</p></SplitGroup><SplitFacts items={[["Available for assignments", availability(e) === "Available" || availability(e) === "Shared" ? "Yes" : "No"], ["Status", d ? cap(d.status) : "Shared"]]} />{d && canDriver(d.id) && <SplitActions><DsButton size="sm" onClick={() => setEditing({ kind: "driver", row: d })}>Change availability</DsButton></SplitActions>}</> },
+      { id: "pay", label: "Driver pay", content: () => !d ? <p className="ds-support">Referral driver pay is agreed on each referral.</p> : !w2 ? <p className="ds-support">W9 payouts are assigned by trip leg.</p> : ws && canPay ? <W2PaySettings workspaceId={ws} canEdit={canPay} /> : <p className="ds-support">W2 driver pay can be changed by the business owner or an admin.</p> },
+    ]} /></>; };
+  return <div className="portal-compact-module min-w-0 max-w-full">
+    <SplitBoard<FleetEntry> title="Fleet & Drivers" sub="Manage vehicle assignments, availability and pay." label="Fleet and drivers"
+      actions={<><button type="button" className="psv-btn" aria-expanded={tool === "sharing"} onClick={() => setTool(tool === "sharing" ? null : "sharing")}>Availability sharing</button><button type="button" className="psv-btn" aria-expanded={tool === "route"} onClick={() => setTool(tool === "route" ? null : "route")}>Route preparation</button><button type="button" className="psv-btn" onClick={() => setEditing({ kind: "vehicle", row: { vehicle_type: "sedan", status: "active" } })}>+ Add Vehicle</button><button type="button" className="psv-btn psv-btn-primary" onClick={() => setEditing({ kind: "driver", row: { status: "active" } })}>+ Add Driver</button></>}
+      banner={<>{editing && !editing.row.id && <div className="psv-banner">{form}</div>}{tool === "sharing" && <div className="psv-banner"><DriverAvailabilitySharing /></div>}{tool === "route" && <div className="psv-banner space-y-4"><div className="max-w-xs"><DsField label="Schedule date">{p => <DsInput {...p} type="date" value={date} onChange={ev => setDate(ev.target.value)} />}</DsField></div><ScheduleEmailPreview selectedDate={date} /></div>}</>}
+      tabs={[{ id: "all", label: "All", count: entries.length }, { id: "provider", label: "W2", count: count("provider") }, { id: "contractor", label: "W9", count: count("contractor") }, ...(count("referral") ? [{ id: "referral", label: "Referral", count: count("referral") }] : []), ...(count("vehicle") ? [{ id: "vehicle", label: "Vehicles without driver", count: count("vehicle") }] : [])]}
+      tab={tab} onTab={setTab} rows={rows} rowKey={e => e.key}
+      item={e => ({ title: nameOf(e), pill: kindOf(e) === "vehicle" ? <span className="ds-caption font-semibold">Vehicle</span> : <Kind kind={kindOf(e) as keyof typeof KIND_LABEL} />, sub: `${[place(e).city, place(e).state].filter(Boolean).join(", ") || "Location not set"} · ${vehicleNames(e)}`, sub2: `${availability(e)} · ${hours(e)}` })} detail={detail}
+      searchPlaceholder="Search by primary details or city" searchText={e => [nameOf(e), label(e), e.driver?.phone, e.driver?.email, vehicleNames(e), place(e).city, place(e).zip, availability(e)].join(" ")} filterLabel="All availability" filterOf={availability}
+      note="Select a record to view details" empty="No drivers yet."
+      body={dq.isError || vq.isError ? <p role="alert" className="ds-support text-ds-error">Fleet couldn't load. <button className="underline" onClick={() => { void dq.refetch(); void vq.refetch(); }}>Try again</button></p> : dq.isLoading ? <p className="ds-support">Loading…</p> : undefined}
+      csv={{ file: "fleet-drivers", columns, record: e => [[], ["Vehicle", "Plate", "Vehicle type"], ...(e.vehicle ? [e.vehicle] : e.vehicles ?? []).map(v => [v.name, v.plate ?? "", typeText(v)])] }} />
+  </div>;
 }
