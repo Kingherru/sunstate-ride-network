@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { DsButton, DsField, DsInput } from '@/components/ds/controls';
 import { RecordTable, type RecordColumn } from './RecordTable';
+import { SplitView, SplitHead, SplitRoute, SplitFacts, SplitActions, columnFacts } from './SplitView';
 import { ReferralLegList } from './ReferralLegs';
 import { usePortalPreview } from './preview-data';
 import { getMarketplaceListing, getMarketplaceActivity, respondToMarketplace, decideMarketplaceCounter, requestMarketplaceConnection, withdrawFromMarketplace } from '@/lib/marketplace.functions';
@@ -154,11 +155,18 @@ export function MarketplaceActivitySection({ workspaceId, direction, onOpen }: {
     { id: 'status', label: 'Status', width: 130, minWidth: 100, wrap: true, sortValue: r => r.state, render: r => <span className="ds-caption font-semibold">{MARKETPLACE_STATE_LABEL[r.state]}</span> },
     { id: 'open', label: 'Open', width: 70, minWidth: 65, render: r => <DsButton size="sm" variant="ghost" onClick={() => onOpen(r.id)}>Open</DsButton> },
   ];
-  const mobile = <ul className="divide-y divide-ds-border">{rows.map(r => <li key={r.id} className="grid min-w-0 gap-1 py-3"><span className="ds-label text-ds-primary" data-text-wrap><span className="font-mono">{r.listingCode}</span> · {MARKETPLACE_STATE_LABEL[r.state]}</span><span className="ds-body" data-text-wrap>{who(r)}</span><span className="ds-caption" data-text-wrap>{legsText(r)} · posted {money(r.amountCents)} · {response(r)}</span><DsButton size="sm" variant="secondary" aria-label={label(r)} onClick={() => onOpen(r.id)}>Open</DsButton></li>)}</ul>;
+  const facts = columns.filter(c => c.id !== 'open');
   return <section className="portal-business-section min-w-0" aria-label={`Marketplace ${sent ? 'Sent' : 'Received'}`} data-marketplace-activity={direction}>
     <h2 className="portal-business-heading ds-label uppercase">Marketplace {sent ? 'Sent' : 'Received'}</h2>
     <div className="portal-business-body min-w-0">{q.isLoading ? <p role="status" className="ds-support">Loading Marketplace activity…</p> : q.isError && !q.data ? <p role="alert" className="ds-support text-ds-error">Marketplace activity couldn't load. This list keeps trying on its own.</p>
-      : rows.length ? <RecordTable<MarketplaceActivityRow> tableId={`marketplace-activity-${direction}`} rows={rows} rowKey={r => r.id} onRowClick={r => onOpen(r.id)} rowLabel={label} mobile={mobile} columns={columns} />
+      : rows.length ? <SplitView<MarketplaceActivityRow> label={`Marketplace ${sent ? 'sent' : 'received'}`} rows={rows} rowKey={r => r.id}
+        item={r => ({ title: <><span className="font-mono">{r.listingCode}</span> · {who(r)}</>, pill: <span className="ds-caption font-semibold">{MARKETPLACE_STATE_LABEL[r.state]}</span>, sub: `${r.legs[0] ? day(r.legs[0].date) : 'Date not recorded'} · ${legsText(r)}`, sub2: `${r.legs[0]?.pickupArea ?? 'Not recorded'} → ${r.legs[r.legs.length - 1]?.dropoffArea ?? 'Not recorded'} · ${money(r.amountCents)}` })}
+        detail={r => <>
+          <SplitHead eyebrow={<><span className="font-mono">{r.listingCode}</span> / {legsText(r)}</>} pill={<span className="ds-caption font-semibold">{MARKETPLACE_STATE_LABEL[r.state]}</span>} title={sent ? 'Your Marketplace posting' : who(r)} sub={r.legs[0] ? day(r.legs[0].date) : undefined} />
+          {r.legs.map(g => <SplitRoute key={g.number} title={`Leg ${g.number}`} stops={[{ label: 'Pickup area', value: g.pickupArea || 'Not recorded' }, { label: 'Drop-off area', value: g.dropoffArea || 'Not recorded' }]} />)}
+          <SplitFacts offers items={columnFacts(facts, r, ['posted', 'response', 'who'])} />
+          <SplitActions><DsButton size="sm" aria-label={label(r)} onClick={() => onOpen(r.id)}>Open listing</DsButton></SplitActions>
+        </>} />
       : <p className="ds-support">{sent ? 'You have not posted anything to the Marketplace yet. Post legs from a booked trip with Share with network → Marketplace.' : 'You have not responded to a Marketplace listing yet. Open listings near you are on the Overview tab.'}</p>}</div>
   </section>;
 }

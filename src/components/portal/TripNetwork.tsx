@@ -57,7 +57,7 @@ function useRefreshNetwork() {
   const qc = useQueryClient();
   return () => ['network-offers', 'network-activity', 'reservations-by-state', 'day-reservations', 'schedule-board', 'request-overlay'].forEach(key => qc.invalidateQueries({ queryKey: [key] }));
 }
-export function OfferResponse({ offer, source = false, onClose, actionsDisabled = false, inline = false, backLabel = 'Back to referrals' }: { offer: NetworkOffer; source?: boolean; onClose: () => void; actionsDisabled?: boolean; inline?: boolean; backLabel?: string }) {
+export function OfferResponse({ offer, source = false, onClose, actionsDisabled = false, inline = false, backLabel = 'Back to referrals', markRead = true }: { offer: NetworkOffer; source?: boolean; onClose: () => void; actionsDisabled?: boolean; inline?: boolean; backLabel?: string; /** False while a split view shows this record only because it is first in the list. */ markRead?: boolean }) {
   const accept = useServerFn(acceptNetworkOffer), respond = useServerFn(respondNetworkOffer), remove = useServerFn(removeNetworkDistribution);
   const refresh = useRefreshNetwork();
   const historyFn=useServerFn(getOfferHistory);
@@ -67,7 +67,7 @@ export function OfferResponse({ offer, source = false, onClose, actionsDisabled 
   const preview=usePortalPreview(),mark=useServerFn(markOffersRead),openConversation=useServerFn(openOfferConversation),qc=useQueryClient();
   const readRevision=useRef<number|null>(null);
   const [conversation,setConversation]=useState<{conversationId:string;workspaceId:string}|null>(null),[messageBusy,setMessageBusy]=useState(false);
-  useEffect(()=>{if(preview.active||!sd?.activity_revision||readRevision.current===sd.activity_revision)return;readRevision.current=sd.activity_revision;mark({data:{items:[{id:offer.id,revision:sd.activity_revision}]}}).then(()=>qc.invalidateQueries({queryKey:['offer-watermarks']})).catch(()=>{readRevision.current=null;toast.error('Offer loaded, but read marker was not saved.');});},[sd?.activity_revision,offer.id,preview.active,mark,qc]);
+  useEffect(()=>{if(!markRead||preview.active||!sd?.activity_revision||readRevision.current===sd.activity_revision)return;readRevision.current=sd.activity_revision;mark({data:{items:[{id:offer.id,revision:sd.activity_revision}]}}).then(()=>qc.invalidateQueries({queryKey:['offer-watermarks']})).catch(()=>{readRevision.current=null;toast.error('Offer loaded, but read marker was not saved.');});},[sd?.activity_revision,offer.id,preview.active,mark,qc,markRead]);
   const can = actionsDisabled ? { accept: false, counter: false, decline: false } : sd?.actions ?? { accept: false, counter: false, decline: false };
   const [mode, setMode] = useState<'review' | 'counter' | 'decline' | 'revise' | 'accept'>('review');
   const [amount, setAmount] = useState(String(offer.amount_cents / 100));
@@ -91,7 +91,7 @@ export function OfferResponse({ offer, source = false, onClose, actionsDisabled 
   const providerId = source ? sd?.receiver_mfn_id ?? offer.receiver_mfn_id : sd?.sender_mfn_id ?? offer.sender_mfn_id ?? offer.source_mfn_id;
   const selectedLegs = selectedReferralLegs(sd?.referral_legs ?? offer.referral_legs), totals = referralLegTotals(sd?.referral_legs ?? offer.referral_legs, offer.estimated_miles, clock);
   const body = <div className="space-y-5">
-      <DsButton variant="ghost" size="sm" onClick={onClose}>← {backLabel}</DsButton>
+      {backLabel && <DsButton variant="ghost" size="sm" onClick={onClose}>← {backLabel}</DsButton>}
       <DetailSection title="Provider and referral"><ReferralFieldGrid label="Referral details" fields={[
         ['Original provider ID', <span className="font-mono">{offer.source_mfn_id || 'Not recorded'}</span>],
         ['Referral ID', <span className="font-mono">{sd?.offer_mfn_id ?? offer.mfn_id ?? 'Not recorded'}</span>],

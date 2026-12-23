@@ -7,11 +7,12 @@ import { listMyPayers } from '@/lib/payers.functions';
 import { listSavedPatients } from '@/lib/saved-patients.functions';
 import { setPayerLink } from '@/lib/people-links.functions';
 import { savePatientPeople } from '@/lib/patient-people.functions';
-import { buildPeople, contactName, formatPeopleLink, patientName, peopleContact, peopleDirectory, peopleStatus, type PContact, type PPatient, type PPayer, type PeopleSort } from '@/lib/people-table';
+import { buildPeople, contactName, formatPeopleLink, patientName, peopleContact, peopleDirectory, peopleStatus, type PContact, type PPatient, type PPayer, type PeopleSort, type PeopleRecord } from '@/lib/people-table';
 import { ContactDialog } from '@/components/dashboard/ContactsPanel';
 import { PayerDialog } from '@/components/dashboard/PayersPanel';
 import { PatientManagement } from './PatientManagement';
-import { RecordTable } from './RecordTable';
+import { SplitView, SplitProfile, SplitGroup, SplitFacts, SplitActions } from './SplitView';
+import { StatusPill } from '@/components/ds/status';
 import { PatientItinerary } from './PatientItinerary';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
 import { useRecordEditAccess } from './use-record-edit-access';
@@ -98,24 +99,27 @@ export function PeopleTable() {
       </div>
     </div>
     {form}
-    <div className="people-table-actions"><label className="ds-support">Search<input className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Search people" placeholder="Name, phone, email or linked record" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><label className="ds-support">Type<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="People type" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="all">All people</option><option value="patient">Patients</option><option value="contact">Contacts</option><option value="payer">Payers</option></select></label></div>
+    <div className="people-table-actions"><label className="ds-support">Search<input className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Search people" placeholder="Name, phone, email or linked record" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label><label className="ds-support">Type<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="People type" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="all">All people</option><option value="patient">Patients</option><option value="contact">Contacts</option><option value="payer">Payers</option></select></label><label className="ds-support">Sort<select className="block rounded-ds-sm border border-ds-border bg-ds-surface px-3 py-2" aria-label="Sort people" value={sort ? `${sort.id}:${sort.desc ? 'desc' : 'asc'}` : ''} onChange={e=>{const [id,dir]=e.target.value.split(':');setSort(id?{id,desc:dir==='desc'}:null);setPage(0);}}><option value="">Default order</option><option value="name:asc">Name A–Z</option><option value="name:desc">Name Z–A</option><option value="type:asc">Type</option><option value="phone:asc">Phone</option><option value="email:asc">Email</option><option value="status:asc">Status</option></select></label></div>
     {loading ? <p role="status" className="ds-support">Loading…</p> : pq.isError || cq.isError || yq.isError ? <p role="alert" className="ds-support">People are unavailable right now.</p>
-      : <RecordTable tableId="people-records" rows={rows} rowKey={r => r.key} sort={sort} onSortChange={next => { setSort(next); setPage(0); }} empty="No people match. Add a patient, contact or payer." columns={[
-        { id: 'name', label: 'Name', width: 190, minWidth: 150, wrap: true, sortValue: r => r.name, render: r => r.kind === 'patient' ? <button type="button" className="people-name-link" aria-label={`Upcoming trips for ${r.name}`} onClick={() => { setEditing(null); setSelectedPatient(r.patient); }}>{r.name}</button> : <span className="font-semibold">{r.name}</span> },
-        { id: 'type', label: 'Type', width: 90, minWidth: 80, sortValue: r => kindText(r.kind), render: r => kindText(r.kind) },
-        { id: 'phone', label: 'Phone', width: 130, minWidth: 110, sortValue: r => peopleContact(r).phone, render: r => peopleContact(r).phone || <span className="text-ds-muted">Not recorded</span> },
-        { id: 'email', label: 'Email', width: 200, minWidth: 140, sortValue: r => peopleContact(r).email, render: r => peopleContact(r).email || <span className="text-ds-muted">Not recorded</span> },
-        { id: 'links', label: 'Relationship', width: 230, minWidth: 180, wrap: true, sortValue: r => r.links.map(formatPeopleLink).join(', '), render: r => r.links.length ? <ul className="space-y-0.5">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <span className="text-ds-muted">{r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records'}</span> },
-        { id: 'status', label: 'Status', width: 90, minWidth: 80, sortValue: r => peopleStatus(r), render: r => peopleStatus(r) },
-        { id: 'edit', label: 'Edit', width: 84, minWidth: 76, render: r => canEdit(r.kind, r.id) ? <button type="button" className="fleet-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Edit</button> : <span className="text-ds-muted">View only</span> },
-      ]} />}
+      : <SplitView<PeopleRecord> label="People" rows={rows} rowKey={r => r.key} empty="No people match. Add a patient, contact or payer."
+          item={r => ({ title: r.name, pill: <span className="ds-caption font-semibold">{kindText(r.kind)}</span>, sub: [peopleContact(r).phone, peopleContact(r).email].filter(Boolean).join(' · ') || 'No phone or email recorded', sub2: r.links.length ? r.links.map(formatPeopleLink).join(', ') : r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records' })}
+          detail={r => { const notes = ((r.patient ?? r.contact ?? r.payer) as { notes?: string | null } | null)?.notes; return <>
+            <SplitProfile name={r.name} sub={kindText(r.kind)} pill={<StatusPill status={String(peopleStatus(r))} />} />
+            <SplitGroup title="Contact"><SplitFacts items={[['Phone', peopleContact(r).phone || 'Not recorded'], ['Email', peopleContact(r).email || 'Not recorded'], ['Type', kindText(r.kind)], ['Status', peopleStatus(r)]]} /></SplitGroup>
+            <SplitGroup title="Relationship">{r.links.length ? <ul className="ds-body space-y-0.5 font-semibold">{r.links.map(l => <li key={`${l.kind}:${l.id}`}>{formatPeopleLink(l)}</li>)}</ul> : <p className="ds-support">{r.kind === 'patient' ? 'Self-pay · no linked records' : 'Standalone · no linked records'}</p>}</SplitGroup>
+            <SplitGroup title="Notes"><p className="ds-body whitespace-pre-wrap" data-text-wrap>{notes || 'No notes recorded.'}</p></SplitGroup>
+            {r.kind === 'patient' && <SplitGroup title="Upcoming trips"><PatientItinerary key={r.id} patientId={r.id} patientName={r.name} /></SplitGroup>}
+            <SplitActions>{canEdit(r.kind, r.id) ? <button type="button" className="fleet-btn" aria-label={`Edit ${r.kind} ${r.name}`} onClick={() => setEditing({ kind: r.kind, row: (r.patient ?? r.contact ?? r.payer)! })}>Edit</button> : <span className="text-ds-muted">View only</span>}{r.kind === 'patient' && <button type="button" className="fleet-btn" aria-label={`Upcoming trips for ${r.name}`} onClick={() => { setEditing(null); setSelectedPatient(r.patient); }}>Open full itinerary</button>}</SplitActions>
+          </>; }} />}
     <div className="people-table-actions"><button type="button" className="fleet-btn" disabled={!shown} onClick={()=>setPage(shown-1)}>Previous people</button><span className="ds-support" role="status">Page {shown+1} of {directory.pages} · {directory.total} people</span><button type="button" className="fleet-btn" disabled={shown>=lastPage} onClick={()=>setPage(shown+1)}>Next people</button></div>
     {!!unassigned.length&&<section className="space-y-2 pt-2" aria-label="Payers to Assign"><h3 className="ds-label uppercase text-ds-primary">Payers to Assign</h3>
-      <RecordTable tableId="payers-to-assign" rows={unassigned} rowKey={r => r.key} columns={[
-        { id: 'payer', label: 'Payer', width: 260, minWidth: 180, wrap: true, render: r => <span className="font-semibold">{r.name}</span> },
-        { id: 'relationship', label: 'Relationship', width: 380, minWidth: 220, wrap: true, render: r => r.links.length ? `No patient linked · ${r.links.map(formatPeopleLink).join(', ')}` : 'No patient or contact linked' },
-        { id: 'action', label: 'Action', width: 150, minWidth: 130, render: r => canPayer(r.id) ? <button type="button" className="fleet-btn" aria-label={`Assign payer ${r.name}`} onClick={()=>setEditing({kind:'payer',row:r.payer!})}>Assign payer</button> : <span className="text-ds-muted">View only</span> },
-      ]} /></section>}
+      <SplitView<PeopleRecord> label="Payers to assign" rows={unassigned} rowKey={r => r.key}
+        item={r => ({ title: r.name, sub: r.links.length ? `No patient linked · ${r.links.map(formatPeopleLink).join(', ')}` : 'No patient or contact linked' })}
+        detail={r => <>
+          <SplitProfile name={r.name} sub="Payer" />
+          <SplitGroup title="Relationship"><p className="ds-body font-semibold">{r.links.length ? `No patient linked · ${r.links.map(formatPeopleLink).join(', ')}` : 'No patient or contact linked'}</p></SplitGroup>
+          <SplitActions>{canPayer(r.id) ? <button type="button" className="fleet-btn" aria-label={`Assign payer ${r.name}`} onClick={()=>setEditing({kind:'payer',row:r.payer!})}>Assign payer</button> : <span className="text-ds-muted">View only</span>}</SplitActions>
+        </>} /></section>}
     {preview.active && <p className="ds-caption">Synthetic records only. Open / Edit shows the real forms; saves and relationship changes are disabled.</p>}
   </section>;
 }

@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { DsButton, DsField, DsInput } from '@/components/ds/controls';
-import { RecordTable, type RecordColumn } from './RecordTable';
+import { SplitView, SplitHead, SplitRoute, SplitFacts, SplitGroup, SplitActions, type SplitFact } from './SplitView';
 import { usePortalPreview } from './preview-data';
 import { getMarketplaceFeed, setMarketplaceRadius, withdrawFromMarketplace } from '@/lib/marketplace.functions';
 import type { MarketplaceFeed, MarketplaceListing } from '@/lib/marketplace.server';
@@ -18,9 +18,6 @@ const words = (s: string | null | undefined) => (s ?? '').split('_').filter(Bool
 const legWord = (n: number) => `${n} ${n === 1 ? 'leg' : 'legs'}`;
 const legsText = (l: MarketplaceListing) => `${l.legNumbers.length === 1 ? 'Leg' : 'Legs'} ${l.legNumbers.join(', ')} of ${l.bookingLegCount}`;
 const first = (l: MarketplaceListing) => l.legs[0], last = (l: MarketplaceListing) => l.legs[l.legs.length - 1];
-const legRange = (l: MarketplaceListing['legs'][number]) => `Pickup ${windowLabel(l.pickupWindow)} · Drop-off ${windowLabel(l.dropoffWindow)}`;
-/** Every offered leg gets its own one-hour ranges; exact times are never part of a listing. */
-const LegWindows = ({ listing }: { listing: MarketplaceListing }) => listing.legs.length ? <span className="grid gap-0.5" data-marketplace-windows>{listing.legs.map(l => <span key={l.number} className="block" data-text-wrap><span className="font-semibold">Leg {l.number}</span> · {day(l.date)} · {legRange(l)}</span>)}</span> : <span>Not recorded</span>;
 const distanceText = (l: MarketplaceListing) => bandLabel(l.distanceBand, 'Not available');
 
 /** One shared reader for the open page: refreshes on its own, on focus, and right after a posting or radius change. */
@@ -48,19 +45,14 @@ export function MarketplaceTrips({ workspaceId, onOpen }: { workspaceId: string 
   const m = useMarketplace(workspaceId), feed = m.feed;
   const rows = feed?.listings ?? [];
   const open = (l: MarketplaceListing) => onOpen(l.id);
-  const columns: RecordColumn<MarketplaceListing>[] = [
-    { id: 'listing', label: 'Listing ID', width: 110, minWidth: 95, sortValue: l => l.listingCode, render: l => <span className="font-mono">{l.listingCode}</span> },
-    { id: 'provider', label: 'Posting provider', width: 150, minWidth: 120, wrap: true, sortValue: l => l.postedBy, render: l => <div><span className="block font-semibold">{l.postedBy || 'Provider unavailable'}</span><span className="ds-caption block font-mono">{l.postedByMfnId || 'Provider ID unavailable'}</span></div> },
-    { id: 'pickup', label: 'Pickup area', width: 120, minWidth: 100, wrap: true, sortValue: l => first(l)?.pickupArea, render: l => first(l)?.pickupArea || 'Not recorded' },
-    { id: 'dropoff', label: 'Drop-off area', width: 120, minWidth: 100, wrap: true, sortValue: l => last(l)?.dropoffArea, render: l => last(l)?.dropoffArea || 'Not recorded' },
-    { id: 'window', label: 'Time windows', width: 250, minWidth: 190, wrap: true, sortValue: l => `${first(l)?.date ?? ''} ${first(l)?.pickupWindow?.start ?? ''}`, render: l => <LegWindows listing={l} /> },
-    { id: 'type', label: 'Trip type', width: 105, minWidth: 90, wrap: true, sortValue: l => l.tripType, render: l => <div><span className="block">{words(l.tripType)}</span><span className="ds-caption block">{words(l.transportType)}</span></div> },
-    { id: 'legs', label: 'Offered legs', width: 110, minWidth: 95, wrap: true, sortValue: l => l.legCount, render: l => <div><span className="block">{legsText(l)}</span><span className="ds-caption block">{legWord(l.legCount)} offered</span></div> },
-    { id: 'distance', label: 'To first pickup', width: 95, minWidth: 85, sortValue: l => l.distanceBand?.min, render: distanceText },
-    { id: 'offer', label: 'Total offer', width: 100, minWidth: 90, wrap: true, sortValue: l => l.amountCents, render: l => <div><span className="portal-money block font-semibold">{money(l.amountCents)}</span><span className="ds-caption block">for {legWord(l.legCount)}</span></div> },
-    { id: 'open', label: 'Open', width: 70, minWidth: 65, render: l => <DsButton size="sm" variant="ghost" onClick={() => open(l)}>Open</DsButton> },
-  ];
-  const mobile = <ul className="divide-y divide-ds-border">{rows.map(l => <li key={l.id} className="grid min-w-0 gap-1 py-3"><span className="ds-label text-ds-primary"><span className="font-mono">{l.listingCode}</span> · {l.postedBy || 'Provider unavailable'}</span><span className="ds-body" data-text-wrap>{first(l)?.pickupArea} → {last(l)?.dropoffArea}</span><span className="ds-caption"><LegWindows listing={l} /></span><span className="ds-caption" data-text-wrap>{words(l.tripType)} · {words(l.transportType)} · {legsText(l)} · {l.distanceBand ? `${distanceText(l)} to first pickup` : 'Distance not available'}</span><span className="ds-body"><strong className="portal-money">{money(l.amountCents)}</strong> total for {legWord(l.legCount)}</span><DsButton size="sm" variant="secondary" aria-label={`Open Marketplace listing ${l.listingCode}`} onClick={() => open(l)}>Open</DsButton></li>)}</ul>;
+  const item = (l: MarketplaceListing) => ({ title: l.postedBy || 'Provider unavailable', pill: <span className="portal-money">{money(l.amountCents)}</span>, sub: `${first(l) ? day(first(l)!.date) : 'Date not recorded'} · ${legsText(l)} · ${words(l.tripType)}`, sub2: `${first(l)?.pickupArea || 'Not recorded'} → ${last(l)?.dropoffArea || 'Not recorded'} · ${l.distanceBand ? `${distanceText(l)} to pickup` : 'Distance not available'}` });
+  const detail = (l: MarketplaceListing, mine = false) => <>
+    <SplitHead eyebrow={<><span className="font-mono">{l.listingCode}</span> / {legsText(l)}</>} title={mine ? 'Your Marketplace posting' : l.postedBy || 'Provider unavailable'} sub={<>{first(l) ? day(first(l)!.date) : 'Date not recorded'} · {words(l.tripType)} · {words(l.transportType)}{!mine && <> · <span className="font-mono">{l.postedByMfnId || 'Provider ID unavailable'}</span></>}</>} />
+    {l.legs.length ? l.legs.map(g => <SplitRoute key={g.number} title={`Leg ${g.number} of ${l.bookingLegCount} · ${day(g.date)}`} stops={[{ label: <>Pickup · {windowLabel(g.pickupWindow)}</>, value: g.pickupArea || 'Not recorded' }, { label: <>Drop-off · {windowLabel(g.dropoffWindow)}</>, value: g.dropoffArea || 'Not recorded' }]} note={`Leg mileage ${bandLabel(g.milesBand, 'not available')}`} />) : <SplitGroup><p className="ds-support">Offered legs not recorded.</p></SplitGroup>}
+    <SplitFacts offers items={[['Total offer', <><span className="portal-money">{money(l.amountCents)}</span><span className="ds-caption block font-normal">for {legWord(l.legCount)}</span></>], ...(mine ? [] : [['To first pickup', distanceText(l)] as SplitFact]), ['Offered legs', legsText(l)]]} />
+    {mine && <SplitGroup title="Visibility"><p className={`ds-body ${l.located === false ? 'text-ds-error' : ''}`} data-text-wrap>{l.located === false ? 'Not visible yet: the first offered pickup address could not be placed on the map. Correct that address on the booking, then post the same legs again.' : l.current === false ? 'Not visible right now: these legs are no longer available to offer.' : `Visible to eligible providers near ${first(l)?.pickupArea || 'the first pickup'} until ${day(l.expiresAt)}.`}</p></SplitGroup>}
+    <SplitActions><DsButton size="sm" aria-label={`Open Marketplace listing ${l.listingCode}`} onClick={() => open(l)}>Open listing</DsButton>{mine && <DsButton size="sm" variant="secondary" disabled={m.busy} aria-label={`Withdraw Marketplace posting ${l.listingCode}`} onClick={() => void m.withdraw(l.id)}>Withdraw</DsButton>}</SplitActions>
+  </>;
   return <section className="portal-business-section min-w-0" aria-label="Marketplace Trips" data-marketplace>
     <div className="portal-business-heading grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="ds-label uppercase text-ds-primary">Marketplace Trips</h2><Link to="/portal/account" search={{ section: 'team' } as any} className="text-sm font-semibold text-ds-link underline">Change radius</Link></div>
     <div className="portal-business-body grid min-w-0 gap-3">
@@ -69,9 +61,9 @@ export function MarketplaceTrips({ workspaceId, onOpen }: { workspaceId: string 
           : feed.base !== 'ok' ? <p role="status" className="ds-body border-l-2 border-ds-primary bg-ds-sky px-3 py-2">{feed.base === 'missing' ? 'Your operating base has not been added yet' : 'Your operating base has not been verified yet'}, so distance to a pickup cannot be measured and no Marketplace trips are listed. Enter your private service-base location in <Link to="/portal/account" search={{ section: 'pricing' } as any} className="font-semibold text-ds-link underline">Settings → Services, Areas &amp; Pricing</Link>; it is used here once MY FLORIDA NEMT has verified it.</p>
           : <>
             <p className="ds-support" data-marketplace-scope>Open postings whose first offered pickup is within <strong>{feed.radiusMiles} miles</strong> of your operating base. Updates automatically.</p>
-            {rows.length ? <RecordTable<MarketplaceListing> tableId="marketplace-trips" rows={rows} rowKey={l => l.id} onRowClick={open} rowLabel={l => `Open Marketplace listing ${l.listingCode}`} mobile={mobile} columns={columns} /> : <p className="ds-support">No open Marketplace trips within {feed.radiusMiles} miles of your operating base right now. New postings appear here on their own.</p>}
+            {rows.length ? <SplitView<MarketplaceListing> label="Marketplace trips" rows={rows} rowKey={l => l.id} item={item} detail={l => detail(l)} /> : <p className="ds-support">No open Marketplace trips within {feed.radiusMiles} miles of your operating base right now. New postings appear here on their own.</p>}
           </>}
-        {feed.mine.length > 0 && <div className="min-w-0" data-marketplace-mine><h3 className="ds-label text-ds-primary">Your open postings</h3><ul className="divide-y divide-ds-border">{feed.mine.map(l => <li key={l.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2"><div className="min-w-0"><span className="ds-body block" data-text-wrap><span className="font-mono">{l.listingCode}</span> · {legsText(l)} · <span className="portal-money">{money(l.amountCents)}</span> total</span><span className={`ds-caption block ${l.located === false ? 'text-ds-error' : ''}`} data-text-wrap>{l.located === false ? 'Not visible yet: the first offered pickup address could not be placed on the map. Correct that address on the booking, then post the same legs again.' : l.current === false ? 'Not visible right now: these legs are no longer available to offer.' : `Visible to eligible providers near ${first(l)?.pickupArea || 'the first pickup'} until ${day(l.expiresAt)}.`}</span></div><div className="flex gap-1"><DsButton size="sm" variant="ghost" onClick={() => open(l)}>Open</DsButton><DsButton size="sm" variant="secondary" disabled={m.busy} aria-label={`Withdraw Marketplace posting ${l.listingCode}`} onClick={() => void m.withdraw(l.id)}>Withdraw</DsButton></div></li>)}</ul></div>}
+        {feed.mine.length > 0 && <div className="min-w-0" data-marketplace-mine><h3 className="ds-label text-ds-primary">Your open postings</h3><div className="mt-2"><SplitView<MarketplaceListing> label="Your open postings" rows={feed.mine} rowKey={l => l.id} item={l => ({ ...item(l), title: <span className="font-mono">{l.listingCode}</span>, sub2: `${first(l)?.pickupArea || 'Not recorded'} → ${last(l)?.dropoffArea || 'Not recorded'}` })} detail={l => detail(l, true)} /></div></div>}
       </>}
     </div>
   </section>;

@@ -5,16 +5,15 @@ import { toast } from 'sonner';
 import { DsButton, DsField, DsSelect } from '@/components/ds/controls';
 import { StatusPill } from '@/components/ds/status';
 import { SegTabs } from './SegTabs';
-import { RecordTable, type RecordColumn } from './RecordTable';
+import { SplitView, SplitHead, SplitRoute, SplitFacts, SplitActions } from './SplitView';
 import { usePortalPreview, usePortalQuery } from './preview-data';
 import { useRequestDetails } from './request-detail-context';
 import { listReferredLegs } from '@/lib/schedule-legs.functions';
 import { completedReferrals, networkReferralRows, tripTypeLabel, todaysReferredLegs, localDateKey, type NetworkReferralRow } from '@/lib/network-referrals';
 import { listNetworkOffers, listNetworkActivity, type NetworkOffer, type NetworkActivity } from '@/lib/trip-network.functions';
 import { OfferResponse, BusinessDirectoryLink } from './TripNetwork';
-import { referralLegRows, referralRowView, type ReferralLegRow } from './referral-columns';
 import { legAddressLine, legDirectionLabel } from './ReferralLegs';
-import { legColumns, legDateText, legTimeText, LEG_ACCESS_COLUMN_IDS } from '@/lib/leg-columns';
+import { legDateText, legTimeText } from '@/lib/leg-columns';
 import { useLegClock } from './use-leg-clock';
 import { getAccountConnections, manageConnectionInvitation } from '@/lib/account-connections.functions';
 
@@ -63,7 +62,7 @@ export function NetworkConnections() {
 type Direction = 'received' | 'sent';
 export type ReferralOpen = { offer: NetworkOffer; source: boolean };
 /** Referral worksheet for one direction; `onOpen` replaces the tab content with the shared details. */
-export function ReferralTable({ mode, limit, onOpen }: { mode: Direction | 'completed_received' | 'completed_sent'; limit?: number; onOpen: (r: ReferralOpen) => void }) {
+export function ReferralTable({ mode, limit, onOpen, selectedId }: { mode: Direction | 'completed_received' | 'completed_sent'; limit?: number; onOpen: (r: ReferralOpen) => void; selectedId?: string | null }) {
   const ws = useWorkspaceId(), clock = useLegClock();
   const lo = useServerFn(listNetworkOffers), la = useServerFn(listNetworkActivity), ll = useServerFn(listReferredLegs);
   const offers = usePortalQuery({ queryKey: ['network-offers'], queryFn: () => lo() });
@@ -72,6 +71,8 @@ export function ReferralTable({ mode, limit, onOpen }: { mode: Direction | 'comp
   const direction: Direction = mode === 'completed_received' ? 'received' : mode === 'completed_sent' ? 'sent' : mode as Direction;
   const legs = usePortalQuery({ queryKey: ['referred-legs', ws], queryFn: () => ll({ data: { workspaceId: ws! } }), enabled: !!ws && completedMode });
   const [filter, setFilterState] = useState('all');
+  // A referral is marked read only after the provider picks it (or opened it from Overview), never because it is listed first.
+  const [touched, setTouched] = useState<string | null>(null);
   const filterKey = `network-referral-filter:${mode}`;
   useEffect(() => { try { setFilterState(sessionStorage.getItem(filterKey) || 'all'); } catch { /* optional preference */ } }, [filterKey]);
   const setFilter = (v: string) => { setFilterState(v); try { sessionStorage.setItem(filterKey, v); } catch { /* optional preference */ } };
@@ -82,40 +83,47 @@ export function ReferralTable({ mode, limit, onOpen }: { mode: Direction | 'comp
     : all.filter(r => r.direction === direction);
   const filtered = rows.filter(r => filter === 'all' || r.status === filter);
   const shown = limit ? filtered.slice(0, limit) : filtered;
+  const initial = selectedId ? shown.find(r => r.offer.id === selectedId)?.key ?? null : null;
+  useEffect(() => { if (initial) setTouched(t => t ?? initial); }, [initial]);
   const open = (r: NetworkReferralRow) => onOpen({ offer: r.offer, source: r.direction === 'sent' });
   const legsFor = (r: NetworkReferralRow) => r.offer.referral_legs ?? [];
   const counterpart = (r: NetworkReferralRow) => { const sent = r.direction === 'sent'; return { name: sent ? r.activity?.receiver_business ?? r.offer.receiver_business : r.offer.sender_mfn_id ?? r.offer.source_mfn_id, mfn: sent ? r.activity?.receiver_mfn_id ?? r.offer.receiver_mfn_id : r.offer.sender_mfn_id ?? r.offer.source_mfn_id }; };
   if (offers.isLoading || acts.isLoading || (completedMode && !!ws && legs.isLoading)) return <p role="status" className="ds-support">Loading referrals…</p>;
   if (offers.error && acts.error) return <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p>;
   if (!rows.length) return <p className="ds-support">{completedMode ? `No completed referrals ${direction} yet.` : `No referrals ${mode} yet.`}</p>;
-  const provider: RecordColumn<NetworkReferralRow> = { id: 'provider', label: direction === 'sent' ? 'Receiving provider' : 'Sending provider', width: 150, minWidth: 125, wrap: true, sortValue: r => counterpart(r).name, render: r => { const c = counterpart(r); return <div><span className="block font-semibold">{c.name || 'Provider unavailable'}</span><span className="ds-caption block font-mono">{c.mfn || 'Provider ID unavailable'}</span>{c.mfn && <BusinessDirectoryLink name="Directory" mfn={c.mfn} />}</div>; } };
-  const legSummary: RecordColumn<NetworkReferralRow> = { id: 'legs', label: 'Offered legs', width: 230, minWidth: 170, wrap: true, sortValue: r => { const l = legsFor(r)[0]; return l ? `${l.date} ${l.pickupTime ?? ''}` : `${r.offer.pickup_date} ${r.offer.pickup_time}`; }, render: r => { const ls = legsFor(r); return ls.length ? <div className="space-y-1">{ls.map(l => <div key={l.id}><span className="ds-label block">{legDirectionLabel(l)}</span><span className="block">{legAddressLine(l.pickup)} → {legAddressLine(l.dropoff)}</span><span className="ds-caption block">{legDateText(l.date)} · {legTimeText(l.pickupTime, clock)}</span></div>)}</div> : <span>{r.offer.pickup_area} → {r.offer.destination_area} · {legDateText(r.offer.pickup_date)} {legTimeText(r.offer.pickup_time, clock)} · selected-leg detail not recorded</span>; } };
-  const quote: RecordColumn<NetworkReferralRow> = { id: 'quote', label: 'Quote / Original Offer', width: 115, minWidth: 100, wrap: true, sortValue: r => r.offer.amount_cents, render: r => <div><span className="portal-money block font-semibold">{money(r.offer.amount_cents)}</span>{r.offer.original_offer_cents != null && <span className="ds-caption block">Original {money(r.offer.original_offer_cents)}</span>}</div> };
-  const status: RecordColumn<NetworkReferralRow> = { id: 'status', label: 'Status', width: 95, minWidth: 80, wrap: true, sortValue: r => r.status, render: r => <span className="ds-caption font-semibold">{r.status.replaceAll('_', ' ')}</span> };
-  const openColumn: RecordColumn<NetworkReferralRow> = { id: 'open', label: 'Open', width: 70, minWidth: 65, render: r => <DsButton size="sm" variant="ghost" onClick={() => open(r)}>Open</DsButton> };
+  const completedRow = completedMode;
+  const item = (r: NetworkReferralRow) => { const c = counterpart(r), ls = legsFor(r), l = ls[0]; return {
+    title: c.name || 'Provider unavailable', pill: <StatusPill status={r.status} />,
+    sub: `${legDateText(l?.date ?? r.offer.pickup_date)} · ${legTimeText(l?.pickupTime ?? r.offer.pickup_time, clock)} · ${ls.length ? ls.map(x => `Leg ${x.number} of ${x.legCount}`).join(', ') : tripTypeLabel(r.offer.trip_type)}`,
+    sub2: `${r.offer.pickup_area} → ${r.offer.destination_area} · ${money(r.offer.amount_cents)}`,
+  }; };
+  const detail = (r: NetworkReferralRow) => { const c = counterpart(r), ls = legsFor(r), o = r.offer, sent = r.direction === 'sent'; return <>
+    <SplitHead eyebrow={<><span className="font-mono">{o.source_mfn_id || o.mfn_id}</span> / {ls.length ? ls.map(legDirectionLabel).join('; ') : 'Selected-leg detail not recorded'}</>} pill={<StatusPill status={r.status} />} title={c.name || 'Provider unavailable'}
+      sub={<>{legDateText(ls[0]?.date ?? o.pickup_date)} · {legTimeText(ls[0]?.pickupTime ?? o.pickup_time, clock)} · {tripTypeLabel(o.trip_type)} · {tripTypeLabel(o.transport_type ?? o.service_type)}{c.mfn && <> · <span className="font-mono">{c.mfn}</span> <BusinessDirectoryLink name="Directory" mfn={c.mfn} /></>}</>} />
+    {ls.length ? ls.map(l => <SplitRoute key={l.id} title={legDirectionLabel(l)} stops={[
+      { label: <>Pickup · {legDateText(l.date)} · {legTimeText(l.pickupTime, clock)}</>, value: legAddressLine(l.pickup) },
+      { label: <>Drop-off · Appointment at {legTimeText(l.appointmentTime, clock)} · Estimated drop-off {legTimeText(l.estimatedDropoffTime, clock)}</>, value: legAddressLine(l.dropoff) },
+    ]} note={<>{l.estimatedMiles == null ? 'Leg mileage not recorded' : `Leg mileage ${l.estimatedMiles} mi`}{!(l.pickup?.street && l.dropoff?.street) && ' · Street addresses are shared after acceptance.'}</>} />)
+      : <SplitRoute stops={[{ label: <>Pickup · {legDateText(o.pickup_date)} · {legTimeText(o.pickup_time, clock)}</>, value: o.pickup_area }, { label: 'Drop-off', value: o.destination_area }]} note="Selected-leg detail not recorded." />}
+    <SplitFacts offers items={[['Current offer', <span className="portal-money">{money(o.amount_cents)}</span>], ['Original offer', <span className="portal-money">{money(o.original_offer_cents ?? o.amount_cents)}</span>], ['Trip mileage', o.estimated_miles == null ? 'Not recorded' : `${o.estimated_miles} mi`]]} />
+    {limit ? <SplitActions><DsButton size="sm" aria-label={label(r)} onClick={() => open(r)}>Open referral</DsButton></SplitActions>
+      : <OfferResponse inline key={`${r.key}:${completedRow}`} offer={o} source={sent} onClose={() => undefined} backLabel="" markRead={touched === r.key} />}
+  </>; };
   const label = (r: NetworkReferralRow) => `Open referral ${r.offer.source_mfn_id || r.offer.mfn_id}`;
-  const mobile = <ul className="divide-y divide-ds-border">{shown.map(r => <li key={r.key} className="grid min-w-0 gap-2 py-3">{[provider, legSummary, quote, status].map(c => <div key={c.id} className="min-w-0"><span className="ds-label block text-ds-primary">{c.label}</span><div className="ds-body min-w-0" data-text-wrap>{c.render(r)}</div></div>)}<DsButton size="sm" variant="secondary" aria-label={label(r)} onClick={() => open(r)}>Open</DsButton></li>)}</ul>;
-  if (limit) return <RecordTable<NetworkReferralRow> tableId={`network-referrals-${mode}-recent`} rows={shown} rowKey={r => r.key} onRowClick={open} rowLabel={label} empty={`No referrals ${mode}.`} mobile={mobile} columns={[provider, legSummary, quote, status, openColumn]} />;
-  // One worksheet row per original trip leg; the referral's own fields repeat on each of its legs.
-  const of = (column: RecordColumn<NetworkReferralRow>): RecordColumn<ReferralLegRow> => ({ ...column, render: x => column.render(x.referral), sortValue: column.sortValue ? x => column.sortValue!(x.referral) : undefined });
-  const legRows = referralLegRows(shown);
-  const types: RecordColumn<ReferralLegRow>[] = [
-    { id: 'miles', label: 'Mileage', hideable: true, width: 90, minWidth: 80, sortValue: x => x.leg?.estimatedMiles ?? x.referral.offer.estimated_miles, render: x => x.leg ? x.leg.estimatedMiles == null ? 'Not recorded' : `${x.leg.estimatedMiles} mi` : x.referral.offer.estimated_miles == null ? 'Not recorded' : `${x.referral.offer.estimated_miles} mi (referral)` },
-    { id: 'trip_type', label: 'Trip type', hideable: true, width: 105, minWidth: 90, sortValue: x => x.referral.offer.trip_type, render: x => tripTypeLabel(x.referral.offer.trip_type) },
-    { id: 'transport_type', label: 'Transportation type', hideable: true, width: 125, minWidth: 100, sortValue: x => x.referral.offer.transport_type ?? x.referral.offer.service_type, render: x => tripTypeLabel(x.referral.offer.transport_type ?? x.referral.offer.service_type) },
-  ];
+  const split = <SplitView<NetworkReferralRow> label={`Referrals ${mode.replace('_', ' ')}`} rows={shown} rowKey={r => r.key} item={item} detail={detail} empty={`No referrals ${mode.replace('_', ' ')} match this status.`} initialKey={initial} onSelect={r => setTouched(r.key)} />;
+  if (limit) return split;
   return <div className="min-w-0 space-y-3">
     <DsField label={direction === 'sent' ? 'Referral status' : 'Offer status'}>{p => <DsSelect {...p} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option>{[...new Set(rows.map(r => r.status))].map(s => <option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</DsSelect>}</DsField>
-    <RecordTable<ReferralLegRow> tableId={`network-referral-legs-${mode}`} rows={legRows} rowKey={x => x.key} onRowClick={x => open(x.referral)} rowLabel={x => label(x.referral)} empty={`No referrals ${mode}.`} mobile={mobile} reorderable initialHidden={LEG_ACCESS_COLUMN_IDS} columns={[of(provider), ...legColumns<ReferralLegRow>(referralRowView, { clock, access: true }), ...types, of(quote), of(status), of(openColumn)]} />
+    {split}
   </div>;
 }
 
-/** One top-level referral tab: its own records with its own Completed section, or the shared details with Back. */
+/** One top-level referral tab: its own records and its Completed section, each with the selected referral's details beside the list. */
 export function ReferralDirectionTab({ direction, detail, onOpen, onBack, backLabel }: { direction: Direction; detail: ReferralOpen | null; onOpen: (r: ReferralOpen) => void; onBack: () => void; backLabel: string }) {
-  if (detail) return <OfferResponse inline offer={detail.offer} source={detail.source} onClose={onBack} backLabel={backLabel} />;
+  void onBack; void backLabel;
   const title = direction === 'sent' ? 'Sent' : 'Received';
   return <div className="min-w-0 space-y-5">
-    <section className="portal-business-section min-w-0"><h2 className="portal-business-heading ds-label uppercase">Referrals {title}</h2><div className="portal-business-body min-w-0"><ReferralTable mode={direction} onOpen={onOpen} /></div></section>
+    <section className="portal-business-section min-w-0"><h2 className="portal-business-heading ds-label uppercase">Referrals {title}</h2><div className="portal-business-body min-w-0"><ReferralTable mode={direction} onOpen={onOpen} selectedId={detail?.offer.id} /></div></section>
     <section className="portal-business-section min-w-0"><h2 className="portal-business-heading ds-label uppercase">Completed Referrals {title}</h2><div className="portal-business-body min-w-0"><ReferralTable mode={`completed_${direction}`} onOpen={onOpen} /></div></section>
   </div>;
 }

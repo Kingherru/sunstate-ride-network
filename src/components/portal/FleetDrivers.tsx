@@ -8,6 +8,7 @@ import { W2PaySettings } from "@/components/portal/W2PaySettings";
 import { ScheduleEmailPreview } from "@/components/portal/ScheduleEmailPreview";
 import { DsButton, DsField, DsInput } from "@/components/ds/controls";
 import { DriverDialog, VehicleDialog, availabilitySummary, DriverAvailabilitySharing } from "@/components/dashboard/FleetPanel";
+import { SplitView, SplitProfile, SplitGroup, SplitFacts, SplitActions } from "@/components/portal/SplitView";
 import { PortalTabbedLayout } from "@/components/portal/PortalTabbedLayout";
 import { usePortalPreview, usePortalQuery } from "@/components/portal/preview-data";
 import { useRecordEditAccess } from "@/components/portal/use-record-edit-access";
@@ -47,7 +48,8 @@ function useFleetContext() {
   const lq = usePortalQuery({ queryKey: ["operating-location", workspaceId], queryFn: () => getOperatingLocation({ data: { workspaceId } }), enabled: preview.active || !!workspaceId });
   return { today, referrals: (rq.data ?? []) as Referral[], loc: (lq.data ?? { city: null, state: null, zip: null }) as Loc };
 }
-const locCells = (l: Loc | Referral) => <><td>{l.city || ""}</td><td>{l.state || ""}</td><td>{l.zip || ""}</td></>;
+type FleetEntry = { key: string; driver?: FleetDriver; vehicles?: FleetVehicle[]; referral?: Referral };
+const referralHours = (r: Referral) => r.day_start && r.day_end ? `Today ${r.day_start.slice(0, 5)}–${r.day_end.slice(0, 5)}` : "Not shared today";
 const Kind = ({ kind }: { kind: keyof typeof KIND_LABEL }) => <span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span>;
 
 /** One compact table: each driver once, one line per assigned vehicle; referral drivers come from the existing opt-in sharing read. */
@@ -87,24 +89,24 @@ function FleetTable() {
     </div>}
     {dq.isError || vq.isError ? <p role="alert" className="ds-support text-ds-error">Fleet couldn't load. <button className="underline" onClick={() => { void dq.refetch(); void vq.refetch(); }}>Try again</button></p>
       : dq.isLoading ? <p className="ds-support">Loading…</p>
-      : <div className="min-w-0 overflow-x-auto"><table className="fleet-table" aria-label="Fleet and drivers">
-        <thead><tr><th>Driver Name</th><th>Employment Type</th><th>Phone</th><th>Email</th><th>Vehicle</th><th>Vehicle Type</th><th>City</th><th>State</th><th>ZIP</th><th>Status</th><th>Availability</th></tr></thead>
-        <tbody>
-          {rows.length === 0 && referrals.length === 0 && <tr><td colSpan={11} className="text-muted-foreground">No drivers yet.</td></tr>}
-          {rows.map(({ driver: d, vehicles: vs }) => {
-            const kind = driverKind(d.employment_type), lines = vs.length ? vs : [undefined], away = isOnVacation(d, today);
-            return lines.map((v, i) => <tr key={`${d.id}-${v?.id ?? "none"}`}>
-              {i === 0 && <><td rowSpan={lines.length}><span className="inline-flex max-w-full items-center"><span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span><span className="truncate font-semibold">{d.first_name} {d.last_name}</span>{canDriver(d.id) && <Gear label={`Edit driver ${d.first_name} ${d.last_name}`} onClick={() => setEditing({ kind: "driver", row: d })} />}</span></td>
-                <td rowSpan={lines.length}>{KIND_LABEL[kind]}</td><td rowSpan={lines.length}>{d.phone || "—"}</td><td rowSpan={lines.length}>{d.email || "—"}</td></>}
-              <td>{vehicleCell(v)}</td><td>{v ? VEHICLE_TYPE[v.vehicle_type ?? ""] ?? cap(v.vehicle_type) : "—"}</td>
-              {i === 0 && <>{(() => { const a = driverAreaLocation(d.regional_service_areas); return [a.city ?? loc.city, a.state ?? (a.zip ? null : loc.state), a.zip ?? loc.zip]; })().map((x, k) => <td key={k} rowSpan={lines.length}>{x || ""}</td>)}<td rowSpan={lines.length}>{cap(d.status)}</td><td rowSpan={lines.length}>{away ? <StatusPill tone="yellow" status="Vacation" /> : availabilitySummary(d.availability)}</td></>}
-            </tr>);
-          })}
-          {referrals.map(r => <tr key={`ref-${r.driver_id}`}>
-            <td><span className="inline-flex max-w-full items-center"><span className="fleet-kind mr-1.5 shrink-0 rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind="referral">Referral</span><span className="truncate font-semibold">{r.display_name}</span></span></td>
-            <td>Referral</td><td className="text-muted-foreground">Not shared</td><td className="text-muted-foreground">Not shared</td><td className="text-muted-foreground">Partner vehicle</td><td>—</td>{locCells(r)}<td>Shared</td><td>{r.day_start && r.day_end ? `Today ${r.day_start.slice(0, 5)}–${r.day_end.slice(0, 5)}` : "Not shared today"}</td>
-          </tr>)}
-        </tbody></table></div>}
+      : <SplitView<FleetEntry> label="Fleet and drivers" rows={[...rows.map(r => ({ key: r.driver.id, driver: r.driver, vehicles: r.vehicles })), ...referrals.map(r => ({ key: `ref-${r.driver_id}`, referral: r }))]} rowKey={e => e.key} empty="No drivers yet."
+          item={e => { if (e.referral) return { title: e.referral.display_name, pill: <Kind kind="referral" />, sub: 'Partner vehicle · Shared', sub2: referralHours(e.referral) }; const d = e.driver!, vs = e.vehicles ?? []; return { title: `${d.first_name} ${d.last_name}`, pill: <Kind kind={driverKind(d.employment_type)} />, sub: vs.length ? vs.map(v => v.name).join(', ') : 'No vehicle', sub2: `${cap(d.status)} · ${isOnVacation(d, today) ? 'Vacation' : availabilitySummary(d.availability)}` }; }}
+          detail={e => { if (e.referral) { const r = e.referral; return <>
+            <SplitProfile name={r.display_name} sub="Referral driver · shared by a connected provider" pill={<StatusPill status="Shared" />} />
+            <SplitGroup title="Driver"><SplitFacts items={[['Employment type', 'Referral'], ['Phone', 'Not shared'], ['Email', 'Not shared'], ['Status', 'Shared']]} /></SplitGroup>
+            <SplitGroup title="Vehicle and type"><SplitFacts items={[['Vehicle', 'Partner vehicle'], ['Vehicle type', '—']]} /></SplitGroup>
+            <SplitGroup title="Location"><SplitFacts items={[['City', r.city || '—'], ['State', r.state || '—'], ['ZIP', r.zip || '—']]} /></SplitGroup>
+            <SplitGroup title="Availability"><p className="ds-body font-semibold">{referralHours(r)}</p></SplitGroup>
+          </>; }
+            const d = e.driver!, vs = e.vehicles ?? [], kind = driverKind(d.employment_type), name = `${d.first_name} ${d.last_name}`, a = driverAreaLocation(d.regional_service_areas);
+            return <>
+              <SplitProfile name={name} sub={`${KIND_LABEL[kind]} driver`} pill={<StatusPill status={cap(d.status)} />} />
+              <SplitGroup title="Driver"><SplitFacts items={[['Employment type', KIND_LABEL[kind]], ['Phone', d.phone || '—'], ['Email', d.email || '—'], ['Status', cap(d.status)]]} /></SplitGroup>
+              <SplitGroup title="Vehicle and type">{vs.length ? <div className="grid gap-3">{vs.map(v => <SplitFacts key={v.id} items={[['Vehicle', vehicleCell(v)], ['Vehicle type', VEHICLE_TYPE[v.vehicle_type ?? ""] ?? cap(v.vehicle_type)]]} />)}</div> : <p className="ds-support">No vehicle</p>}</SplitGroup>
+              <SplitGroup title="Location"><SplitFacts items={[['City', a.city ?? loc.city ?? '—'], ['State', a.state ?? (a.zip ? null : loc.state) ?? '—'], ['ZIP', a.zip ?? loc.zip ?? '—']]} /></SplitGroup>
+              <SplitGroup title="Availability">{isOnVacation(d, today) ? <StatusPill tone="yellow" status="Vacation" /> : <p className="ds-body font-semibold">{availabilitySummary(d.availability)}</p>}</SplitGroup>
+              {canDriver(d.id) && <SplitActions><DsButton size="sm" aria-label={`Edit driver ${name}`} onClick={() => setEditing({ kind: "driver", row: d })}>Edit driver</DsButton></SplitActions>}
+            </>; }} />}
   </section>;
 }
 
@@ -117,13 +119,14 @@ function Availability() {
   const { today, referrals, loc } = useFleetContext();
   const vehicles = (vq.data ?? []) as FleetVehicle[];
   return <section className="portal-business-section min-w-0"><h2 className="ds-label mb-2 uppercase text-ds-primary">Assignments &amp; Availability</h2>
-    <div className="min-w-0 overflow-x-auto"><table className="fleet-table" aria-label="Assignments and availability"><thead><tr><th>Driver</th><th>Employment Type</th><th>Status</th><th>Assigned vehicles</th><th>City</th><th>State</th><th>ZIP</th><th>Availability</th></tr></thead>
-    <tbody>{rows.length === 0 && referrals.length === 0 ? <tr><td colSpan={8} className="text-muted-foreground">No authorized drivers yet.</td></tr> : rows.map(d => {
-      const kind = driverKind(d.employment_type);
-      const vs = fleetRows([d], vehicles)[0]?.vehicles ?? [];
-      return <tr key={d.id}><td className="font-semibold">{d.first_name} {d.last_name}</td><td><span className="fleet-kind rounded-ds-sm px-1.5 text-[11px] font-bold text-ds-primary" data-kind={kind}>{KIND_LABEL[kind]}</span></td><td>{cap(d.status)}</td><td>{vs.map(v => v.name).join(", ") || "—"}</td>{(() => { const a = driverAreaLocation(d.regional_service_areas); return locCells({ city: a.city ?? loc.city, state: a.state ?? (a.zip ? null : loc.state), zip: a.zip ?? loc.zip }); })()}<td>{isOnVacation(d, today) ? <StatusPill tone="yellow" status={d.vacation_end && d.vacation_end < "2099-01-01" ? `Vacation through ${d.vacation_end.slice(0, 10)}` : "Vacation"} /> : availabilitySummary(d.availability)}</td></tr>;
-    })}
-    {referrals.map(r => <tr key={`ref-${r.driver_id}`}><td className="font-semibold">{r.display_name}</td><td><Kind kind="referral" /></td><td>Shared</td><td className="text-muted-foreground">Partner vehicle</td>{locCells(r)}<td>{r.day_start && r.day_end ? `Today ${r.day_start.slice(0, 5)}–${r.day_end.slice(0, 5)}` : "Not shared today"}</td></tr>)}</tbody></table></div></section>;
+    <SplitView<FleetEntry> label="Assignments and availability" rows={[...rows.map(d => ({ key: d.id, driver: d, vehicles: fleetRows([d], vehicles)[0]?.vehicles ?? [] })), ...referrals.map(r => ({ key: `ref-${r.driver_id}`, referral: r }))]} rowKey={e => e.key} empty="No authorized drivers yet."
+      item={e => e.referral ? { title: e.referral.display_name, pill: <Kind kind="referral" />, sub: 'Partner vehicle', sub2: referralHours(e.referral) } : { title: `${e.driver!.first_name} ${e.driver!.last_name}`, pill: <Kind kind={driverKind(e.driver!.employment_type)} />, sub: (e.vehicles ?? []).map(v => v.name).join(', ') || 'No assigned vehicle', sub2: isOnVacation(e.driver!, today) ? 'Vacation' : availabilitySummary(e.driver!.availability) }}
+      detail={e => { const r = e.referral, d = e.driver, a = d ? driverAreaLocation(d.regional_service_areas) : null; const place = r ? { city: r.city, state: r.state ?? null, zip: r.zip ?? null } : { city: a!.city ?? loc.city, state: a!.state ?? (a!.zip ? null : loc.state), zip: a!.zip ?? loc.zip }; const name = r ? r.display_name : `${d!.first_name} ${d!.last_name}`; return <>
+        <SplitProfile name={name} sub={r ? 'Referral driver' : `${KIND_LABEL[driverKind(d!.employment_type)]} driver`} pill={<StatusPill status={r ? 'Shared' : cap(d!.status)} />} />
+        <SplitGroup title="Assignment"><SplitFacts items={[['Employment type', r ? 'Referral' : KIND_LABEL[driverKind(d!.employment_type)]], ['Status', r ? 'Shared' : cap(d!.status)], ['Assigned vehicles', r ? 'Partner vehicle' : (e.vehicles ?? []).map(v => v.name).join(', ') || '—']]} /></SplitGroup>
+        <SplitGroup title="Location"><SplitFacts items={[['City', place.city || '—'], ['State', place.state || '—'], ['ZIP', place.zip || '—']]} /></SplitGroup>
+        <SplitGroup title="Availability">{r ? <p className="ds-body font-semibold">{referralHours(r)}</p> : isOnVacation(d!, today) ? <StatusPill tone="yellow" status={d!.vacation_end && d!.vacation_end < "2099-01-01" ? `Vacation through ${d!.vacation_end.slice(0, 10)}` : "Vacation"} /> : <p className="ds-body font-semibold">{availabilitySummary(d!.availability)}</p>}</SplitGroup>
+      </>; }} /></section>;
 }
 
 function RoutePreparation() {
