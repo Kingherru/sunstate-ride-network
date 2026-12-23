@@ -12,6 +12,11 @@ import { ProviderDirectory } from '@/components/network/ProviderDirectory';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
 import { getAccountConnections, searchConnectionBusinesses, manageConnectionInvitation, removeAccountConnection, openConnectionConversation, requestAccountConnection, saveRelationshipPreference } from '@/lib/account-connections.functions';
 import { getAdminAccountConnections, searchAdminConnectionBusinesses, adminConnectionAction } from '@/lib/admin-connections.functions';
+import { Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { getProviderProfile } from '@/lib/provider-profile.functions';
+import { hoursLabel } from '@/lib/provider-profile';
+import { useLegClock } from './use-leg-clock';
 import { ShareSwitch, useConnectionSharing, ContactSharingDefaults } from './ContactSharing';
 import { connectionCategory, type ConnectionsData, type ConnectionRecord } from '@/lib/connections-view';
 
@@ -24,6 +29,14 @@ type Invitation = ConnectionsData['incoming'][number];
 
 function BusinessName({ id, name, accountType }: { id: string; name: string; accountType?: string | null }) {
   return <span className="flex min-w-0 items-start gap-2">{accountType === 'provider' && <ProviderVerificationBadge workspaceId={id} earnedOnly />}<span className="ds-label min-w-0 break-words text-ds-primary">{name}</span></span>;
+}
+
+
+function SharedProviderCard({ id, workspaceId, name }: { id: string; workspaceId: string; name: string }) {
+  const preview = usePortalPreview(), get = useServerFn(getProviderProfile), clock = useLegClock();
+  const q = useQuery({ queryKey: ['provider-profile', id, workspaceId], queryFn: () => get({ data: { providerId: id, viewerWorkspaceId: workspaceId } }), enabled: !preview.active && /^[0-9a-f-]{36}$/i.test(id) && /^[0-9a-f-]{36}$/i.test(workspaceId), retry: false });
+  const p = q.data?.profile;
+  return <><header className="psv-profile">{p?.logoUrl ? <img src={p.logoUrl} width={54} height={54} alt={`${name} logo`} className="psv-avatar" /> : <span className="psv-avatar" aria-hidden>{name.split(' ').slice(0,2).map(w => w[0]).join('')}</span>}<div><ProviderVerificationBadge workspaceId={id} earnedOnly /><h2>{p?.name || name}</h2></div></header>{p && <SplitGroup title="Shared provider profile"><SplitFacts items={[["Provider vehicles", p.vehicles.join(' · ') || 'Private'], ["Services", p.services.join(' · ') || 'Private'], ["Location", p.place || 'Private'], ["Hours", p.hours ? hoursLabel(p.hours.days,p.hours.from,p.hours.to,clock === '24') : 'Private'], ...p.facts.map(f => [f.label, f.value] as [string,string])]} /></SplitGroup>}</>;
 }
 
 /** Compact relationship tables; all writes keep their existing server authority. */
@@ -90,9 +103,9 @@ export function ConnectionsPanel({ workspaceId, provider, admin = false, canMana
     { label: 'I share my email', value: x => x.c?.active && !admin ? (sharing.forConnection(x.c.id).shareEmail ? 'Yes' : 'No') : '' }, { label: 'I share my phone', value: x => x.c?.active && !admin ? (sharing.forConnection(x.c.id).sharePhone ? 'Yes' : 'No') : '' },
   ];
   const detail = (x: Row) => { if (x.c) { const c = x.c, o = other(c), shared = sharing.forConnection(c.id); return <>
-      <SplitProfile name={name(o)} title={<BusinessName id={o} name={name(o)} accountType={type(o)} />} sub={category(x)} pill={<StatusPill status={status(x)} />} />
+      <SharedProviderCard id={o} workspaceId={workspaceId} name={name(o)} />
       {c.active && !admin && <SplitGroup title="Shared with you"><SplitFacts items={[['Shared phone', shared.theirPhone || 'Private'], ['Shared email', shared.theirEmail || 'Private']]} /></SplitGroup>}
-      <SplitGroup title={c.active && !admin ? 'Status and your sharing' : 'Status'}><div className="grid min-w-0 gap-2"><div><StatusPill status={status(x)} /></div>{c.active && !admin && <div className="grid gap-1.5" role="group" aria-label={`Contact sharing with ${name(o)}`}><ShareSwitch label="Share my email" checked={shared.shareEmail} disabled={sharing.busy || !canManage} onChange={v => void sharing.setConnection(c.id, v, shared.sharePhone)} /><ShareSwitch label="Share my phone" checked={shared.sharePhone} disabled={sharing.busy || !canManage} onChange={v => void sharing.setConnection(c.id, shared.shareEmail, v)} /></div>}</div></SplitGroup>
+      <SplitGroup title={c.active && !admin ? 'Status and your sharing' : 'Status'}><div className="grid min-w-0 gap-2"><div><StatusPill status={status(x)} /></div>{c.active && !admin && <Link to="/portal/account" search={{ section: "profile" }} className="psv-link">Sharing in Settings</Link>}</div></SplitGroup>
       <SplitActions>{c.active ? <>{!admin && <DsButton size="sm" disabled={busy} onClick={() => void openMessage(c.id)}>Message</DsButton>}{!admin && !provider && type(o) === 'provider' && (data?.preferences?.preferred_provider_id === o ? <DsButton size="sm" variant="ghost" disabled={busy} onClick={() => setConfirm({ label: 'Remove this usual provider? Existing trips and the accepted connection stay unchanged.', run: () => preference({ data: { workspaceId, kind: 'preferred', targetId: null, name: '', confirmed: true, source: 'settings' } }) })}>Remove usual provider</DsButton> : <DsButton size="sm" variant="ghost" disabled={busy} onClick={() => setConfirm({ label: `Make ${name(o)} your usual provider? This does not assign trips or share records.`, run: () => preference({ data: { workspaceId, kind: 'preferred', targetId: o, name: '', confirmed: true, source: 'settings' } }) })}>Set usual provider</DsButton>)}{canManage && <DsButton size="sm" variant="secondary" data-connection-disconnect disabled={busy} onClick={() => setConfirm({ label: `Disconnect from ${name(o)}? Historical records and conversations remain unchanged.`, run: () => admin ? adminAction('disconnect', c.id) : remove({ data: { workspaceId, connectionId: c.id, confirmed: true } }) })}>Disconnect</DsButton>}</> : <span className="ds-caption">History retained</span>}</SplitActions>
     </>; }
     const i = x.i!, t = target(x), inbound = x.dir === 'incoming'; return <>
@@ -108,7 +121,7 @@ export function ConnectionsPanel({ workspaceId, provider, admin = false, canMana
   </>;
   return <div className="portal-compact-module min-w-0">
     <SplitBoard<Row> title="Connections" sub="Manage provider relationships and requests. Connected status is separate from membership, verification and payment status." label={view === 'connections' ? 'My connections' : view === 'incoming' ? 'Incoming requests' : 'Sent requests'}
-      actions={<>{!admin && <button type="button" className="psv-btn" aria-expanded={tool === 'sharing'} onClick={() => setTool(tool === 'sharing' ? null : 'sharing')}>Sharing settings</button>}<button type="button" className="psv-btn psv-btn-primary" aria-expanded={tool === 'add'} onClick={() => setTool(tool === 'add' ? null : 'add')}>+ Add connection</button></>}
+      actions={<>{!admin && <Link to="/portal/account" search={{ section: "profile" }} className="psv-btn">Sharing settings</Link>}<button type="button" className="psv-btn psv-btn-primary" aria-expanded={tool === 'add'} onClick={() => setTool(tool === 'add' ? null : 'add')}>+ Add connection</button></>}
       banner={banner}
       tabs={[{ id: 'connections', label: 'My connections', count: connections.length }, { id: 'incoming', label: 'Incoming', count: incoming.length }, { id: 'sent', label: 'Sent requests', count: outgoing.length }, ...(provider && !admin ? [{ id: 'contractors', label: 'Contractors' }] : [])]}
       tab={view} onTab={t => setView(t as View)} rows={sets[view]} rowKey={x => x.key}

@@ -13,7 +13,7 @@ import {PatientPeople} from './PatientPeople';
 import { InlineFormShell } from './InlineFormShell';
 
 type F = { key: string; label: string; type?: 'text' | 'date' | 'email' | 'tel' | 'number' | 'textarea'; max?: number };
-const GROUPS: { title: string; fields: F[] }[] = [
+export const PATIENT_FIELD_GROUPS: { title: string; fields: F[] }[] = [
   { title: 'Identity & contact', fields: [{ key: 'first_name', label: 'First name' }, { key: 'last_name', label: 'Last name' }, { key: 'dob', label: 'Date of birth', type: 'date' }, { key: 'gender', label: 'Gender', max: 20 }, { key: 'phone', label: 'Phone', type: 'tel' }, { key: 'email', label: 'Email', type: 'email' }] },
   { title: 'Home address', fields: [{ key: 'address_line1', label: 'Address line 1' }, { key: 'address_line2', label: 'Address line 2' }, { key: 'city', label: 'City' }, { key: 'state', label: 'State', max: 2 }, { key: 'zip', label: 'ZIP', max: 10 }] },
   { title: 'Default trip locations', fields: [{ key: 'default_pickup_address', label: 'Default pickup address' }, { key: 'default_pickup_city', label: 'Pickup city' }, { key: 'default_dropoff_address', label: 'Default drop-off address' }, { key: 'default_dropoff_city', label: 'Drop-off city' }] },
@@ -21,7 +21,7 @@ const GROUPS: { title: string; fields: F[] }[] = [
   { title: 'Coverage & authorization', fields: [{ key: 'payer', label: 'Payer name' }, { key: 'medicaid_id', label: 'Medicaid ID' }, { key: 'medicaid_number', label: 'Medicaid number' }, { key: 'medicaid_plan', label: 'Medicaid plan' }, { key: 'authorization_number', label: 'Authorization number' }, { key: 'diagnosis_code', label: 'Diagnosis code' }] },
   { title: 'Notes', fields: [{ key: 'notes', label: 'Notes', type: 'textarea', max: 2000 }] },
 ];
-const KEYS = GROUPS.flatMap(g => g.fields.map(f => f.key));
+const KEYS = PATIENT_FIELD_GROUPS.flatMap(g => g.fields.map(f => f.key));
 
 function toPayload(form: Record<string, any>) {
   const out: Record<string, unknown> = {};
@@ -111,7 +111,7 @@ export function PatientManagement({ inlineRecord, onInlineDone, onViewTrips }: {
       {!privateOnly&&editing.id&&editing.workspace_id&&<PatientPeople patientId={editing.id} workspaceId={editing.workspace_id} initialLinks={editing.relationship_links??{contactIds:[],businessIds:[]}} initialPreparation={editing.family_update_preparation}/>}
       {!privateOnly && <LinkedPatientSelector value={editing.patient_workspace_id} onChange={id=>setEditing({...editing,patient_workspace_id:id})}/>}
       {!privateOnly&&editing.workspace_id&&<PreferredDriver workspaceId={editing.workspace_id} patientId={editing.id} service={editing.mobility==='wheelchair'?'wheelchair':editing.mobility==='stretcher'||editing.mobility==='gurney'?'stretcher':'ambulatory'} value={editing.preferred_driver_id??null} onChange={id=>setEditing({...editing,preferred_driver_id:id})}/>}
-      {GROUPS.map(g => <fieldset key={g.title} className="rounded-ds bg-ds-surface-muted p-4 sm:p-5"><legend className="ds-label text-ds-primary px-1">{g.title}</legend>
+      {PATIENT_FIELD_GROUPS.map(g => <fieldset key={g.title} className="rounded-ds bg-ds-surface-muted p-4 sm:p-5"><legend className="ds-label text-ds-primary px-1">{g.title}</legend>
         <div className="grid gap-4 sm:grid-cols-2">{g.fields.map(f => <div key={f.key} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}><DsField label={f.label}>{p => f.type === 'textarea'
           ? <DsTextarea {...p} maxLength={f.max ?? 500} value={editing[f.key] ?? ''} onChange={e => setEditing({ ...editing, [f.key]: e.target.value })} />
           : <DsInput {...p} type={f.type ?? 'text'} autoComplete="off" required={f.key === 'first_name' || f.key === 'last_name'} maxLength={f.max ?? 255} value={editing[f.key] ?? ''} onChange={e => setEditing({ ...editing, [f.key]: e.target.value })} />}</DsField></div>)}

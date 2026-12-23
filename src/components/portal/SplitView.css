@@ -118,3 +118,29 @@
 .psv-tabs button, .psv-inside button { flex: none; overflow: visible; }
 .psv-pick-row > :last-child:not(:first-child), .psv-profile > :last-child:not(:first-child) { flex: none; overflow: visible; }
 .psv-pick-row > .psv-pick-title { overflow: hidden; }
+
+/* Approved compact independent scroll surfaces, confined to split boards. */
+.psv-board .psv { grid-template-columns:minmax(280px,35%) minmax(0,1fr); align-items:start; }
+.psv-board .psv-side { position:sticky; top:0; align-self:start; border-right:1px solid var(--psv-line); }
+.psv-board .psv-list { max-height:clamp(180px,calc(100dvh - 354px),520px); overflow-y:auto; overscroll-behavior:contain; scrollbar-color:#a2bdcf #f3f7fa; }
+.psv-board .psv-detail { max-height:clamp(255px,calc(100dvh - 288px),650px); overflow:auto; overscroll-behavior:contain; align-self:start; padding:18px; border:0; }
+.psv-board .psv-pick { padding:13px 16px; }
+.psv-board .psv-pick:hover { background:#ddecfb; color:#113755; }
+.psv-board .psv-profile { padding:13px 16px; background:#edf4fb; }
+.psv-board .psv-tools,.psv-board .psv-foot { padding:10px 14px; }
+.psv-board .psv-foot { background:#fafcfe; }
+.psv-tooltip { position:fixed; z-index:9999; border-radius:6px; background:#102f50; color:white; padding:8px 12px; box-shadow:0 3px 12px #122b4633; max-width:min(380px,90vw); pointer-events:none; overflow-wrap:anywhere; }
+.psv-accepted { color:#106548; background:#e0f5ea; padding:4px 10px; border-radius:15px; }
+@media(max-width:760px){ .psv-board .psv {display:block;} .psv-board .psv-side{position:static;border-right:0;} .psv-board .psv-list{display:block;max-height:192px;overflow-y:auto;} .psv-board .psv-pick{min-width:0;max-width:100%;width:100%;} .psv-board .psv-detail{max-height:none;overflow:visible;border-top:1px solid var(--psv-line);} }
+
+.psv-messaging .portal-message-layout {grid-template-columns:minmax(280px,35%) minmax(0,1fr);align-items:start;gap:0;border:1px solid #d8e2ec;border-radius:10px;overflow:hidden;background:white;}
+.psv-messaging .portal-message-sidebar{border-right:1px solid #d8e2ec;}
+.psv-messaging .portal-message-sidebar > .overflow-y-auto{max-height:clamp(180px,calc(100dvh - 354px),520px);overscroll-behavior:contain;}
+.psv-messaging .portal-message-thread{max-height:clamp(255px,calc(100dvh - 288px),650px);overflow:auto;}
+@media(max-width:760px){.psv-messaging .portal-message-layout{display:block;}.psv-messaging .portal-message-thread{max-height:none;}.psv-messaging .portal-message-sidebar{border-right:0;}}
+.psv-profile > div {min-width:0;flex:1;}
+.psv-profile h2 {white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:760px){.psv-bar > .psv-grow{flex-basis:100%;}.psv-bar{gap:8px;}.psv-board .psv-title{white-space:normal;}.psv-profile{flex-wrap:wrap;}}
+@media(max-width:760px){.psv-messaging .portal-message-sidebar,.psv-messaging .portal-message-thread{display:block!important;}.psv-messaging .portal-message-thread{border-top:1px solid #d8e2ec;}}
+.psv-messaging {--psv-navy:#133457;--psv-line:#d8e2ec;--psv-blue:#1769a6;--psv-muted:#5c7389;}
+.psv-messaging .psv-tabs button[aria-selected="true"]{background:#133457;color:white;}

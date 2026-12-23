@@ -19,6 +19,8 @@ type Props<T> = {
 export function SplitView<T>({ label, rows, rowKey, item, detail, empty = 'No records match these filters.', initialKey = null, onSelect, listFooter }: Props<T>) {
   const [picked, setPicked] = useState<string | null>(initialKey);
   const list = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const disclose = (el: HTMLElement) => { if (el.scrollWidth <= el.clientWidth) return; const r = el.getBoundingClientRect(); setTip({ text: el.textContent ?? "", x: Math.max(8, Math.min(r.left, window.innerWidth - 390)), y: Math.max(8, r.top - 65) }); };
   const current = rows.find(r => rowKey(r) === picked) ?? rows[0];
   if (!current) return <div className="psv psv-empty" data-split-view><p className="ds-support">{empty}</p></div>;
   const currentKey = rowKey(current);
@@ -36,7 +38,7 @@ export function SplitView<T>({ label, rows, rowKey, item, detail, empty = 'No re
     list.current?.querySelectorAll<HTMLButtonElement>('.psv-pick')[to]?.focus();
   };
   return <div className="psv" data-split-view>
-    <div className="psv-side"><div ref={list} className="psv-list" role="group" aria-label={`${label} list`} onKeyDown={onKeyDown}>
+    <div className="psv-side"><div ref={list} onPointerOver={e => { const el = (e.target as HTMLElement).closest("small"); if (el) disclose(el); }} onPointerOut={() => setTip(null)} onScroll={() => setTip(null)} onFocus={e => { const el = (e.target as HTMLElement).querySelector("small"); if (el) disclose(el); }} onBlur={() => setTip(null)} className="psv-list" role="group" aria-label={`${label} list`} onKeyDown={onKeyDown}>
       {rows.map(row => { const key = rowKey(row), it = item(row); return <button type="button" key={key} className="psv-pick" data-split-pick={key} aria-current={key === currentKey ? 'true' : undefined} onClick={() => pick(row)}>
         <span className="psv-pick-row"><span className="psv-pick-title">{it.title}</span>{it.pill}</span>
         {it.sub != null && it.sub !== '' && <small>{it.sub}</small>}
@@ -44,6 +46,7 @@ export function SplitView<T>({ label, rows, rowKey, item, detail, empty = 'No re
       </button>; })}
     </div>{listFooter}</div>
     <div key={currentKey} className="psv-detail" role="region" aria-label={`${label} details`} data-split-detail={currentKey}>{detail(current)}</div>
+    {tip && <div role="tooltip" className="psv-tooltip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
   </div>;
 }
 

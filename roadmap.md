@@ -861,3 +861,17 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 - [ ] Membership checkout stays closed by the existing purchase-terms gate; Terms and payment policy text still say $20 and need a new approved version.
 - [ ] New Trip always charges the Provider column; Connections and Contractor totals show as a reference only (no automatic out-of-area choice, no automatic contractor payout fill).
 - [ ] Not exercised with a real signed-in provider: profile save, uploads and screening call, connection request/accept/remove, rate save on the hosted database.
+
+# Provider five-page repair (current request)
+- [x] Compact independently scrolling split boards, solid clipped-value tooltips, existing five-row paging.
+- [x] Network In progress combines direct and Marketplace activity; remove duplicate details and use explicit offered-leg acceptance labels.
+- [x] Connections visitor-safe logo/profile details and Settings sharing link; Messaging reuses the same Connections operations.
+- [x] Fleet Vehicles includes all vehicles; preserve full driver/vehicle forms and use individual driver pay instead of global W2 rates.
+- [x] People separated next-trip address fields, real original legs without displayed fares, contact management and fresh authorized record exports.
+- [ ] Exact pre-acceptance addresses, sibling completion/assignment statuses: require separately approved access projection; current privacy restrictions retained.
+- [ ] New adjustment fields/default inheritance beyond the existing individual driver pay model: needs saved schema/calculator design, not client-only controls.
+
+- [x] Focused verification: 52 tests across 8 suites passed; five populated pages tested at 1280 and 390, list/record downloads and Messaging Connections; original Medicaid/needs and Driver pay editors checked.
+- [ ] Hosted provider mutations (trip creation, assignments, notes, requests/messages) not exercised: current signed-in account has no usable provider workspace; no production rows were written.
+- [ ] Provider profile logos/vehicles live projection not exercised with a real connected provider; preview retains existing fixture identities.
+- [ ] Contractor relationships retain original specialized screen (no compact pager/export redesign); full authorized operations retained.

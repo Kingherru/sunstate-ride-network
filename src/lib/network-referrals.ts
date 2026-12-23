@@ -110,3 +110,16 @@ export function todaysReferredLegs(rows: ReferredLegRow[], today: string): Refer
   return rows.filter(r => r.leg_date === today && !r.retired_at && !seen.has(r.id) && seen.add(r.id))
     .sort((a, b) => String(a.start_time ?? '').localeCompare(String(b.start_time ?? '')));
 }
+
+/** Presentation grouping only; never grants eligibility or changes an offer's authoritative ID. */
+export function directPendingReferral(r: NetworkReferralRow): boolean {
+  return r.direction === 'received' && r.offer.referral_mode === 'directed' && !['accepted','completed','declined','expired','canceled','cancelled'].includes(r.offer.status);
+}
+export function inProgressReferral(r: NetworkReferralRow): boolean {
+  return !['completed','declined','expired','canceled','cancelled'].includes(r.status) && (r.direction === 'sent' || ['accepted','countered','revised'].includes(r.offer.status));
+}
+/** Sent summaries must use the exact representative offer's amount and selected leg identities, never aggregate distribution legs. */
+export function bindRepresentativeOffer(r: NetworkReferralRow): NetworkReferralRow {
+  const original = r.activity?.offers.find(o => o.id === r.offer.id);
+  return original ? { ...r, offer: { ...r.offer, amount_cents: original.amount_cents, referral_legs: original.referral_legs ?? [] } } : r;
+}

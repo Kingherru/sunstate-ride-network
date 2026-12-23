@@ -6,7 +6,8 @@ import { DsButton, DsCheckbox, DsField, DsInput, DsSelect, DsTextarea } from '@/
 import { getOwnProviderProfile, saveOwnProviderProfile, uploadProviderProfileImage, resetProviderProfileImage, uploadProviderIdentifierDocument } from '@/lib/provider-profile.functions';
 import { PROFILE_IMAGE_LIMIT, DEFAULT_VISIBILITY, HOURS_DAYS, PROFILE_SERVICES, PROFILE_SERVICE_KEYS, VEHICLE_KINDS, VEHICLE_KIND_KEYS, VISIBILITY_FIELDS, businessInitials, cleanZipList, profileInput, type HoursDays, type ProfileService, type VehicleKind, type Visibility } from '@/lib/provider-profile';
 import { usePortalPreview, usePortalQuery, previewBlocked } from './preview-data';
-import { useConnectionSharing } from './ContactSharing';
+import { useConnectionSharing, ShareSwitch } from './ContactSharing';
+import { getAccountConnections } from '@/lib/account-connections.functions';
 import { ProviderClassification } from './ProviderClassification';
 
 type Location = { city: string; state: string; zips: string; services: ProfileService[] };
@@ -28,6 +29,8 @@ export function SettingsProfile({ workspaceId, canManage }: { workspaceId: strin
   const get = useServerFn(getOwnProviderProfile), save = useServerFn(saveOwnProviderProfile), uploadImage = useServerFn(uploadProviderProfileImage), resetImage = useServerFn(resetProviderProfileImage), uploadDoc = useServerFn(uploadProviderIdentifierDocument);
   const q = usePortalQuery({ queryKey: ['provider-profile-own', workspaceId], queryFn: () => get({ data: { workspaceId } }), enabled: !preview.active });
   const sharing = useConnectionSharing(workspaceId, canManage);
+  const connectionGet = useServerFn(getAccountConnections);
+  const connections = usePortalQuery({ queryKey: ['account-connections', 'account', workspaceId], queryFn: () => connectionGet({ data: { workspaceId } }), enabled: !!workspaceId });
   const [form, setForm] = useState<Form>(EMPTY), [busy, setBusy] = useState<string | null>(null), [message, setMessage] = useState(''), [classify, setClassify] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null), bannerInput = useRef<HTMLInputElement>(null);
   const d = preview.active ? undefined : q.data;
@@ -112,8 +115,9 @@ export function SettingsProfile({ workspaceId, canManage }: { workspaceId: strin
           <div className="sv2-grid2 mt-2">{VISIBILITY_FIELDS.map(f => <DsCheckbox key={f.key} label={f.label} checked={form.visibility[f.key]} onChange={e => set('visibility', { ...form.visibility, [f.key]: e.target.checked })} />)}
             <DsCheckbox label="Phone" checked={sharing.data.defaultPhone} disabled={sharing.busy || sharing.loading} onChange={e => void sharing.setDefaults(sharing.data.defaultEmail, e.target.checked)} />
             <DsCheckbox label="Email" checked={sharing.data.defaultEmail} disabled={sharing.busy || sharing.loading} onChange={e => void sharing.setDefaults(e.target.checked, sharing.data.defaultPhone)} /></div>
-          <p className="ds-caption mt-2">Phone and Email save as soon as you change them and are shown only to accepted connections. They set the starting choice for new connections; each existing connection keeps the choice you made for it in Connections.</p></div>
+          <p className="ds-caption mt-2">Phone and Email save as soon as you change them and are shown only to accepted connections. They set the starting choice for new connections; each existing connection keeps its own choice, editable below.</p></div>
       </div>
+      <details className="sv2-sub"><summary className="ds-label">Sharing with existing connections</summary><div className="space-y-3 mt-3">{(connections.data?.connections ?? []).filter(c => c.active).map(c => {const other = c.workspace_a === workspaceId ? c.workspace_b : c.workspace_a, name = connections.data?.names.find(n => n.id === other)?.display_name ?? 'Connected business', choice = sharing.forConnection(c.id); return <section key={c.id} className="border-2 border-dotted border-ds-border rounded-ds p-3"><h3 className="ds-label">{name}</h3><ShareSwitch label={`Share my email with ${name}`} checked={choice.shareEmail} disabled={locked || sharing.busy || preview.active} onChange={v => void sharing.setConnection(c.id,v,choice.sharePhone)} /><ShareSwitch label={`Share my phone with ${name}`} checked={choice.sharePhone} disabled={locked || sharing.busy || preview.active} onChange={v => void sharing.setConnection(c.id,choice.shareEmail,v)} /></section>;})}{!connections.data?.connections?.some(c => c.active) && <p className="ds-support">No active connections.</p>}</div></details>
       <div className="sv2-sub space-y-2"><h3 className="ds-label text-ds-primary">Services Offered <span className="ds-caption font-normal">(click + or ×)</span></h3><Chips label="Services offered" value={form.services} disabled={locked} onChange={v => set('services', v)} /></div>
       <div className="sv2-grid2">
         <DsField label="Service ZIP Codes (comma separated)">{p => <DsInput {...p} value={form.serviceZips} onChange={e => set('serviceZips', e.target.value)} onBlur={() => { const c = cleanZipList(form.serviceZips); if (!c.invalid.length) set('serviceZips', c.zips.join(', ')); }} />}</DsField>

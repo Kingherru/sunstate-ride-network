@@ -1,4 +1,5 @@
 import { Link, useRouter, useRouteContext } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { AppointmentWaitRequest } from './AppointmentWaitRequest';
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from "react";
@@ -256,6 +257,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
   const [fundingReviewResult,setFundingReviewResult]=useState('');
   const preview = usePortalPreview();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const portal = context === "portal";
   const { access } = useRouteContext({ strict: false });
   const patientAccount = portal && (preview.active ? preview.accountType === 'private_pay_patient' : access?.primary?.type === 'private_pay');
@@ -493,6 +495,7 @@ function RequestRidePage({ context, service, initialDraft, allowProviderSelectio
         } catch { /* ignore — non-fatal */ }
         setDone({ id: res.id, mfnId: (res as any).mfnId ?? null, ...enrichedInfo } as any);
         toast.success('ownedOperation' in res && res.ownedOperation ? "Owned operational trip created. No Network offer was sent." : "Request received for review. Availability and acceptance are not guaranteed.");
+        await queryClient.invalidateQueries({ queryKey: ["provider-patient-itinerary"] });
         router.invalidate();
 
       } else {
