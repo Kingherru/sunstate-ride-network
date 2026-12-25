@@ -75,3 +75,31 @@ describe('todaysReferredLegs', () => {
     expect(todaysReferredLegs(rows, '2026-12-08').map(r => r.id)).toEqual(['2', '1']);
   });
 });
+
+import { bindRepresentativeOffer, closedReferral, directPendingReferral, inProgressReferral, networkReferralRows as rowsOf } from '../src/lib/network-referrals';
+describe('Network tabs keep every referral reachable', () => {
+  const offer = (o: Record<string, unknown>) => ({ id: 'o1', distribution_id: 'd1', pickup_date: '2027-01-02', pickup_time: '09:00', amount_cents: 5000, provider_workspace_id: 'w', ...o }) as never;
+  const leg = { id: 'l2', number: 2, legCount: 2 } as never;
+  it('keeps the offered legs on a sent referral whose offer row carries none', () => {
+    const activity = { id: 'd1', status: 'active', amount_cents: 4000, referral_legs: [leg], offers: [offer({ status: 'countered', amount_cents: 6000 })] } as never;
+    const [row] = rowsOf([], [activity]).map(bindRepresentativeOffer);
+    expect(row!.offer.referral_legs).toEqual([leg]);
+    expect(row!.offer.amount_cents).toBe(6000);
+    expect(inProgressReferral(row!)).toBe(true);
+  });
+  it('lists a pending broad-wave offer in progress and a direct one under Received', () => {
+    const [broad] = rowsOf([offer({ status: 'pending', referral_mode: 'broad' })], []);
+    const [direct] = rowsOf([offer({ status: 'pending', referral_mode: 'directed' })], []);
+    expect(directPendingReferral(broad!)).toBe(false);
+    expect(inProgressReferral(broad!)).toBe(true);
+    expect(directPendingReferral(direct!)).toBe(true);
+    expect(inProgressReferral(direct!)).toBe(false);
+  });
+  it('moves declined and expired referrals to History only', () => {
+    for (const status of ['declined', 'expired']) {
+      const [r] = rowsOf([offer({ status, referral_mode: 'directed' })], []);
+      expect(closedReferral(r!)).toBe(true);
+      expect(inProgressReferral(r!) || directPendingReferral(r!)).toBe(false);
+    }
+  });
+});

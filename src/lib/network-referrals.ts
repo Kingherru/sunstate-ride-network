@@ -115,11 +115,18 @@ export function todaysReferredLegs(rows: ReferredLegRow[], today: string): Refer
 export function directPendingReferral(r: NetworkReferralRow): boolean {
   return r.direction === 'received' && r.offer.referral_mode === 'directed' && !['accepted','completed','declined','expired','canceled','cancelled'].includes(r.offer.status);
 }
+const CLOSED = ['declined','expired','canceled','cancelled'];
+/** Everything still open that is not a direct pending referral, so a broad-wave offer awaiting a reply stays reachable. */
 export function inProgressReferral(r: NetworkReferralRow): boolean {
-  return !['completed','declined','expired','canceled','cancelled'].includes(r.status) && (r.direction === 'sent' || ['accepted','countered','revised'].includes(r.offer.status));
+  return !['completed', ...CLOSED].includes(r.status) && (r.direction === 'sent' || ['accepted','countered','revised'].includes(r.offer.status) || !directPendingReferral(r));
 }
-/** Sent summaries must use the exact representative offer's amount and selected leg identities, never aggregate distribution legs. */
+/** Declined, expired and canceled referrals stay listed in History. */
+export function closedReferral(r: NetworkReferralRow): boolean {
+  return CLOSED.includes(r.status);
+}
+/** Sent summaries use the exact representative offer's amount; offered legs belong to the distribution, so its selected legs are kept when the offer row carries none. */
 export function bindRepresentativeOffer(r: NetworkReferralRow): NetworkReferralRow {
   const original = r.activity?.offers.find(o => o.id === r.offer.id);
-  return original ? { ...r, offer: { ...r.offer, amount_cents: original.amount_cents, referral_legs: original.referral_legs ?? [] } } : r;
+  const legs = original?.referral_legs ?? r.offer.referral_legs;
+  return original ? { ...r, offer: { ...r.offer, amount_cents: original.amount_cents, ...(legs ? { referral_legs: legs } : {}) } } : r;
 }

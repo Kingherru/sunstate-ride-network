@@ -8,7 +8,7 @@ import { SplitBoard, SplitHead, SplitRoute, SplitFacts, SplitGroup, type CsvRows
 import type { ExportColumn } from '@/lib/table-export';
 import { usePortalPreview, usePortalQuery } from './preview-data';
 import { listReferredLegs } from '@/lib/schedule-legs.functions';
-import { completedReferrals, networkReferralRows, bindRepresentativeOffer, directPendingReferral, inProgressReferral, tripTypeLabel, type NetworkReferralRow } from '@/lib/network-referrals';
+import { completedReferrals, networkReferralRows, bindRepresentativeOffer, directPendingReferral, inProgressReferral, closedReferral, tripTypeLabel, type NetworkReferralRow } from '@/lib/network-referrals';
 import { listNetworkOffers, listNetworkActivity, type NetworkOffer, type NetworkActivity } from '@/lib/trip-network.functions';
 import { getNetworkActivityCounts, markNetworkViewRead } from '@/lib/network-access.functions';
 import { OfferResponse, BusinessDirectoryLink } from './TripNetwork';
@@ -55,7 +55,7 @@ export function NetworkBoard({ tab, onTab, onListing }: { tab: NetworkTab; onTab
   const sets: Record<NetworkTab, Row[]> = {
     received: all.filter(directPendingReferral).map(r => ({ key: r.key, r })),
     sent: [...all.filter(inProgressReferral).map(r => ({ key: r.key, r })), ...[...(marketActivity.data?.sent ?? []), ...(marketActivity.data?.received ?? [])].filter(l => ['open','awarded_you'].includes(l.state)).filter((l,i,a) => a.findIndex(v => v.id === l.id) === i).map(l => ({ key: `activity:${l.id}`, l, mine: l.role === 'poster' }))],
-    marketplace: open.map(l => ({ key: `mkt:${l.id}`, l })), postings: (feed?.mine ?? []).map(l => ({ key: `mine:${l.id}`, l, mine: true })), history: [...history, ...[...(marketActivity.data?.sent ?? []), ...(marketActivity.data?.received ?? [])].filter(l => !['open','awarded_you'].includes(l.state)).filter((l,i,a) => a.findIndex(v => v.id === l.id) === i).map(l => ({ key: `history:${l.id}`, l, mine: l.role === 'poster' }))],
+    marketplace: open.map(l => ({ key: `mkt:${l.id}`, l })), postings: (feed?.mine ?? []).map(l => ({ key: `mine:${l.id}`, l, mine: true })), history: [...history, ...all.filter(closedReferral).map(r => ({ key: `closed:${r.key}`, r })), ...[...(marketActivity.data?.sent ?? []), ...(marketActivity.data?.received ?? [])].filter(l => !['open','awarded_you'].includes(l.state)).filter((l,i,a) => a.findIndex(v => v.id === l.id) === i).map(l => ({ key: `history:${l.id}`, l, mine: l.role === 'poster' }))],
   };
   const readView = tab === 'sent' ? 'activity' : 'offers', unread = (counts.data as Record<string, number> | undefined)?.[readView];
   const n = Number(radius), radiusValid = Number.isInteger(n) && n >= 1 && n <= 200;
@@ -97,8 +97,8 @@ export function NetworkBoard({ tab, onTab, onListing }: { tab: NetworkTab; onTab
       tab={tab} onTab={t => onTab(t as NetworkTab)} rows={sets[tab]} rowKey={x => x.key} item={item} detail={detail} onSelect={x => setTouched(x.key)}
       searchPlaceholder="Search provider, city or trip ID" searchText={x => [who(x), tripId(x), status(x), ...(x.l ? x.l.legs.flatMap(g => [g.pickupArea, g.dropoffArea]) : [x.r!.offer.pickup_area, x.r!.offer.destination_area])].join(' ')}
       filterLabel={tab === 'marketplace' || tab === 'postings' ? 'All trip types' : 'All statuses'} filterOf={x => x.l ? words(x.l.tripType) : status(x)}
-      note={tab === 'marketplace' ? `Within ${feed?.radiusMiles ?? '—'} miles of your base` : tab === 'history' ? 'Completed referrals' : tab === 'postings' ? 'Your open postings' : 'One row per referral'}
-      empty={marketNote || (tab === 'marketplace' ? 'No open Marketplace trips within your radius right now.' : tab === 'postings' ? 'You have no open Marketplace postings.' : tab === 'history' ? 'No completed referrals yet.' : `No referrals ${tab} yet.`)}
+      note={tab === 'marketplace' ? `Within ${feed?.radiusMiles ?? '—'} miles of your base` : tab === 'history' ? 'Completed and closed referrals' : tab === 'postings' ? 'Your open postings' : 'One row per referral'}
+      empty={marketNote || (tab === 'marketplace' ? 'No open Marketplace trips within your radius right now.' : tab === 'postings' ? 'You have no open Marketplace postings.' : tab === 'history' ? 'No completed or closed referrals yet.' : `No referrals ${tab} yet.`)}
       body={loading ? <p role="status" className="ds-support">Loading…</p> : offers.error && acts.error && tab !== 'marketplace' && tab !== 'postings' ? <p role="alert" className="ds-support text-ds-error">Referrals couldn't load.</p> : (tab === 'marketplace' || tab === 'postings') && m.error ? <p role="alert" className="ds-support text-ds-error">Marketplace trips couldn't load. This list keeps trying on its own.</p> : undefined}
       csv={{ file: 'network', columns, record }} />
   </div>;
