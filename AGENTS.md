@@ -44,3 +44,4 @@
 - Master previews retain draft IDs and use removable fixtures; writes disabled. Why: no live mutations.
 
 - Schedule: see src/lib/AGENTS.md.
+- Driver phone app lives in `expo/` and reaches data only through driver-scoped operations in `src/routes/api/public/driver/*` (generated client `expo/lib/api.gen.ts`); operations call the existing `my_driver_*`/locked driver RPCs as the caller and omit provider name, trip source and payout estimates. Screens read sign-in only from `expo/lib/driver-session.ts`. Why: assigned-driver access stays server-enforced and one seam swaps in the account client.

@@ -9,6 +9,7 @@ import { loadEnv } from 'vite';
 import type { ConfigEnv } from 'vite';
 import path from 'node:path';
 import { mcpPlugin } from '@lovable.dev/mcp-js/stacks/tanstack/vite';
+import { apiContractPlugin } from './scripts/api-contract';
 
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
@@ -18,7 +19,7 @@ export default (env: ConfigEnv) => {
   return defineConfig({
     vite: {
       ssr: { noExternal: ['rrule'] },
-      plugins: [mcpPlugin()],
+      plugins: [mcpPlugin(), apiContractPlugin()],
       resolve: { alias: {
         'entities/lib/decode.js': path.resolve(process.cwd(), 'node_modules/entities/lib/decode.js'),
         'entities/lib/encode.js': path.resolve(process.cwd(), 'node_modules/entities/lib/encode.js'),

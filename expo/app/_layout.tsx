@@ -1,4 +1,5 @@
 // Gesture handler must load before navigation modules (Expo Router requirement).
+import { LovableApiGate } from "../components/lovable-api-gate";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
 import Constants from "expo-constants";
@@ -85,7 +86,8 @@ export default function RootLayout() {
                 <ReduceMotionSync />
                 <OSBridge />
                 <StatusBar style="auto" />
-                <ExpandHost>
+                <LovableApiGate>
+              <ExpandHost>
                   <Stack
                     screenOptions={{
                       headerShown: false,
@@ -93,6 +95,7 @@ export default function RootLayout() {
                     }}
                   />
                 </ExpandHost>
+              </LovableApiGate>
                 <ToastHost />
               </ThemeProvider>
             </LovableSimulatorGuard>

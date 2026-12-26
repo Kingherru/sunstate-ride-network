@@ -875,3 +875,7 @@ Historical evidence and blockers remain below; unfinished shared commerce is ret
 - [ ] Hosted provider mutations (trip creation, assignments, notes, requests/messages) not exercised: current signed-in account has no usable provider workspace; no production rows were written.
 - [ ] Provider profile logos/vehicles live projection not exercised with a real connected provider; preview retains existing fixture identities.
 - [ ] Contractor relationships retain original specialized screen (no compact pager/export redesign); full authorized operations retained.
+
+## Driver phone app (expo/)
+- [ ] Connect sign-in: once `expo/integrations/supabase/client.ts` exists, run the supabase-auth-expo install and point `expo/lib/driver-session.ts` at it (waits on the next message; the account client is generated at the start of a run).
+- [ ] Needs new secure backend support before building: driver-recorded pickup/drop-off times, per-leg completion, signature, cancel remaining legs with reason, W-2/W-9 acknowledge, editable wait, clock in/lunch, rider Text/Call, edit home base from the phone.

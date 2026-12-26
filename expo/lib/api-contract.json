@@ -1,0 +1,657 @@
+{
+  "apiVersion": 1,
+  "unknownEnumValue": "__unknown__",
+  "operations": [
+    {
+      "name": "getDriverAccount",
+      "method": "GET",
+      "path": "/api/public/driver/account",
+      "file": "src/routes/api/public/driver/account.ts",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clock": {
+            "type": "string"
+          },
+          "home": {
+            "type": "object",
+            "properties": {
+              "street": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "zip": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "street",
+              "city",
+              "state",
+              "zip"
+            ],
+            "additionalProperties": false
+          },
+          "payroll": {
+            "type": "boolean"
+          },
+          "earnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "completedAt": {
+                  "type": "string"
+                },
+                "cents": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "date",
+                "completedAt",
+                "cents"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "phone",
+          "email",
+          "clock",
+          "home",
+          "payroll",
+          "earnings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getDriverConversation",
+      "method": "GET",
+      "path": "/api/public/driver/messages/$id",
+      "file": "src/routes/api/public/driver/messages.$id.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "canSend": {
+            "type": "boolean"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "mine",
+                "body",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "canSend",
+          "messages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listDriverConversations",
+      "method": "GET",
+      "path": "/api/public/driver/messages",
+      "file": "src/routes/api/public/driver/messages.ts",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lastMessage": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unread": {
+                  "type": "number"
+                },
+                "canSend": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "lastMessage",
+                "lastAt",
+                "unread",
+                "canSend"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "conversations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listDriverSchedule",
+      "method": "GET",
+      "path": "/api/public/driver/schedule",
+      "file": "src/routes/api/public/driver/schedule.ts",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "weekStart": {
+            "type": "string"
+          },
+          "weekEnd": {
+            "type": "string"
+          },
+          "clock": {
+            "type": "string"
+          },
+          "payroll": {
+            "type": "boolean"
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "tripId": {
+                  "type": "string"
+                },
+                "legKey": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "completedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rider": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pickup": {
+                  "type": "object",
+                  "properties": {
+                    "street": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "city": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "zip": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "accessCode": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "street",
+                    "unit",
+                    "city",
+                    "state",
+                    "zip",
+                    "accessCode"
+                  ],
+                  "additionalProperties": false
+                },
+                "dropoff": {
+                  "type": "object",
+                  "properties": {
+                    "street": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "city": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "zip": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "accessCode": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "street",
+                    "unit",
+                    "city",
+                    "state",
+                    "zip",
+                    "accessCode"
+                  ],
+                  "additionalProperties": false
+                },
+                "offerId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "responseRequired": {
+                  "type": "boolean"
+                },
+                "responseStatus": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "waitMinutes": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "tripId",
+                "legKey",
+                "date",
+                "start",
+                "end",
+                "status",
+                "completedAt",
+                "rider",
+                "pickup",
+                "dropoff",
+                "offerId",
+                "responseRequired",
+                "responseStatus",
+                "waitMinutes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "today",
+          "weekStart",
+          "weekEnd",
+          "clock",
+          "payroll",
+          "legs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "respondToDriverLeg",
+      "method": "POST",
+      "path": "/api/public/driver/schedule",
+      "file": "src/routes/api/public/driver/schedule.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "offerId",
+          "accept"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sendDriverMessage",
+      "method": "POST",
+      "path": "/api/public/driver/messages/$id",
+      "file": "src/routes/api/public/driver/messages.$id.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "clientId"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "sources": {
+    "expo/lib/lovable-api-version.ts": "sha256:bbc28bb4d07a1e7199dd69f190bbfaac8cdd318c897aebaf1647153f5536ce16",
+    "src/integrations/supabase/client.server.ts": "sha256:ebf9b89460a79ca8ea7f93d895b7d5746324ef1e685080448b98e6d493f72718",
+    "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
+    "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
+    "src/lib/driver-messaging.server.ts": "sha256:8698c85b96132b02780ddc5f4a252fdad3c6ef80d2ed1886440878908d94135e",
+    "src/lib/driver-portal.ts": "sha256:485f5ecaffbba2acd13dc0e20386c8f926db2db07500d07a95b1a3981ccb97d1",
+    "src/lib/duet.server.ts": "sha256:f00040345685b4067ef7a923b1dacf4bbce1e57c4cc7c67b1c72480e0e452af9",
+    "src/lib/finance/notify.server.ts": "sha256:dec749279568e9b3bda273b460d2e3b2ad2223b1173fd388fd98656cdb2072f3",
+    "src/lib/integrations/duetride.ts": "sha256:80b9f8a4c97f503872648a3b849275541613de31c089a3df612898951c28ef07",
+    "src/lib/membership-evidence.server.ts": "sha256:ca3275a4d333f11dd67b83c9f026f6b48bedcc5af116017b025cec334f92771d",
+    "src/lib/membership-pricing.ts": "sha256:bb99b0db190cb573b03608e04c7bce625960554d96e1ef0c5200a38cc2580296",
+    "src/lib/network-payments.server.ts": "sha256:aa3400a219ff0f85f42ca68d03365e4b12e9c7c042add0ad53051801cf8ae818",
+    "src/lib/payout-activation.server.ts": "sha256:f0f20ceda87686a8098e052bdb06e8735679bd659e60c953907704882c5a65b4",
+    "src/lib/payout-activation.ts": "sha256:7e7152ca89716c7a1d11bb5636c846ca73aa8c26c2deb18c5c34e505a5c1e630",
+    "src/lib/payouts.server.ts": "sha256:0a7dd684b7c3ff4634e6f2b4e5c8a1626f4f79daca2900f94c3383e87a277776",
+    "src/lib/provider-api.server.ts": "sha256:dffd50b82db87777e92e43b36d54dc71e0886ac4b8b291e50da39fa55c760125",
+    "src/lib/sandbox-reconciliation.server.ts": "sha256:cc21b2685a45791b560f2f84ed54a811d3179a14614ca4a684c5eb7e08cb7a50",
+    "src/lib/stripe.server.ts": "sha256:bfca8f0e2d44956463b1a3c35270b4775355c3569769142aa4abff3c58f9b006",
+    "src/lib/verification-evidence.server.ts": "sha256:ad468fabd227a50e028606e8d558d917bea65311d3bcdd8b0c322765a975693b",
+    "src/routes/api/public/driver/account.ts": "sha256:c64aee962d5495d3740b48d00d38486b4a98ff131ecb7be43f5525f2a234d36b",
+    "src/routes/api/public/driver/messages.$id.ts": "sha256:6b79181e1179b34a129690966126e09d5dbf409d856d6d014bdfe8dabb684b90",
+    "src/routes/api/public/driver/messages.ts": "sha256:7d1b83031256f68528e6d6aacf07e1a5fc95c53b442d71c77b2acb2c81db91e0",
+    "src/routes/api/public/driver/schedule.ts": "sha256:2207f8f9d46068f9d2e4391e76f79cc0fa82606eb68d18c1844b3f3c7c4fe205",
+    "src/routes/api/public/hooks/fin-cashout-tick.ts": "sha256:a6ed43fc87d9bd721042ffc45e51928bb1d7f2a94997ce93d7daa4b97d49a447",
+    "src/routes/api/public/hooks/fin-release-tick.ts": "sha256:f96810545724bba6f04560af9545b34abb94d0ba5e6e89153641460e68392cd3",
+    "src/routes/api/public/hooks/release-eligible-payouts.ts": "sha256:b691cfdf103bf790bc905190bfdc77ae5ce9ab76f390343fa4d984118449c03b",
+    "src/routes/api/public/integrations/duet.events.$event.ts": "sha256:08c6d8ae362f4ea0d720027a5930371055e737637bb98305f2ea379b01b5a601",
+    "src/routes/api/public/integrations/hibambi.webhook.ts": "sha256:267379397da9b6d0ccba23a8c68db51ba714917f8274b564c334893ce2d78efe",
+    "src/routes/api/public/integrations/routegenie.webhook.ts": "sha256:adab791a72513742bfbb8efaaaf933a1731f3b6b9639b39c32d6c19030001cea",
+    "src/routes/api/public/payments/connect-webhook.ts": "sha256:4e63d341fbe407237dff79f110213ccb662253e5bf91beadaaac71cd35eaa700",
+    "src/routes/api/public/payments/webhook.ts": "sha256:b396aa06c088955de11407c0dfd39240769bbe4080fafc733234230e211bd6f1",
+    "src/routes/api/public/provider/v1/exports/trips.ts": "sha256:51307e20f90181f13cd63210ee89b0b076090f94978a2faaaad771921f06678c",
+    "src/routes/api/public/provider/v1/schedule.ts": "sha256:70e0fb8de591dd3e2f5c1845c2e117d620d9b789aa46b3c40d54198b5a9626fc",
+    "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b",
+    "src/routes/api/public/webhooks/dispatch.ts": "sha256:050ed7668867a8c2a3a9a899d9a033939d5089a865c6603937cd3899d84971d6"
+  }
+}

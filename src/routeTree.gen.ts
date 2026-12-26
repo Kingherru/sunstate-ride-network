@@ -98,6 +98,7 @@ import { Route as AuthenticatedPortalTrainingRouteImport } from './routes/_authe
 import { Route as AuthenticatedPortalTripsRouteImport } from './routes/_authenticated/portal.trips'
 import { Route as AuthenticatedPortalUploadCsvRouteImport } from './routes/_authenticated/portal.upload-csv'
 import { Route as AuthenticatedPortalVehiclesRouteImport } from './routes/_authenticated/portal.vehicles'
+import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 import { Route as EmbedRequestARideTokenRouteImport } from './routes/embed.request-a-ride.$token'
 import { Route as FloridaCoverageRegionIndexRouteImport } from './routes/florida-coverage.$region.index'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
@@ -111,6 +112,9 @@ import { Route as AuthenticatedPortalProviderProviderIdRouteImport } from './rou
 import { Route as AuthenticatedPortalRequestsIndexRouteImport } from './routes/_authenticated/portal.requests.index'
 import { Route as AuthenticatedPortalRequestsIdRouteImport } from './routes/_authenticated/portal.requests.$id'
 import { Route as AuthenticatedPortalRequestsNewRouteImport } from './routes/_authenticated/portal.requests.new'
+import { Route as ApiPublicDriverAccountRouteImport } from './routes/api/public/driver/account'
+import { Route as ApiPublicDriverMessagesRouteImport } from './routes/api/public/driver/messages'
+import { Route as ApiPublicDriverScheduleRouteImport } from './routes/api/public/driver/schedule'
 import { Route as ApiPublicHooksFinCashoutTickRouteImport } from './routes/api/public/hooks/fin-cashout-tick'
 import { Route as ApiPublicHooksFinReleaseTickRouteImport } from './routes/api/public/hooks/fin-release-tick'
 import { Route as ApiPublicHooksReleaseEligiblePayoutsRouteImport } from './routes/api/public/hooks/release-eligible-payouts'
@@ -122,6 +126,7 @@ import { Route as FloridaCoverageRegionCountyCityRouteImport } from './routes/fl
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as ApiPublicDriverMessagesIdRouteImport } from './routes/api/public/driver/messages.$id'
 import { Route as ApiPublicIntegrationsHibambiWebhookRouteImport } from './routes/api/public/integrations/hibambi.webhook'
 import { Route as ApiPublicIntegrationsRoutegenieWebhookRouteImport } from './routes/api/public/integrations/routegenie.webhook'
 import { Route as ApiPublicProviderV1ScheduleRouteImport } from './routes/api/public/provider/v1/schedule'
@@ -613,6 +618,11 @@ const AuthenticatedPortalVehiclesRoute =
     path: '/vehicles',
     getParentRoute: () => AuthenticatedPortalRoute,
   } as any)
+const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
+  id: '/api/public/version',
+  path: '/api/public/version',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmbedRequestARideTokenRoute = EmbedRequestARideTokenRouteImport.update({
   id: '/embed/request-a-ride/$token',
   path: '/embed/request-a-ride/$token',
@@ -689,6 +699,21 @@ const AuthenticatedPortalRequestsNewRoute =
     path: '/requests/new',
     getParentRoute: () => AuthenticatedPortalRoute,
   } as any)
+const ApiPublicDriverAccountRoute = ApiPublicDriverAccountRouteImport.update({
+  id: '/api/public/driver/account',
+  path: '/api/public/driver/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverMessagesRoute = ApiPublicDriverMessagesRouteImport.update({
+  id: '/api/public/driver/messages',
+  path: '/api/public/driver/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverScheduleRoute = ApiPublicDriverScheduleRouteImport.update({
+  id: '/api/public/driver/schedule',
+  path: '/api/public/driver/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksFinCashoutTickRoute =
   ApiPublicHooksFinCashoutTickRouteImport.update({
     id: '/api/public/hooks/fin-cashout-tick',
@@ -752,6 +777,12 @@ const LovableEmailTransactionalPreviewRoute =
     id: '/lovable/email/transactional/preview',
     path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicDriverMessagesIdRoute =
+  ApiPublicDriverMessagesIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => ApiPublicDriverMessagesRoute,
   } as any)
 const ApiPublicIntegrationsHibambiWebhookRoute =
   ApiPublicIntegrationsHibambiWebhookRouteImport.update({
@@ -870,6 +901,7 @@ export interface FileRoutesByFullPath {
   '/portal/trips': typeof AuthenticatedPortalTripsRoute
   '/portal/upload-csv': typeof AuthenticatedPortalUploadCsvRoute
   '/portal/vehicles': typeof AuthenticatedPortalVehiclesRoute
+  '/api/public/version': typeof ApiPublicVersionRoute
   '/embed/request-a-ride/$token': typeof EmbedRequestARideTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
@@ -884,6 +916,9 @@ export interface FileRoutesByFullPath {
   '/portal/provider/$providerId': typeof AuthenticatedPortalProviderProviderIdRoute
   '/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
+  '/api/public/driver/account': typeof ApiPublicDriverAccountRoute
+  '/api/public/driver/messages': typeof ApiPublicDriverMessagesRouteWithChildren
+  '/api/public/driver/schedule': typeof ApiPublicDriverScheduleRoute
   '/api/public/hooks/fin-cashout-tick': typeof ApiPublicHooksFinCashoutTickRoute
   '/api/public/hooks/fin-release-tick': typeof ApiPublicHooksFinReleaseTickRoute
   '/api/public/hooks/release-eligible-payouts': typeof ApiPublicHooksReleaseEligiblePayoutsRoute
@@ -897,6 +932,7 @@ export interface FileRoutesByFullPath {
   '/admin/requests/': typeof AuthenticatedAdminRequestsIndexRoute
   '/portal/requests/': typeof AuthenticatedPortalRequestsIndexRoute
   '/florida-coverage/$region/$county/': typeof FloridaCoverageRegionCountyIndexRoute
+  '/api/public/driver/messages/$id': typeof ApiPublicDriverMessagesIdRoute
   '/api/public/integrations/hibambi/webhook': typeof ApiPublicIntegrationsHibambiWebhookRoute
   '/api/public/integrations/routegenie/webhook': typeof ApiPublicIntegrationsRoutegenieWebhookRoute
   '/api/public/provider/v1/schedule': typeof ApiPublicProviderV1ScheduleRoute
@@ -985,6 +1021,7 @@ export interface FileRoutesByTo {
   '/portal/trips': typeof AuthenticatedPortalTripsRoute
   '/portal/upload-csv': typeof AuthenticatedPortalUploadCsvRoute
   '/portal/vehicles': typeof AuthenticatedPortalVehiclesRoute
+  '/api/public/version': typeof ApiPublicVersionRoute
   '/embed/request-a-ride/$token': typeof EmbedRequestARideTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
@@ -999,6 +1036,9 @@ export interface FileRoutesByTo {
   '/portal/provider/$providerId': typeof AuthenticatedPortalProviderProviderIdRoute
   '/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
+  '/api/public/driver/account': typeof ApiPublicDriverAccountRoute
+  '/api/public/driver/messages': typeof ApiPublicDriverMessagesRouteWithChildren
+  '/api/public/driver/schedule': typeof ApiPublicDriverScheduleRoute
   '/api/public/hooks/fin-cashout-tick': typeof ApiPublicHooksFinCashoutTickRoute
   '/api/public/hooks/fin-release-tick': typeof ApiPublicHooksFinReleaseTickRoute
   '/api/public/hooks/release-eligible-payouts': typeof ApiPublicHooksReleaseEligiblePayoutsRoute
@@ -1012,6 +1052,7 @@ export interface FileRoutesByTo {
   '/admin/requests': typeof AuthenticatedAdminRequestsIndexRoute
   '/portal/requests': typeof AuthenticatedPortalRequestsIndexRoute
   '/florida-coverage/$region/$county': typeof FloridaCoverageRegionCountyIndexRoute
+  '/api/public/driver/messages/$id': typeof ApiPublicDriverMessagesIdRoute
   '/api/public/integrations/hibambi/webhook': typeof ApiPublicIntegrationsHibambiWebhookRoute
   '/api/public/integrations/routegenie/webhook': typeof ApiPublicIntegrationsRoutegenieWebhookRoute
   '/api/public/provider/v1/schedule': typeof ApiPublicProviderV1ScheduleRoute
@@ -1106,6 +1147,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/trips': typeof AuthenticatedPortalTripsRoute
   '/_authenticated/portal/upload-csv': typeof AuthenticatedPortalUploadCsvRoute
   '/_authenticated/portal/vehicles': typeof AuthenticatedPortalVehiclesRoute
+  '/api/public/version': typeof ApiPublicVersionRoute
   '/embed/request-a-ride/$token': typeof EmbedRequestARideTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
@@ -1120,6 +1162,9 @@ export interface FileRoutesById {
   '/_authenticated/portal/provider/$providerId': typeof AuthenticatedPortalProviderProviderIdRoute
   '/_authenticated/portal/requests/$id': typeof AuthenticatedPortalRequestsIdRoute
   '/_authenticated/portal/requests/new': typeof AuthenticatedPortalRequestsNewRoute
+  '/api/public/driver/account': typeof ApiPublicDriverAccountRoute
+  '/api/public/driver/messages': typeof ApiPublicDriverMessagesRouteWithChildren
+  '/api/public/driver/schedule': typeof ApiPublicDriverScheduleRoute
   '/api/public/hooks/fin-cashout-tick': typeof ApiPublicHooksFinCashoutTickRoute
   '/api/public/hooks/fin-release-tick': typeof ApiPublicHooksFinReleaseTickRoute
   '/api/public/hooks/release-eligible-payouts': typeof ApiPublicHooksReleaseEligiblePayoutsRoute
@@ -1133,6 +1178,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/requests/': typeof AuthenticatedAdminRequestsIndexRoute
   '/_authenticated/portal/requests/': typeof AuthenticatedPortalRequestsIndexRoute
   '/florida-coverage/$region/$county/': typeof FloridaCoverageRegionCountyIndexRoute
+  '/api/public/driver/messages/$id': typeof ApiPublicDriverMessagesIdRoute
   '/api/public/integrations/hibambi/webhook': typeof ApiPublicIntegrationsHibambiWebhookRoute
   '/api/public/integrations/routegenie/webhook': typeof ApiPublicIntegrationsRoutegenieWebhookRoute
   '/api/public/provider/v1/schedule': typeof ApiPublicProviderV1ScheduleRoute
@@ -1227,6 +1273,7 @@ export interface FileRouteTypes {
     | '/portal/trips'
     | '/portal/upload-csv'
     | '/portal/vehicles'
+    | '/api/public/version'
     | '/embed/request-a-ride/$token'
     | '/lovable/email/events'
     | '/admin/'
@@ -1241,6 +1288,9 @@ export interface FileRouteTypes {
     | '/portal/provider/$providerId'
     | '/portal/requests/$id'
     | '/portal/requests/new'
+    | '/api/public/driver/account'
+    | '/api/public/driver/messages'
+    | '/api/public/driver/schedule'
     | '/api/public/hooks/fin-cashout-tick'
     | '/api/public/hooks/fin-release-tick'
     | '/api/public/hooks/release-eligible-payouts'
@@ -1254,6 +1304,7 @@ export interface FileRouteTypes {
     | '/admin/requests/'
     | '/portal/requests/'
     | '/florida-coverage/$region/$county/'
+    | '/api/public/driver/messages/$id'
     | '/api/public/integrations/hibambi/webhook'
     | '/api/public/integrations/routegenie/webhook'
     | '/api/public/provider/v1/schedule'
@@ -1342,6 +1393,7 @@ export interface FileRouteTypes {
     | '/portal/trips'
     | '/portal/upload-csv'
     | '/portal/vehicles'
+    | '/api/public/version'
     | '/embed/request-a-ride/$token'
     | '/lovable/email/events'
     | '/admin'
@@ -1356,6 +1408,9 @@ export interface FileRouteTypes {
     | '/portal/provider/$providerId'
     | '/portal/requests/$id'
     | '/portal/requests/new'
+    | '/api/public/driver/account'
+    | '/api/public/driver/messages'
+    | '/api/public/driver/schedule'
     | '/api/public/hooks/fin-cashout-tick'
     | '/api/public/hooks/fin-release-tick'
     | '/api/public/hooks/release-eligible-payouts'
@@ -1369,6 +1424,7 @@ export interface FileRouteTypes {
     | '/admin/requests'
     | '/portal/requests'
     | '/florida-coverage/$region/$county'
+    | '/api/public/driver/messages/$id'
     | '/api/public/integrations/hibambi/webhook'
     | '/api/public/integrations/routegenie/webhook'
     | '/api/public/provider/v1/schedule'
@@ -1462,6 +1518,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/trips'
     | '/_authenticated/portal/upload-csv'
     | '/_authenticated/portal/vehicles'
+    | '/api/public/version'
     | '/embed/request-a-ride/$token'
     | '/lovable/email/events'
     | '/_authenticated/admin/'
@@ -1476,6 +1533,9 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/provider/$providerId'
     | '/_authenticated/portal/requests/$id'
     | '/_authenticated/portal/requests/new'
+    | '/api/public/driver/account'
+    | '/api/public/driver/messages'
+    | '/api/public/driver/schedule'
     | '/api/public/hooks/fin-cashout-tick'
     | '/api/public/hooks/fin-release-tick'
     | '/api/public/hooks/release-eligible-payouts'
@@ -1489,6 +1549,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/requests/'
     | '/_authenticated/portal/requests/'
     | '/florida-coverage/$region/$county/'
+    | '/api/public/driver/messages/$id'
     | '/api/public/integrations/hibambi/webhook'
     | '/api/public/integrations/routegenie/webhook'
     | '/api/public/provider/v1/schedule'
@@ -1536,9 +1597,13 @@ export interface RootRouteChildren {
   ResourcesIndexRoute: typeof ResourcesIndexRoute
   ServicesIndexRoute: typeof ServicesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   EmbedRequestARideTokenRoute: typeof EmbedRequestARideTokenRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   FloridaCoverageRegionIndexRoute: typeof FloridaCoverageRegionIndexRoute
+  ApiPublicDriverAccountRoute: typeof ApiPublicDriverAccountRoute
+  ApiPublicDriverMessagesRoute: typeof ApiPublicDriverMessagesRouteWithChildren
+  ApiPublicDriverScheduleRoute: typeof ApiPublicDriverScheduleRoute
   ApiPublicHooksFinCashoutTickRoute: typeof ApiPublicHooksFinCashoutTickRoute
   ApiPublicHooksFinReleaseTickRoute: typeof ApiPublicHooksFinReleaseTickRoute
   ApiPublicHooksReleaseEligiblePayoutsRoute: typeof ApiPublicHooksReleaseEligiblePayoutsRoute
@@ -2182,6 +2247,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalVehiclesRouteImport
       parentRoute: typeof AuthenticatedPortalRoute
     }
+    '/api/public/version': {
+      id: '/api/public/version'
+      path: '/api/public/version'
+      fullPath: '/api/public/version'
+      preLoaderRoute: typeof ApiPublicVersionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/embed/request-a-ride/$token': {
       id: '/embed/request-a-ride/$token'
       path: '/embed/request-a-ride/$token'
@@ -2273,6 +2345,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalRequestsNewRouteImport
       parentRoute: typeof AuthenticatedPortalRoute
     }
+    '/api/public/driver/account': {
+      id: '/api/public/driver/account'
+      path: '/api/public/driver/account'
+      fullPath: '/api/public/driver/account'
+      preLoaderRoute: typeof ApiPublicDriverAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver/messages': {
+      id: '/api/public/driver/messages'
+      path: '/api/public/driver/messages'
+      fullPath: '/api/public/driver/messages'
+      preLoaderRoute: typeof ApiPublicDriverMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver/schedule': {
+      id: '/api/public/driver/schedule'
+      path: '/api/public/driver/schedule'
+      fullPath: '/api/public/driver/schedule'
+      preLoaderRoute: typeof ApiPublicDriverScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/fin-cashout-tick': {
       id: '/api/public/hooks/fin-cashout-tick'
       path: '/api/public/hooks/fin-cashout-tick'
@@ -2349,6 +2442,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/lovable/email/transactional/preview'
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver/messages/$id': {
+      id: '/api/public/driver/messages/$id'
+      path: '/$id'
+      fullPath: '/api/public/driver/messages/$id'
+      preLoaderRoute: typeof ApiPublicDriverMessagesIdRouteImport
+      parentRoute: typeof ApiPublicDriverMessagesRoute
     }
     '/api/public/integrations/hibambi/webhook': {
       id: '/api/public/integrations/hibambi/webhook'
@@ -2555,6 +2655,20 @@ const ShopRouteChildren: ShopRouteChildren = {
 
 const ShopRouteWithChildren = ShopRoute._addFileChildren(ShopRouteChildren)
 
+interface ApiPublicDriverMessagesRouteChildren {
+  ApiPublicDriverMessagesIdRoute: typeof ApiPublicDriverMessagesIdRoute
+}
+
+const ApiPublicDriverMessagesRouteChildren: ApiPublicDriverMessagesRouteChildren =
+  {
+    ApiPublicDriverMessagesIdRoute: ApiPublicDriverMessagesIdRoute,
+  }
+
+const ApiPublicDriverMessagesRouteWithChildren =
+  ApiPublicDriverMessagesRoute._addFileChildren(
+    ApiPublicDriverMessagesRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -2596,9 +2710,13 @@ const rootRouteChildren: RootRouteChildren = {
   ResourcesIndexRoute: ResourcesIndexRoute,
   ServicesIndexRoute: ServicesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicVersionRoute: ApiPublicVersionRoute,
   EmbedRequestARideTokenRoute: EmbedRequestARideTokenRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   FloridaCoverageRegionIndexRoute: FloridaCoverageRegionIndexRoute,
+  ApiPublicDriverAccountRoute: ApiPublicDriverAccountRoute,
+  ApiPublicDriverMessagesRoute: ApiPublicDriverMessagesRouteWithChildren,
+  ApiPublicDriverScheduleRoute: ApiPublicDriverScheduleRoute,
   ApiPublicHooksFinCashoutTickRoute: ApiPublicHooksFinCashoutTickRoute,
   ApiPublicHooksFinReleaseTickRoute: ApiPublicHooksFinReleaseTickRoute,
   ApiPublicHooksReleaseEligiblePayoutsRoute:

@@ -1,13 +1,17 @@
 {
   "expo": {
-    "name": "MY Florida NEMT",
+    "name": "My Florida NEMT Driver",
     "slug": "p5cb17cca6c984dc3adf49afbd3550794",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "p5cb17cca6c984dc3adf49afbd3550794",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
@@ -24,7 +28,8 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store"
     ],
     "android": {
       "package": "app.myfloridanemt.zsg5bx"
