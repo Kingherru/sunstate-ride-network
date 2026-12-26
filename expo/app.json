@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "MY Florida NEMT",
+    "slug": "p5cb17cca6c984dc3adf49afbd3550794",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "p5cb17cca6c984dc3adf49afbd3550794",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "app.myfloridanemt.zsg5bx"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/lovable-android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font"
+    ],
+    "android": {
+      "package": "app.myfloridanemt.zsg5bx"
+    }
+  }
+}
