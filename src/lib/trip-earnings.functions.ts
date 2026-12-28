@@ -17,9 +17,9 @@ export const listTripEarnings = createServerFn({ method: 'GET' }).middleware([re
   const businessIds = [...new Set(rows.map(r => r.performing_workspace_id).filter(Boolean) as string[])];
   const [drivers, trips, businesses] = await Promise.all([
     driverIds.length ? db.from('drivers').select('id,first_name,last_name,employment_type').in('id', driverIds) : { data: [] },
-    tripIds.length ? db.from('trips').select('id,mfn_id').in('id', tripIds) : { data: [] },
+    tripIds.length ? db.from('trips').select('id,trip_number').in('id', tripIds) : { data: [] },
     businessIds.length ? db.from('workspaces').select('id,display_name,mfn_id').in('id', businessIds) : { data: [] },
   ]);
   for (const result of [drivers, trips, businesses]) if (result.error) throw new Error('Trip earnings unavailable.');
-  return buildTripEarnings(rows, (drivers.data ?? []) as TripEarningDriver[], trips.data ?? [], businesses.data ?? []);
+  return buildTripEarnings(rows, (drivers.data ?? []) as TripEarningDriver[], ((trips.data ?? []) as { id: string; trip_number: string | null }[]).map(t => ({ id: t.id, mfn_id: t.trip_number })), businesses.data ?? []);
 });

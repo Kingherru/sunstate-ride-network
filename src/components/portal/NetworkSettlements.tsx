@@ -15,6 +15,8 @@ import { TIER_LABELS } from '@/lib/network-settlement-rules';
 import { usePortalQuery, usePortalMutation, usePortalPreview } from './preview-data';
 
 import { MiniMonth } from './MiniMonth';
+import { SettlementTripLegs } from './EarningsBreakdown';
+import { downloadCsv } from './SplitView';
 import { CalendarDays } from 'lucide-react';
 import { organizationLabel } from '@/lib/account-types';
 import { settlementReconciliation, settlementLedgerSide, settlementHoldLabel, settlementDate, NOT_RECORDED } from '@/lib/network-settlement-rules';
@@ -72,6 +74,9 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
     onSuccess: () => { toast.success('Dispute opened. Payment and release are paused.'); setOpen(null); setWhy(''); qc.invalidateQueries({ queryKey: ['network-settlements'] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const sideSum = (items: typeof withState, side: string) => items.filter(x => x.r.side === side).reduce((a, x) => a + x.r.receiver_payout_cents, 0);
+  const clearFilters = () => { setFrom(''); setTo(''); setDateTarget(null); setGroup(null); };
+  const exportCsv = () => { if (preview.active) { toast('Preview only — no file was created or downloaded.'); return; } downloadCsv(`settlements${from ? `-${from}` : ''}${to ? `-${to}` : ''}`, [['Settlement', 'Trip', 'Date', 'Provider', 'Direction', 'Status', 'Amount (USD)', 'Leg', 'Account type', 'Account ID', 'Accepted amount (USD)', 'Pay by', 'Release eligible', 'Hold'], ...shown.map(x => { const rec = settlementReconciliation(x.r); return [x.r.mfn_id, x.r.source_mfn_id ?? '', settlementDate(x.r.created_at), x.r.counterparty_name ?? '', settlementLedgerSide(x.r.side), SETTLEMENT_LABELS[x.s], (x.r.receiver_payout_cents / 100).toFixed(2), rec.legsLabel, accountType(x.r), x.r.counterparty_mfn_id ?? '', rec.acceptedCents == null ? '' : (rec.acceptedCents / 100).toFixed(2), settlementDate(x.r.payment_deadline_at), settlementDate(x.r.release_eligible_at), settlementHoldLabel(x.r.hold_days)]; })]); };
   const cs = connectState(preview.active ? null : (cq.data as never) ?? null);
 
   return <div className="portal-legacy-layout">
@@ -85,28 +90,31 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
           <ShortDateField label="To" value={to} onChange={setTo} onFocus={() => setDateTarget('to')} />
         </div>
         <MiniMonth value={(dateTarget === 'to' ? to : from) || to || today} from={from} to={to} onPick={pickDate} />
-        {(from || to) && <DsButton variant="ghost" size="sm" onClick={() => { setFrom(''); setTo(''); setDateTarget(null); }}>Clear dates</DsButton>}
+        <DsButton variant="ghost" size="sm" disabled={!from && !to && !group} onClick={clearFilters}>Clear filters</DsButton>
       </section>
       <div role="group" aria-label="Filter settlements by status" className="portal-finance-summary finance-status-grid">
         {GROUPS.map(g => { const items = withState.filter(x => inGroup(x, g)); const sum = items.reduce((a, x) => a + x.r.receiver_payout_cents, 0); const on = group === g.label;
-          return <DsButton variant="ghost" type="button" key={g.label} aria-pressed={on} onClick={() => setGroup(on ? null : g.label)} className={`${g.tone} finance-status-tile`}><span className="block ds-caption uppercase">{g.label}</span><span className="block ds-label tabular-nums portal-money">{money(sum)}</span><span className="block ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</span></DsButton>; })}
+          return <DsButton variant="ghost" type="button" key={g.label} aria-pressed={on} onClick={() => setGroup(on ? null : g.label)} className={`${g.tone} finance-status-tile`}><span className="block ds-caption uppercase">{g.label}</span>{admin ? <span className="block ds-label tabular-nums portal-money">{money(sum)}</span> : <><span className="block ds-caption tabular-nums">Receivable <strong className="portal-money">{money(sideSum(items, 'receiver'))}</strong></span><span className="block ds-caption tabular-nums">Payable <strong className="portal-money">{money(sideSum(items, 'sender'))}</strong></span></>}<span className="block ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</span></DsButton>; })}
       </div>
     </div>
-    {activeGroup && <p role="status" className="ds-caption">Showing {activeGroup.label} · {shown.length} of {withState.length} <DsButton variant="ghost" size="sm" onClick={() => setGroup(null)}>Clear filter</DsButton></p>}
+    <div className="portal-toolbar flex flex-wrap items-center justify-between gap-2" data-testid="settlement-toolbar"><p role="status" className="ds-caption tabular-nums">{activeGroup ? `${activeGroup.label} · ` : ''}{shown.length} of {rows.length} settlements · Receivable <strong className="portal-money" data-testid="receivable-total">{money(sideSum(shown, 'receiver'))}</strong> · Payable <strong className="portal-money" data-testid="payable-total">{money(sideSum(shown, 'sender'))}</strong> · shown separately, never added together</p><div className="flex flex-wrap items-center gap-2"><DsButton variant="secondary" size="sm" onClick={() => { clearFilters(); setOpen(null); }}>Back to overview</DsButton><DsButton variant="secondary" size="sm" disabled={!shown.length} onClick={exportCsv}>Download CSV</DsButton></div></div>
 
     {q.isLoading && !preview.active ? <p className="ds-body">Loading settlements…</p> : q.isError && !preview.active ? <p className="ds-body">Settlements are unavailable right now.</p> : withState.length === 0 ? <p className="ds-body">No Network settlements yet. A settlement appears when a referral is accepted.</p> :
-      <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body finance-worksheet"><RecordTable tableId="network-settlement-worksheet" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} initialHidden={['status']} columns={[
-        {id:'reference',label:'Number',minWidth:136,width:136,sortValue:x=>x.r.mfn_id,render:x=><DsButton variant="ghost" size="sm" className="finance-ref" onClick={()=>setOpen(x.r)}>{x.r.mfn_id}</DsButton>},
-        {id:'account_type',label:'Account type',minWidth:104,width:104,render:x=>accountType(x.r)},
-        {id:'name',label:'Name',minWidth:120,width:120,render:x=>x.r.counterparty_name??NOT_RECORDED},
-        {id:'account_id',label:'Account ID',minWidth:112,width:112,render:x=>x.r.counterparty_mfn_id??(x.r.side==='receiver'?x.r.sender_workspace_mfn_id:x.r.side==='sender'?x.r.receiver_workspace_mfn_id:null)??NOT_RECORDED},
+      <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body finance-worksheet"><RecordTable tableId="network-settlement-worksheet" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} columns={[
+        {id:'reference',label:'Settlement',minWidth:136,width:136,sortValue:x=>x.r.mfn_id,render:x=><DsButton variant="ghost" size="sm" className="finance-ref" onClick={()=>setOpen(x.r)}>{x.r.mfn_id}</DsButton>},
+        {id:'trip',label:'Trip',minWidth:136,width:136,sortValue:x=>x.r.source_mfn_id,render:x=>x.r.source_mfn_id?<DsButton variant="ghost" size="sm" className="finance-ref" onClick={()=>setOpen(x.r)}>{x.r.source_mfn_id}</DsButton>:NOT_RECORDED},
+        {id:'date',label:'Date',minWidth:84,width:84,sortValue:x=>x.r.created_at,render:x=>settlementDate(x.r.created_at)},
+        {id:'name',label:'Provider',minWidth:120,width:120,render:x=>x.r.counterparty_name??NOT_RECORDED},
         {id:'direction',label:'Direction',minWidth:96,width:96,render:x=>settlementLedgerSide(x.r.side)},
-        {id:'accepted',label:'Accepted',minWidth:100,width:100,sortValue:x=>settlementReconciliation(x.r).acceptedCents,render:x=><span className="portal-money">{cents(settlementReconciliation(x.r).acceptedCents)}</span>},
-        {id:'settlement',label:'Settlement',minWidth:96,width:96,sortValue:x=>x.r.receiver_payout_cents,render:x=><span className="portal-money">{cents(x.r.receiver_payout_cents)}</span>},
+        {id:'status',label:'Status',minWidth:120,width:120,render:x=><div className="space-y-1"><StatusPill status={SETTLEMENT_LABELS[x.s]} tone={ALERT_STATES.includes(x.s)||x.s==='under_review'?'red':['paid_out','transferred'].includes(x.s)?'green':x.s==='payment_due'?'yellow':'neutral'}/>{x.r.payout_status==='failed'&&<StatusPill status="Payout failed — needs attention" tone="red"/>}</div>},
+        {id:'settlement',label:'Amount',minWidth:96,width:96,sortValue:x=>x.r.receiver_payout_cents,render:x=><span className="portal-money">{cents(x.r.receiver_payout_cents)}</span>},
+        {id:'leg',label:'Leg',minWidth:92,width:92,render:x=>settlementReconciliation(x.r).legsLabel},
+        {id:'account_type',label:'Account type',minWidth:104,width:104,render:x=>accountType(x.r)},
+        {id:'account_id',label:'Account ID',minWidth:112,width:112,render:x=>x.r.counterparty_mfn_id??(x.r.side==='receiver'?x.r.sender_workspace_mfn_id:x.r.side==='sender'?x.r.receiver_workspace_mfn_id:null)??NOT_RECORDED},
+        {id:'accepted',label:'Accepted amount',minWidth:100,width:100,sortValue:x=>settlementReconciliation(x.r).acceptedCents,render:x=><span className="portal-money">{cents(settlementReconciliation(x.r).acceptedCents)}</span>},
         {id:'deadline',label:'Pay by',minWidth:92,width:92,sortValue:x=>x.r.payment_deadline_at,render:x=><span title={when(x.r.payment_deadline_at)}>{settlementDate(x.r.payment_deadline_at)}</span>},
         {id:'release',label:'Release eligible',minWidth:112,width:112,sortValue:x=>x.r.release_eligible_at,render:x=><span title={when(x.r.release_eligible_at)}>{settlementDate(x.r.release_eligible_at)}</span>},
         {id:'hold',label:'Hold',minWidth:100,width:100,sortValue:x=>x.r.hold_days,render:x=>settlementHoldLabel(x.r.hold_days)},
-        {id:'status',label:'Status',minWidth:120,width:120,hideable:true,render:x=><div className="space-y-1"><StatusPill status={SETTLEMENT_LABELS[x.s]} tone={ALERT_STATES.includes(x.s)||x.s==='under_review'?'red':['paid_out','transferred'].includes(x.s)?'green':x.s==='payment_due'?'yellow':'neutral'}/>{x.r.payout_status==='failed'&&<StatusPill status="Payout failed — needs attention" tone="red"/>}</div>},
       ]}/></div></section>}
 
 
@@ -132,6 +140,7 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
           <section className="rounded-ds border border-ds-border bg-ds-surface p-3 space-y-1 ds-caption"><p className="ds-label uppercase">History</p>
             {open.events.length ? open.events.map((e, i) => <p key={i}>{when(e.created_at)} — {e.event_type.replace(/_/g, ' ')}{e.actor_mfn_id ? ` · ${e.actor_mfn_id}` : ''}</p>) : <p>No events yet.</p>}</section>
         </div>
+        {!admin && <SettlementTripLegs tripRef={open.source_mfn_id} />}
         {open.side === 'sender' && !admin && ['under_review', 'payment_due', 'overdue'].includes(effectiveSettlementState(open)) && <SettlementPayment row={open} payable={!['succeeded', 'processing'].includes(open.attempt_status ?? '')} />}
         {admin && <AdminSettlementTools settlementId={open.id} releaseEligible={effectiveSettlementState(open) === 'available_for_transfer'} />}
         {open.side === 'sender' && !admin && effectiveSettlementState(open) === 'under_review' && <section className="rounded-ds border border-ds-border p-3 space-y-2"><p className="ds-label uppercase">Open dispute (24-hour window)</p>
