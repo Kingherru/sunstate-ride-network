@@ -83,21 +83,24 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
     {preview.active && <p role="status" className="ds-label rounded-ds-sm ds-status-blue px-3 py-2 uppercase">Preview mode — demo data. Preview only — no information was saved, sent or charged.</p>}
     {!admin && <p className="ds-caption">Stripe Connect status: <strong>{CONNECT_LABELS[cs]}</strong> · Set up or manage Stripe Express payouts in <Link className="text-ds-primary underline" to="/portal/account" search={{section:'membership'}}>Provider Settings</Link>.</p>}
 
-    <div className="finance-overview">
-      <section className="finance-date-panel" aria-label="Settlement date range">
-        <div className="grid grid-cols-2 gap-2">
+    <div className="space-y-3">
+      <section className="finance-v10-tools" aria-label="Settlement date range" data-testid="settlement-filters">
+        <div className="finance-date-panel grid w-56 grid-cols-2 gap-2">
           <ShortDateField label="From" value={from} onChange={setFrom} onFocus={() => setDateTarget('from')} />
           <ShortDateField label="To" value={to} onChange={setTo} onFocus={() => setDateTarget('to')} />
         </div>
-        <MiniMonth value={(dateTarget === 'to' ? to : from) || to || today} from={from} to={to} onPick={pickDate} />
+        <details className="relative"><summary className="cursor-pointer list-none rounded-ds-sm border border-ds-border bg-white px-3 py-1.5 text-sm font-semibold text-ds-primary">Calendar</summary><div className="finance-date-panel absolute left-0 z-20 mt-1 w-60 rounded-ds-sm bg-white p-1 shadow-lg"><MiniMonth value={(dateTarget === 'to' ? to : from) || to || today} from={from} to={to} onPick={pickDate} /></div></details>
         <DsButton variant="ghost" size="sm" disabled={!from && !to && !group} onClick={clearFilters}>Clear filters</DsButton>
+        <span className="grow" />
+        <DsButton variant="secondary" size="sm" onClick={() => { clearFilters(); setOpen(null); }}>‹ Back to overview</DsButton>
+        <DsButton variant="secondary" size="sm" disabled={!shown.length} onClick={exportCsv}>Download CSV</DsButton>
       </section>
       <div role="group" aria-label="Filter settlements by status" className="portal-finance-summary finance-status-grid">
         {GROUPS.map(g => { const items = withState.filter(x => inGroup(x, g)); const sum = items.reduce((a, x) => a + x.r.receiver_payout_cents, 0); const on = group === g.label;
           return <DsButton variant="ghost" type="button" key={g.label} aria-pressed={on} onClick={() => setGroup(on ? null : g.label)} className={`${g.tone} finance-status-tile`}><span className="block ds-caption uppercase">{g.label}</span>{admin ? <span className="block ds-label tabular-nums portal-money">{money(sum)}</span> : <><span className="block ds-caption tabular-nums">Receivable <strong className="portal-money">{money(sideSum(items, 'receiver'))}</strong></span><span className="block ds-caption tabular-nums">Payable <strong className="portal-money">{money(sideSum(items, 'sender'))}</strong></span></>}<span className="block ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</span></DsButton>; })}
       </div>
     </div>
-    <div className="portal-toolbar flex flex-wrap items-center justify-between gap-2" data-testid="settlement-toolbar"><p role="status" className="ds-caption tabular-nums">{activeGroup ? `${activeGroup.label} · ` : ''}{shown.length} of {rows.length} settlements · Receivable <strong className="portal-money" data-testid="receivable-total">{money(sideSum(shown, 'receiver'))}</strong> · Payable <strong className="portal-money" data-testid="payable-total">{money(sideSum(shown, 'sender'))}</strong> · shown separately, never added together</p><div className="flex flex-wrap items-center gap-2"><DsButton variant="secondary" size="sm" onClick={() => { clearFilters(); setOpen(null); }}>Back to overview</DsButton><DsButton variant="secondary" size="sm" disabled={!shown.length} onClick={exportCsv}>Download CSV</DsButton></div></div>
+    <div className="portal-toolbar flex flex-wrap items-center justify-between gap-2" data-testid="settlement-toolbar"><p role="status" className="ds-caption tabular-nums">{activeGroup ? `${activeGroup.label} · ` : ''}{shown.length} of {rows.length} settlements · Receivable <strong className="portal-money" data-testid="receivable-total">{money(sideSum(shown, 'receiver'))}</strong> · Payable <strong className="portal-money" data-testid="payable-total">{money(sideSum(shown, 'sender'))}</strong> · shown separately, never added together</p></div>
 
     {q.isLoading && !preview.active ? <p className="ds-body">Loading settlements…</p> : q.isError && !preview.active ? <p className="ds-body">Settlements are unavailable right now.</p> : withState.length === 0 ? <p className="ds-body">No Network settlements yet. A settlement appears when a referral is accepted.</p> :
       <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body finance-worksheet"><RecordTable tableId="network-settlement-worksheet" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} columns={[

@@ -32,7 +32,7 @@ type Props = {
 export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = false, initialConversationId, initialTargetWorkspaceId, initialDriverId, onConversationChange }: Props) {
   const qc = useQueryClient();
   const { access } = useRouteContext({ strict: false }) as { access?: { portalKind?: string; primary?: { id?: string } } };
-  const [connectionsOpen, setConnectionsOpen] = useState(false), [listPage, setListPage] = useState(0);
+  const [connectionsOpen, setConnectionsOpen] = useState(false), [listPage, setListPage] = useState(0), [unreadOnly, setUnreadOnly] = useState(false);
   const listMine = useServerFn(listMyMessagingWorkspaces), listMineConvos = useServerFn(listConversations), getConvo = useServerFn(getConversation);
   const send = useServerFn(sendMessage), markReadFn = useServerFn(markAccessibleConversationsRead), archiveFn = useServerFn(archiveConversation);
   const listAdminConvos = useServerFn(listAdminConversations), getAdminConvo = useServerFn(getAdminConversation), sendAdmin = useServerFn(adminSendMessage), archiveAdmin = useServerFn(adminArchiveConversation);
@@ -89,10 +89,11 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
   }, [demo, convosQuery.data, driversQuery.data, recipientsQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = useMemo(() => new Map(MESSAGE_CATEGORIES.map(c => [c.value, allConversations.filter(r => r.category === c.value).length])), [allConversations]);
-  const conversations = useMemo(() => {
+  const baseConversations = useMemo(() => {
     const visible = showArchived || mode === 'admin' ? allConversations : allConversations.filter(r => !r.archived);
     return visible.filter(r => (category === 'all' || r.category === category) && [r.otherName, r.otherMfnId, r.lastSenderName, r.lastMessage].filter(Boolean).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   }, [allConversations, showArchived, mode, search, category]);
+  const conversations = unreadOnly ? baseConversations.filter(c => c.unreadCount > 0) : baseConversations;
   const providerConnections = mode === 'portal' && !driverMode && (preview.active ? preview.kind === 'provider' : access?.portalKind === 'provider');
   const pageIndex = Math.min(listPage, Math.max(0, Math.ceil(conversations.length / 5) - 1));
   const shownConversations = providerConnections ? conversations.slice(pageIndex * 5, pageIndex * 5 + 5) : conversations;
@@ -177,13 +178,13 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
   const canCompose = !readOnly && !selectedRow?.pending && selectedRow?.canSend !== false && thread?.conversation.canSend !== false && (driverMode || !!effectiveWorkspaceId) && (mode === 'portal' ? !thread?.conversation.archived : true);
 
   return <div className={`space-y-3 ${providerConnections ? 'psv-messaging' : ''}`}>
-    {providerConnections && <div className='psv-tabs' role='tablist' aria-label='Messaging sections'><button type='button' role='tab' aria-selected={!connectionsOpen} onClick={() => setConnectionsOpen(false)}>Conversations</button><button type='button' role='tab' aria-selected={connectionsOpen} onClick={() => setConnectionsOpen(true)}>Connections</button></div>}
-    {connectionsOpen && providerConnections && <ConnectionsPanel workspaceId={preview.active ? 'preview-ws' : access?.primary?.id ?? effectiveWorkspaceId ?? ''} provider />}
+    {providerConnections && <><div className='psv-bar'><div className='psv-grow'><h2 className='psv-title'>Messaging</h2><p>Messages and connection requests in one inbox.</p></div></div><div className='psv-tabs' role='tablist' aria-label='Messaging sections'>{([['all', 'All', baseConversations.length], ['unread', 'Unread', baseConversations.filter(c => c.unreadCount > 0).length], ['requests', 'Requests', null]] as const).map(([id, label, count]) => <button key={id} type='button' role='tab' data-inbox-tab={id} aria-selected={id === 'requests' ? connectionsOpen : !connectionsOpen && unreadOnly === (id === 'unread')} onClick={() => { setConnectionsOpen(id === 'requests'); setUnreadOnly(id === 'unread'); setListPage(0); if (id !== 'requests') setSelected(null); }}>{label}{count != null && <span className='psv-count'>{count}</span>}</button>)}</div></>}
+    {connectionsOpen && providerConnections && <ConnectionsPanel workspaceId={preview.active ? 'preview-ws' : access?.primary?.id ?? effectiveWorkspaceId ?? ''} provider requestsOnly />}
     <div hidden={connectionsOpen}>
     {demo && <p role='status' className='ds-label rounded-ds-sm ds-status-blue px-3 py-2 uppercase'>Preview mode — demo data. Preview only — no information was saved or sent.</p>}
     <div className='portal-message-layout grid min-w-0 items-stretch gap-4'>
       <div className={`portal-message-sidebar min-w-0 space-y-2 ${selected && !providerConnections ? '!hidden md:!block' : ''}`}>
-        <div className='portal-message-sidebar-head'><h3 className='ds-label uppercase tracking-[0.06em] text-ds-primary'>Conversations</h3>{mode === 'portal' && !driverMode && <label className='ds-support flex items-center gap-1.5'><input type='checkbox' checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /><span>Archived</span></label>}</div>
+        <div className='portal-message-sidebar-head'><h3 className='ds-label uppercase tracking-[0.06em] text-ds-primary'>{providerConnections ? (unreadOnly ? 'Unread' : 'Inbox') : 'Conversations'}</h3>{mode === 'portal' && !driverMode && <label className='ds-support flex items-center gap-1.5'><input type='checkbox' checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /><span>Archived</span></label>}</div>
         <div className='portal-message-toolbar' role='toolbar' aria-label='Conversation tools'>
           {mode === 'portal' && !readOnly && <NewMessageLookup workspaceId={effectiveWorkspaceId} demo={!!demo} localOnly={driverMode} recipients={allConversations.filter(c => c.canSend !== false && (driverMode || !!c.driverId)).map(c => ({ key: c.id, name: c.otherName, detail: messageCategoryLabel(c.category) }))} onPick={key => { const row = allConversations.find(c => c.id === key); if (row) { if (row.pending) void openRecipient(row); else setSelected(row.id); } }} onOpen={id => { setSelected(id); qc.invalidateQueries({ queryKey: ['workspace-conversations'] }); }} />}
           <DsButton size='sm' variant='secondary' disabled={reading || !!readOnly || !allConversations.some(c => c.unreadCount > 0)} onClick={() => onRead()} className='!px-2'>Mark All as Read</DsButton>

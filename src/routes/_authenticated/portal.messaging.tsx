@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHead } from "@/components/portal/PortalShell";
 import { WorkspaceMessaging } from "@/components/messaging/WorkspaceMessaging";
 import { MessagesPanel } from '@/components/dashboard/MessagesPanel';
@@ -20,6 +20,20 @@ function PortalMessaging() {
   const { user, access } = Route.useRouteContext();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const unified = <WorkspaceMessaging
+    mode="portal"
+    initialConversationId={search.c ?? null}
+    initialTargetWorkspaceId={search.to ?? search.provider}
+    initialDriverId={search.driver}
+    onConversationChange={(id) => navigate({ search: (prev) => ({ ...prev, c: id ?? undefined }), replace: true })}
+  />;
+  // Providers always land on the one inbox; account-support threads stay reachable from a link, not as a default view.
+  if (access.portalKind === 'provider') return <>
+    <PageHead title="Messaging" />
+    {search.tab === 'account'
+      ? <section className="min-w-0 space-y-3"><Link to="/portal/messaging" search={{ tab: 'business' }} className="ds-label text-ds-link underline">← Back to Messaging</Link><MessagesPanel userId={user.id} portal="provider" /></section>
+      : <>{unified}<p className="ds-support mt-4">Looking for platform account threads? <Link to="/portal/messaging" search={{ tab: 'account' }} className="font-semibold text-ds-link underline">Open account conversations</Link></p></>}
+  </>;
   return (
     <>
       <PageHead title="Messaging" />
@@ -33,7 +47,7 @@ function PortalMessaging() {
           onConversationChange={(id) => navigate({ search: (prev) => ({ ...prev, c: id ?? undefined }), replace: true })}
         />
       </section>
-      <section hidden={search.tab !== 'account'} className="min-w-0"><MessagesPanel userId={user.id} portal={access.portalKind === 'provider' ? 'provider' : 'facility'} /></section>
+      <section hidden={search.tab !== 'account'} className="min-w-0"><MessagesPanel userId={user.id} portal="facility" /></section>
     </PortalTabbedLayout>
     </>
   );

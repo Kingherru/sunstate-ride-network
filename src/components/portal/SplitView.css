@@ -144,3 +144,16 @@
 @media(max-width:760px){.psv-messaging .portal-message-sidebar,.psv-messaging .portal-message-thread{display:block!important;}.psv-messaging .portal-message-thread{border-top:1px solid #d8e2ec;}}
 .psv-messaging {--psv-navy:#133457;--psv-line:#d8e2ec;--psv-blue:#1769a6;--psv-muted:#5c7389;}
 .psv-messaging .psv-tabs button[aria-selected="true"]{background:#133457;color:white;}
+/* v10: profile actions, patient summary sheet, earnings filter row, unified inbox. */
+.psv-profile-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.psv-sheet-dialog { background: #fff; width: min(970px, 96vw); max-width: none; max-height: 87dvh; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 45px; color: #173451; --psv-line: #d8e2ec; --psv-dot: #c3d6e5; --psv-blue: #1769a6; --psv-navy: #133457; --psv-muted: #5c7389; }
+.psv-sheet { padding: 14px 16px; border: 2px dotted #c3d6e5; border-radius: 10px; margin: 14px 0 0; min-width: 0; }
+.psv-sheet h3, .psv-sheet summary { font-weight: 700; font-size: 15px; color: #155b92; margin: 0 0 10px; text-transform: none; letter-spacing: 0; }
+.psv-sheet summary { cursor: pointer; }
+.psv-sheetgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.psv-sheetgrid small { display: block; margin-bottom: 3px; color: #5c7389; font-size: 12px; }
+.psv-sheetgrid b { display: block; overflow-wrap: anywhere; white-space: pre-line; font-size: 14px; }
+.finance-v10-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 10px 14px; border: 1px solid #d8e2ec; border-radius: 10px; background: #fff; }
+
+@media(max-width:780px){ .psv-sheetgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .psv-sheet-dialog { padding: 12px 12px 30px; } .psv-sheet { padding: 10px; } }
+.psv-board .psv-profile-actions .psv-btn:not(.psv-btn-primary) { color: #173451 !important; background: #fff !important; font-size: 13px; }

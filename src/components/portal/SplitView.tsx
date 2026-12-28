@@ -67,8 +67,8 @@ export function SplitHead({ eyebrow, pill, title, sub }: { eyebrow?: ReactNode; 
   return <header className="psv-head"><div className="psv-pick-row"><span className="psv-eyebrow">{eyebrow}</span>{pill}</div><h2>{title}</h2>{sub && <p>{sub}</p>}</header>;
 }
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '–';
-export function SplitProfile({ name, title, sub, pill }: { name: string; title?: ReactNode; sub?: ReactNode; pill?: ReactNode }) {
-  return <header className="psv-profile"><span className="psv-avatar" aria-hidden>{initials(name)}</span><div className="min-w-0 grow"><h2>{title ?? name}</h2>{sub && <p>{sub}</p>}</div>{pill}</header>;
+export function SplitProfile({ name, title, sub, pill, actions }: { name: string; title?: ReactNode; sub?: ReactNode; pill?: ReactNode; actions?: ReactNode }) {
+  return <header className="psv-profile"><span className="psv-avatar" aria-hidden>{initials(name)}</span><div className="min-w-0 grow"><h2>{title ?? name}</h2>{sub && <p>{sub}</p>}</div>{pill}{actions && <div className="psv-profile-actions">{actions}</div>}</header>;
 }
 export function SplitActions({ children }: { children: ReactNode }) { return <div className="psv-actions">{children}</div>; }
 /** Existing worksheet columns as detail facts, so a cell's content and controls stay exactly as they were. */
@@ -77,9 +77,9 @@ export function columnFacts<T>(columns: RecordColumn<T>[], row: T, ids?: string[
 }
 
 /** Inline tabs inside the detail pane; the first tab shows whenever another record is picked. */
-export function SplitTabs({ label, tabs }: { label: string; tabs: { id: string; label: string; content: () => ReactNode }[] }) {
+export function SplitTabs({ label, tabs }: { label: string; tabs: { id: string; label: string; content: (go: (id: string) => void) => ReactNode }[] }) {
   const [id, setId] = useState(tabs[0]?.id), current = tabs.find(t => t.id === id) ?? tabs[0];
-  return <div className="psv-tabbed"><div className="psv-inside" role="tablist" aria-label={label}>{tabs.map(t => <button key={t.id} type="button" role="tab" aria-selected={t.id === current?.id} data-detail-tab={t.id} onClick={() => setId(t.id)}>{t.label}</button>)}</div><div role="tabpanel" className="psv-tabpanel" aria-label={current?.label}>{current?.content()}</div></div>;
+  return <div className="psv-tabbed"><div className="psv-inside" role="tablist" aria-label={label}>{tabs.map(t => <button key={t.id} type="button" role="tab" aria-selected={t.id === current?.id} data-detail-tab={t.id} onClick={() => setId(t.id)}>{t.label}</button>)}</div><div role="tabpanel" className="psv-tabpanel" aria-label={current?.label}>{current?.content(setId)}</div></div>;
 }
 
 export type CsvRows = unknown[][];
@@ -102,13 +102,13 @@ export type BoardTab = { id: string; label: string; count?: number };
 type BoardProps<T> = {
   title: string; sub?: ReactNode; actions?: ReactNode; banner?: ReactNode;
   tabs: BoardTab[]; tab: string; onTab: (id: string) => void;
-  label: string; rows: T[]; rowKey: (row: T) => string; item: (row: T) => SplitItem; detail: (row: T) => ReactNode;
+  label: string; rows: T[]; rowKey: (row: T) => string; item: (row: T) => SplitItem; detail: (row: T, tools: { exportRecord: () => void; busy: boolean }) => ReactNode;
   searchText: (row: T) => string; searchPlaceholder?: string; filterLabel?: string; filterOf?: (row: T) => string | string[];
   note?: ReactNode; empty?: ReactNode; onSelect?: (row: T) => void; initialKey?: string | null;
   /** Replaces the list and details, e.g. while loading. */
   body?: ReactNode;
   /** `columns` feed the list download (every filtered row, all pages); `record` adds the selected record's own sections. */
-  csv?: { file: string; columns: ExportColumn<T>[]; record?: (row: T) => CsvRows | Promise<CsvRows> };
+  csv?: { file: string; columns: ExportColumn<T>[]; record?: (row: T) => CsvRows | Promise<CsvRows>; /** false: the page places its own record download. */ recordButton?: boolean };
 };
 /** One page layout for Network, Connections, Fleet & Drivers and People: heading, count tabs, toolbar, paged split view. */
 export function SplitBoard<T>(p: BoardProps<T>) {
@@ -135,7 +135,7 @@ export function SplitBoard<T>(p: BoardProps<T>) {
       <SplitView<T> key={p.tab} label={p.label} rows={view.shown} rowKey={p.rowKey} item={p.item} initialKey={p.initialKey} onSelect={p.onSelect}
         empty={<>{p.rows.length ? 'No matches here.' : p.empty ?? 'Nothing here yet.'}{p.rows.length > 0 && <> <button type="button" className="psv-link" onClick={clear}>Clear filters</button></>}</>}
         listFooter={<footer className="psv-foot" role="status">{view.start + 1}–{view.start + view.shown.length} of {view.all.length}<span className="psv-grow" />{view.page > 0 && <button type="button" className="psv-btn psv-small" onClick={() => setPage(view.page - 1)}>‹ Previous</button>}{view.start + BOARD_PAGE_SIZE < view.all.length && <button type="button" className="psv-btn psv-small" onClick={() => setPage(view.page + 1)}>Next ›</button>}</footer>}
-        detail={row => <>{p.detail(row)}{csv && <div className="psv-record-export"><button type="button" className="psv-btn psv-small" data-export-record disabled={busy} onClick={() => void exportRecord(row)}>Download this record (CSV)</button></div>}</>} />
+        detail={row => <>{p.detail(row, { exportRecord: () => void exportRecord(row), busy })}{csv && csv.recordButton !== false && <div className="psv-record-export"><button type="button" className="psv-btn psv-small" data-export-record disabled={busy} onClick={() => void exportRecord(row)}>Download this record (CSV)</button></div>}</>} />
     </>}</div>
   </div>;
 }
