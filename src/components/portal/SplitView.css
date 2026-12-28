@@ -175,3 +175,9 @@
 .psv-messaging .psv-bubble.psv-mine p { color: #fff !important; } .psv-messaging .psv-bubble.psv-mine p:last-child { color: #e0f1ff !important; }
 .psv-messaging .psv-foot { padding: 10px 14px; background: #fafcfe; }
 .psv-messaging.psv-account > :not(.psv-bar) { border: 1px solid #d8e2ec; border-radius: 10px; background: #fff; padding: 14px; }
+.psv-rel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; padding: 12px 14px; border: 2px dotted #c3d6e5; border-radius: 9px; font-size: 13px; color: #173451; }
+.psv-rel b { flex: 1; min-width: 140px; } .psv-rel[data-relationship="connected"] b { color: #106548; }
+.psv-rel-btn { padding: 6px 10px; border: 1px solid #cad9e6; border-radius: 7px; background: #fff; color: #173451; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.psv-rel-btn:hover:not(:disabled) { background: #e4f1fc; } .psv-rel-btn:disabled { opacity: .5; cursor: default; }
+.psv-rel-primary { background: #1769a6; border-color: #1769a6; color: #fff; } .psv-rel-primary:hover:not(:disabled) { background: #114f82; }
+.psv-messaging.psv-account :is(button, a)[class*="bg-ds-sky"], .psv-messaging.psv-account [aria-current="true"] { background: #edf6ff !important; box-shadow: inset 4px 0 #1769a6; }

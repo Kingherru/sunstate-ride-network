@@ -125,7 +125,7 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
       <div {...detailWindow.windowProps} className="portal-custom-dialog w-full max-w-4xl rounded-ds border border-ds-border bg-ds-surface p-5 space-y-4">
         <div className="portal-dialog-header flex items-center justify-between gap-3"><h3 className="ds-h4">Settlement {open.mfn_id}</h3><div className="flex shrink-0 items-center gap-1">{detailWindow.control}<DsButton variant="ghost" onClick={() => setOpen(null)}>Close</DsButton></div></div>
         {(() => { const rec = settlementReconciliation(open); return <section aria-label="Award reconciliation" className="rounded-ds border border-ds-border bg-ds-surface p-3 ds-caption tabular-nums"><p className="ds-label uppercase">Award reconciliation</p>
-          <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2 md:grid-cols-3">
+          <dl className="grid gap-x-5 gap-y-3 rounded-[9px] border-2 border-dotted border-[#c3d6e5] p-[13px] sm:grid-cols-2 md:grid-cols-3">
             <div><dt className="text-ds-on-subtle">{rec.direction === 'Sent' ? 'Sent to' : rec.direction === 'Received' ? 'Received from' : 'Counterparty'}</dt><dd>{open.counterparty_name ?? NOT_RECORDED} · {open.counterparty_mfn_id ?? NOT_RECORDED}</dd></div>
             <div><dt className="text-ds-on-subtle">Awarded original legs</dt><dd data-testid="settlement-legs">{rec.legsLabel}</dd></div>
             <div><dt className="text-ds-on-subtle">Agreed offer</dt><dd data-testid="settlement-agreed">{rec.agreedLabel}{open.listing_code ? ` · ${open.listing_code}` : ''}</dd></div>
