@@ -157,3 +157,21 @@
 
 @media(max-width:780px){ .psv-sheetgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .psv-sheet-dialog { padding: 12px 12px 30px; } .psv-sheet { padding: 10px; } }
 .psv-board .psv-profile-actions .psv-btn:not(.psv-btn-primary) { color: #173451 !important; background: #fff !important; font-size: 13px; }
+/* v10 corrective: one download menu; inbox list and thread. */
+.psv-menu { position: relative; } .psv-menu > summary { list-style: none; } .psv-menu > summary::marker { content: ''; }
+.psv-menu > div { position: absolute; right: 0; z-index: 20; margin-top: 4px; min-width: 220px; padding: 4px; border: 1px solid #d8e2ec; border-radius: 8px; background: #fff; box-shadow: 0 3px 12px #122b4633; }
+.psv-menu > div button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 13px; font-weight: 600; color: #173451; cursor: pointer; }
+.psv-menu > div button:hover:not(:disabled) { background: #e4f1fc; } .psv-menu > div button:disabled { opacity: .5; cursor: default; }
+.psv-messaging { color: #173451; font-size: 14px; }
+.psv-messaging .portal-message-sidebar > .overflow-y-auto { border: 0 !important; border-radius: 0 !important; }
+.psv-messaging .psv-msg-pick { padding: 13px 16px !important; border-radius: 0 !important; border-bottom: 1px solid #d8e2ec !important; background: #fff !important; white-space: normal; }
+.psv-messaging .psv-msg-pick:hover { background: #ddecfb !important; color: #113755; }
+.psv-messaging .psv-msg-pick[data-active="true"] { background: #edf6ff !important; box-shadow: inset 4px 0 #1769a6; }
+.psv-messaging .psv-msg-pick p { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psv-messaging .portal-message-thread { padding: 18px; border: 0 !important; }
+.psv-messaging .portal-message-thread .border-b.bg-ds-sky { border: 2px dotted #c3d6e5 !important; border-radius: 9px; background: #edf4fb !important; padding: 13px 16px; }
+.psv-messaging .psv-bubble { width: fit-content; max-width: 80%; padding: 11px 15px; background: #edf3f8 !important; border-radius: 12px 12px 12px 1px !important; overflow-wrap: anywhere; }
+.psv-messaging .psv-bubble.psv-mine { margin-left: auto; background: #1769a6 !important; color: #fff; border-radius: 12px 12px 1px 12px !important; }
+.psv-messaging .psv-bubble.psv-mine p { color: #fff !important; } .psv-messaging .psv-bubble.psv-mine p:last-child { color: #e0f1ff !important; }
+.psv-messaging .psv-foot { padding: 10px 14px; background: #fafcfe; }
+.psv-messaging.psv-account > :not(.psv-bar) { border: 1px solid #d8e2ec; border-radius: 10px; background: #fff; padding: 14px; }

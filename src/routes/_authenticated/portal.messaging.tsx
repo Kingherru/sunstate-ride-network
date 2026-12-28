@@ -31,7 +31,7 @@ function PortalMessaging() {
   if (access.portalKind === 'provider') return <>
     <PageHead title="Messaging" />
     {search.tab === 'account'
-      ? <section className="min-w-0 space-y-3"><Link to="/portal/messaging" search={{ tab: 'business' }} className="ds-label text-ds-link underline">← Back to Messaging</Link><MessagesPanel userId={user.id} portal="provider" /></section>
+      ? <section className="psv-messaging psv-account min-w-0 space-y-3"><div className="psv-bar"><div className="psv-grow"><h2 className="psv-title">Messaging</h2><p>Account conversations with My Florida NEMT.</p></div><Link to="/portal/messaging" search={{ tab: 'business' }} className="psv-link">← Back to inbox</Link></div><MessagesPanel userId={user.id} portal="provider" /></section>
       : <>{unified}<p className="ds-support mt-4">Looking for platform account threads? <Link to="/portal/messaging" search={{ tab: 'account' }} className="font-semibold text-ds-link underline">Open account conversations</Link></p></>}
   </>;
   return (

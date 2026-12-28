@@ -120,6 +120,7 @@ export function SplitBoard<T>(p: BoardProps<T>) {
   const exportList = () => { if (csv) downloadCsv(`${csv.file}-${p.tab}`, [csv.columns.map(c => c.label), ...view.all.map(r => csv.columns.map(c => cell(c.value(r))))]); };
   const exportRecord = async (row: T) => { if (!csv || busy) return; setBusy(true); try { downloadCsv(`${csv.file}-record`, [['Field', 'Value'], ...csv.columns.map(c => [c.label, cell(c.value(row))]), ...(await csv.record?.(row) ?? [])]); } finally { setBusy(false); } };
   const clear = () => { setSearch(''); setFilter(''); setPage(0); };
+  const picked = useRef<T | null>(null);
   return <div className="psv-board" data-split-board={p.tab}>
     <div className="psv-bar"><div className="psv-grow"><h2 className="psv-title">{p.title}</h2>{p.sub && <p>{p.sub}</p>}</div>{p.actions}</div>
     {p.banner}
@@ -129,13 +130,13 @@ export function SplitBoard<T>(p: BoardProps<T>) {
         <input type="search" aria-label="Search" placeholder={p.searchPlaceholder ?? 'Search'} value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} />
         {p.filterOf && <select aria-label="Filter" value={options.includes(filter) ? filter : ''} onChange={e => { setFilter(e.target.value); setPage(0); }}><option value="">{p.filterLabel ?? 'All'}</option>{options.map(o => <option key={o} value={o}>{o}</option>)}</select>}
         <span className="psv-grow" />
-        {csv && <button type="button" className="psv-btn psv-small" data-export-list disabled={!view.all.length} onClick={exportList}>Download CSV</button>}
+        {csv && <details className="psv-menu"><summary className="psv-btn psv-small">Download CSV</summary><div role="menu"><button type="button" role="menuitem" data-export-list disabled={!view.all.length} onClick={e => { exportList(); e.currentTarget.closest('details')?.removeAttribute('open'); }}>All filtered rows</button><button type="button" role="menuitem" data-export-record disabled={busy || !view.shown.length} onClick={e => { if (picked.current) void exportRecord(picked.current); e.currentTarget.closest('details')?.removeAttribute('open'); }}>Selected record · full details</button></div></details>}
         {p.note && <small>{p.note}</small>}
       </div>
       <SplitView<T> key={p.tab} label={p.label} rows={view.shown} rowKey={p.rowKey} item={p.item} initialKey={p.initialKey} onSelect={p.onSelect}
         empty={<>{p.rows.length ? 'No matches here.' : p.empty ?? 'Nothing here yet.'}{p.rows.length > 0 && <> <button type="button" className="psv-link" onClick={clear}>Clear filters</button></>}</>}
         listFooter={<footer className="psv-foot" role="status">{view.start + 1}–{view.start + view.shown.length} of {view.all.length}<span className="psv-grow" />{view.page > 0 && <button type="button" className="psv-btn psv-small" onClick={() => setPage(view.page - 1)}>‹ Previous</button>}{view.start + BOARD_PAGE_SIZE < view.all.length && <button type="button" className="psv-btn psv-small" onClick={() => setPage(view.page + 1)}>Next ›</button>}</footer>}
-        detail={row => <>{p.detail(row, { exportRecord: () => void exportRecord(row), busy })}{csv && csv.recordButton !== false && <div className="psv-record-export"><button type="button" className="psv-btn psv-small" data-export-record disabled={busy} onClick={() => void exportRecord(row)}>Download this record (CSV)</button></div>}</>} />
+        detail={row => { picked.current = row; return p.detail(row, { exportRecord: () => void exportRecord(row), busy }); }} />
     </>}</div>
   </div>;
 }

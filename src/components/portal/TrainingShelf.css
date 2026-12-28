@@ -35,3 +35,5 @@
 .tv-history { padding: 12px 22px 18px; } .tv-history summary { cursor: pointer; font-weight: 700; font-size: 15px; margin-bottom: 10px; } .tv-history summary small { font-weight: 400; color: #5c7389; }
 .tv-board :focus-visible { outline: 3px solid #df8b39; outline-offset: -3px; }
 @media(max-width:820px){ .tv-library { padding: 10px; } .tv-tabs button { padding: 8px; font-size: 12px; } }
+.tv-check { display: flex; align-items: center; gap: 4px; flex-basis: 100%; font-size: 12px; color: #465f75; cursor: pointer; } .tv-check input { width: 16px; height: 16px; accent-color: #1769a6; }
+.tv-note { color: #5c7389; font-size: 12px; }

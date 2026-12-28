@@ -1,5 +1,5 @@
 import { Link, useSearch } from "@tanstack/react-router";
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Award, BookOpen, FileText, PlayCircle, ShoppingBag } from "lucide-react";
 import { listPublicCourses, listMyEnrollments } from "@/lib/courses.functions";
 import { DsEmpty } from "@/components/ds/feedback";
@@ -24,6 +24,10 @@ export function TrainingTests() {
   const [viewer, setViewer] = useState(false), [term, setTerm] = useState('');
   // Earlier section links (?training=…) open the matching status.
   const [status, setStatus] = useState<State | ''>(() => SECTION_STATE[trainingSectionId(search.training) ?? ''] ?? '');
+  // Personal checklist kept on this device only; never read as course progress.
+  const [reviewed, setReviewed] = useState<string[]>([]);
+  useEffect(() => { try { setReviewed(JSON.parse(localStorage.getItem('mfn-training-reviewed') ?? '[]')); } catch { /* unreadable list starts empty */ } }, []);
+  const toggleReviewed = (id: string, on: boolean) => setReviewed(prev => { const next = on ? [...new Set([...prev, id])] : prev.filter(x => x !== id); try { localStorage.setItem('mfn-training-reviewed', JSON.stringify(next)); } catch { /* storage unavailable */ } return next; });
   const shelves = useRef<Record<string, HTMLDivElement | null>>({});
   const courses = usePortalQuery({ queryKey: ["public-courses"], queryFn: () => listPublicCourses() });
   const mine = usePortalQuery({ queryKey: ["my-enrollments"], queryFn: () => listMyEnrollments() });
@@ -59,7 +63,7 @@ export function TrainingTests() {
     <div className="tv-shelf" ref={el => { shelves.current[id] = el; }} tabIndex={0} role="group" aria-label={title}>{rows.map(c => <article key={c.id} className={`tv-volume ${guide(c) ? 'tv-guide' : ''}`} data-course-state={stateOf(c)}>
       <div className="tv-cover"><b>{stateOf(c)}</b>{guide(c) ? <FileText aria-hidden /> : <BookOpen aria-hidden />}</div>
       <h3>{c.title}</h3><p>{line(c)}{!guide(c) && c.summary ? <span className="tv-summary">{c.summary}</span> : null}</p>
-      <footer>{action(c)}<Link to="/shop/$slug" params={{ slug: c.slug }} onClick={stop} className="tv-link">{guide(c) ? 'Guide details' : 'Course details'}</Link></footer>
+      <footer>{action(c)}<Link to="/shop/$slug" params={{ slug: c.slug }} onClick={stop} className="tv-link">{guide(c) ? 'Guide details' : 'Course details'}</Link><label className="tv-check"><input type="checkbox" checked={reviewed.includes(c.id)} onChange={e => toggleReviewed(c.id, e.target.checked)} />Reviewed</label></footer>
     </article>)}</div>
   </section>;
 
@@ -74,7 +78,7 @@ export function TrainingTests() {
     <div className="tv-head"><h2>Training &amp; Resources</h2><p>Your courses, certificates and purchased guides.</p></div>
     <div className="tv-tabs" role="tablist" aria-label="Training status">{(['', ...STATES] as const).map(s => <button key={s || 'all'} type="button" role="tab" aria-selected={status === s} onClick={() => setStatus(s)}>{s || 'All'}<span>{count(s)}</span></button>)}</div>
     <div className="tv-panel">
-      <div className="tv-tools"><input type="search" aria-label="Search courses or resources" placeholder="Search courses or resources" value={term} onChange={e => setTerm(e.target.value)} /><span className="grow" />{preview.active && <button type="button" className="tv-ghost" onClick={() => setViewer(true)}>Preview resource</button>}<button type="button" className="tv-ghost" disabled={!visible.length} onClick={exportCsv}>Download CSV</button></div>
+      <div className="tv-tools"><input type="search" aria-label="Search courses or resources" placeholder="Search courses or resources" value={term} onChange={e => setTerm(e.target.value)} /><span className="grow" /><small className="tv-note">Reviewed checkmarks are your own list on this device only, not course progress.</small>{preview.active && <button type="button" className="tv-ghost" onClick={() => setViewer(true)}>Preview resource</button>}<button type="button" className="tv-ghost" disabled={!visible.length} onClick={exportCsv}>Download CSV</button></div>
       <div className="tv-library">
         {shelf('training-courses', 'Courses & certificates', visible.filter(c => !guide(c)))}
         {shelf('training-purchases-resources', 'Resource shelf', visible.filter(guide))}
