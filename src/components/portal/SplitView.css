@@ -181,3 +181,32 @@
 .psv-rel-btn:hover:not(:disabled) { background: #e4f1fc; } .psv-rel-btn:disabled { opacity: .5; cursor: default; }
 .psv-rel-primary { background: #1769a6; border-color: #1769a6; color: #fff; } .psv-rel-primary:hover:not(:disabled) { background: #114f82; }
 .psv-messaging.psv-account :is(button, a)[class*="bg-ds-sky"], .psv-messaging.psv-account [aria-current="true"] { background: #edf6ff !important; box-shadow: inset 4px 0 #1769a6; }
+
+/* v10 Messaging inbox and Earnings & Payments: real split markup, scoped to these two boards. */
+.psv-check { display: flex; align-items: center; gap: 6px; color: #5c7389; font-size: 13px; }
+.psv-pick-date { flex: none; color: #5c7389; font-size: 12px; font-weight: 400; }
+.psv-messaging .psv-thread { display: block; padding: 18px; }
+.psv-messaging .psv-thread-head { border: 2px dotted #c3d6e5 !important; border-radius: 9px; background: #edf4fb !important; padding: 13px 16px; }
+@media (min-width: 761px) {
+  .psv-messaging .psv { grid-template-columns: minmax(280px, 35%) minmax(0, 1fr); }
+  .psv-messaging .psv-list { max-height: clamp(180px, calc(100dvh - 354px), 520px); overscroll-behavior: contain; }
+  .psv-messaging .psv-thread { max-height: clamp(255px, calc(100dvh - 288px), 650px); overflow: auto; }
+  .psv-earnings .psv { grid-template-columns: minmax(240px, 30%) minmax(0, 1fr); border: 1px solid #d8e2ec; border-radius: 10px; }
+}
+.psv-tools label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.psv-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; min-width: 0; margin: 12px 0; padding: 14px 16px; border-radius: 8px; background: #eef5fc; color: #173451; font-size: 14px; }
+.psv-strip > div:first-child { flex: 1; min-width: 180px; }
+.psv-strip strong { margin-left: 6px; font-size: 18px; }
+.psv-strip small { display: block; color: #5c7389; font-size: 12px; }
+.psv-strip-amount { display: block; font-size: 24px; line-height: 1.2; }
+.psv-earnings { color: #173451; }
+.psv-earnings .psv-panel > * { margin: 0 !important; padding: 0 16px 16px; }
+.psv-earnings .psv-panel .psv-tools { margin: 0 -16px 12px !important; }
+.psv-earnings .psv-panel .psv-earn-body { padding: 0; }
+.psv-earnings .psv-groupby { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.psv-earnings .finance-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.psv-earnings .finance-status-tile { display: block; height: auto; min-height: 0; padding: 10px 13px !important; border: 1px solid #cad9e6 !important; border-radius: 7px !important; background: #f3f8fc !important; color: #173451 !important; text-align: left; white-space: normal; box-shadow: none !important; }
+.psv-earnings .finance-status-tile:hover, .psv-earnings .finance-status-tile[aria-pressed="true"] { border-color: #1769a6 !important; background: #e3f3ff !important; }
+.psv-earnings .psv-ledger :is(th, td) { white-space: nowrap; }
+.psv-earnings .psv-more { border: 2px dotted #c3d6e5; border-radius: 9px; padding: 10px 13px; }
+.psv-earnings .psv-more > summary { cursor: pointer; font-weight: 600; }

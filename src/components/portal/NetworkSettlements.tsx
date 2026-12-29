@@ -14,7 +14,6 @@ import { AdminSettlementTools } from '@/components/admin/AdminSettlementTools';
 import { TIER_LABELS } from '@/lib/network-settlement-rules';
 import { usePortalQuery, usePortalMutation, usePortalPreview } from './preview-data';
 
-import { MiniMonth } from './MiniMonth';
 import { SettlementTripLegs } from './EarningsBreakdown';
 import { downloadCsv } from './SplitView';
 import { CalendarDays } from 'lucide-react';
@@ -29,7 +28,7 @@ const cents = (c: number | null | undefined) => c == null ? NOT_RECORDED : `${c 
 const accountType = (r: SettlementRow) => !r.counterparty_account_type ? NOT_RECORDED : r.counterparty_account_type === 'provider' ? 'Provider' : organizationLabel(r.counterparty_organization_type);
 const shortDate = (iso: string) => iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(2, 4)}` : '';
 /** Compact MM/DD/YY field; the calendar beside it stays the picker. Incomplete text never changes the range. */
-function ShortDateField({ label, value, onChange, onFocus }: { label: string; value: string; onChange: (iso: string) => void; onFocus: () => void }) {
+function ShortDateField({ label, value, onChange, onFocus }: { label: string; value: string; onChange: (iso: string) => void; onFocus?: () => void }) {
   const [text, setText] = useState(shortDate(value));
   useEffect(() => setText(shortDate(value)), [value]);
   const commit = (t: string) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(t.trim()); if (!t.trim()) return onChange(''); if (!m) return setText(shortDate(value)); const iso = `20${m[3]}-${m[1]!.padStart(2, '0')}-${m[2]!.padStart(2, '0')}`; if (Number.isNaN(Date.parse(`${iso}T12:00:00Z`)) || new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10) !== iso) return setText(shortDate(value)); onChange(iso); };
@@ -47,7 +46,7 @@ const GROUPS: { label: string; states: SettlementState[]; tone: string }[] = [
   { label: 'Failed', states: ['failed'], tone: 'finance-soft-peach' },
 ];
 
-export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
+export function NetworkSettlements({ admin = false, onBack }: { admin?: boolean; onBack?: () => void }) {
   const preview = usePortalPreview();
   const list = useServerFn(listSettlements), dispute = useServerFn(fileSettlementDispute), readiness = useServerFn(getConnectReadiness);
   const qc = useQueryClient();
@@ -57,9 +56,6 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => { setNow(new Date()); }, []);
-  const [dateTarget, setDateTarget] = useState<'from' | 'to' | null>(null);
-  const today = now ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now) : new Date().toISOString().slice(0, 10);
-  const pickDate = (date: string) => { if (dateTarget === 'from') setFrom(date); else if (dateTarget === 'to') setTo(date); else { setFrom(date); setTo(date); } };
   const [open, setOpen] = useState<SettlementRow | null>(null);
   const [group, setGroup] = useState<string | null>(null);
   const detailWindow = useDetailWindow(open !== null);
@@ -75,7 +71,7 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
     onError: (e: Error) => toast.error(e.message),
   });
   const sideSum = (items: typeof withState, side: string) => items.filter(x => x.r.side === side).reduce((a, x) => a + x.r.receiver_payout_cents, 0);
-  const clearFilters = () => { setFrom(''); setTo(''); setDateTarget(null); setGroup(null); };
+  const clearFilters = () => { setFrom(''); setTo(''); setGroup(null); };
   const exportCsv = () => { if (preview.active) { toast('Preview only — no file was created or downloaded.'); return; } downloadCsv(`settlements${from ? `-${from}` : ''}${to ? `-${to}` : ''}`, [['Settlement', 'Trip', 'Date', 'Provider', 'Direction', 'Status', 'Amount (USD)', 'Leg', 'Account type', 'Account ID', 'Accepted amount (USD)', 'Pay by', 'Release eligible', 'Hold'], ...shown.map(x => { const rec = settlementReconciliation(x.r); return [x.r.mfn_id, x.r.source_mfn_id ?? '', settlementDate(x.r.created_at), x.r.counterparty_name ?? '', settlementLedgerSide(x.r.side), SETTLEMENT_LABELS[x.s], (x.r.receiver_payout_cents / 100).toFixed(2), rec.legsLabel, accountType(x.r), x.r.counterparty_mfn_id ?? '', rec.acceptedCents == null ? '' : (rec.acceptedCents / 100).toFixed(2), settlementDate(x.r.payment_deadline_at), settlementDate(x.r.release_eligible_at), settlementHoldLabel(x.r.hold_days)]; })]); };
   const cs = connectState(preview.active ? null : (cq.data as never) ?? null);
 
@@ -84,15 +80,14 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
     {!admin && <p className="ds-caption">Stripe Connect status: <strong>{CONNECT_LABELS[cs]}</strong> · Set up or manage Stripe Express payouts in <Link className="text-ds-primary underline" to="/portal/account" search={{section:'membership'}}>Provider Settings</Link>.</p>}
 
     <div className="space-y-3">
-      <section className="finance-v10-tools" aria-label="Settlement date range" data-testid="settlement-filters">
+      <section className="psv-tools" aria-label="Settlement date range" data-testid="settlement-filters">
         <div className="finance-date-panel grid w-56 grid-cols-2 gap-2">
-          <ShortDateField label="From" value={from} onChange={setFrom} onFocus={() => setDateTarget('from')} />
-          <ShortDateField label="To" value={to} onChange={setTo} onFocus={() => setDateTarget('to')} />
+          <ShortDateField label="From" value={from} onChange={setFrom} />
+          <ShortDateField label="To" value={to} onChange={setTo} />
         </div>
-        <details className="relative"><summary className="cursor-pointer list-none rounded-ds-sm border border-ds-border bg-white px-3 py-1.5 text-sm font-semibold text-ds-primary">Calendar</summary><div className="finance-date-panel absolute left-0 z-20 mt-1 w-60 rounded-ds-sm bg-white p-1 shadow-lg"><MiniMonth value={(dateTarget === 'to' ? to : from) || to || today} from={from} to={to} onPick={pickDate} /></div></details>
         <DsButton variant="ghost" size="sm" disabled={!from && !to && !group} onClick={clearFilters}>Clear filters</DsButton>
         <span className="grow" />
-        <DsButton variant="secondary" size="sm" onClick={() => { clearFilters(); setOpen(null); }}>‹ Back to overview</DsButton>
+        <DsButton variant="secondary" size="sm" onClick={() => { clearFilters(); setOpen(null); onBack?.(); }}>‹ Back to overview</DsButton>
         <DsButton variant="secondary" size="sm" disabled={!shown.length} onClick={exportCsv}>Download CSV</DsButton>
       </section>
       <div role="group" aria-label="Filter settlements by status" className="portal-finance-summary finance-status-grid">
@@ -100,10 +95,10 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
           return <DsButton variant="ghost" type="button" key={g.label} aria-pressed={on} onClick={() => setGroup(on ? null : g.label)} className={`${g.tone} finance-status-tile`}><span className="block ds-caption uppercase">{g.label}</span>{admin ? <span className="block ds-label tabular-nums portal-money">{money(sum)}</span> : <><span className="block ds-caption tabular-nums">Receivable <strong className="portal-money">{money(sideSum(items, 'receiver'))}</strong></span><span className="block ds-caption tabular-nums">Payable <strong className="portal-money">{money(sideSum(items, 'sender'))}</strong></span></>}<span className="block ds-caption">{items.length} settlement{items.length === 1 ? '' : 's'}</span></DsButton>; })}
       </div>
     </div>
-    <div className="portal-toolbar flex flex-wrap items-center justify-between gap-2" data-testid="settlement-toolbar"><p role="status" className="ds-caption tabular-nums">{activeGroup ? `${activeGroup.label} · ` : ''}{shown.length} of {rows.length} settlements · Receivable <strong className="portal-money" data-testid="receivable-total">{money(sideSum(shown, 'receiver'))}</strong> · Payable <strong className="portal-money" data-testid="payable-total">{money(sideSum(shown, 'sender'))}</strong> · shown separately, never added together</p></div>
+    <div className="psv-strip" role="status" data-testid="settlement-toolbar"><div>{shown.length} of {rows.length} records · {activeGroup ? activeGroup.label : 'All statuses'}<small>Select a settlement or trip ID for details. Receivable and payable are shown separately, never added together.</small></div><div>Receivable <strong className="portal-money" data-testid="receivable-total">{money(sideSum(shown, 'receiver'))}</strong></div><div>Payable <strong className="portal-money" data-testid="payable-total">{money(sideSum(shown, 'sender'))}</strong></div></div>
 
     {q.isLoading && !preview.active ? <p className="ds-body">Loading settlements…</p> : q.isError && !preview.active ? <p className="ds-body">Settlements are unavailable right now.</p> : withState.length === 0 ? <p className="ds-body">No Network settlements yet. A settlement appears when a referral is accepted.</p> :
-      <section className="portal-business-section"><h2 className="portal-business-heading ds-subheading uppercase">Network settlement history</h2><div className="portal-business-body finance-worksheet"><RecordTable tableId="network-settlement-worksheet" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} columns={[
+      <section aria-label="Network settlement history" className="psv-ledger"><div className="finance-worksheet"><RecordTable tableId="network-settlement-worksheet" rows={shown} rowKey={x=>x.r.id} onRowClick={x=>setOpen(x.r)} rowLabel={x=>`Open settlement ${x.r.mfn_id}`} columns={[
         {id:'reference',label:'Settlement',minWidth:136,width:136,sortValue:x=>x.r.mfn_id,render:x=><DsButton variant="ghost" size="sm" className="finance-ref" onClick={()=>setOpen(x.r)}>{x.r.mfn_id}</DsButton>},
         {id:'trip',label:'Trip',minWidth:136,width:136,sortValue:x=>x.r.source_mfn_id,render:x=>x.r.source_mfn_id?<DsButton variant="ghost" size="sm" className="finance-ref" onClick={()=>setOpen(x.r)}>{x.r.source_mfn_id}</DsButton>:NOT_RECORDED},
         {id:'date',label:'Date',minWidth:84,width:84,sortValue:x=>x.r.created_at,render:x=>settlementDate(x.r.created_at)},
@@ -124,6 +119,7 @@ export function NetworkSettlements({ admin = false }: { admin?: boolean }) {
     {open && <div role="dialog" aria-modal="true" aria-label={`Settlement ${open.mfn_id}`} className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ds-on-bg/40 p-4">
       <div {...detailWindow.windowProps} className="portal-custom-dialog w-full max-w-4xl rounded-ds border border-ds-border bg-ds-surface p-5 space-y-4">
         <div className="portal-dialog-header flex items-center justify-between gap-3"><h3 className="ds-h4">Settlement {open.mfn_id}</h3><div className="flex shrink-0 items-center gap-1">{detailWindow.control}<DsButton variant="ghost" onClick={() => setOpen(null)}>Close</DsButton></div></div>
+        <div className="psv-strip" data-testid="settlement-strip"><div>{open.side === 'sender' ? 'You owe' : open.side === 'receiver' ? 'Due to you' : 'Settlement amount'} · {open.counterparty_name ?? NOT_RECORDED}<b className="psv-strip-amount portal-money">{money(open.receiver_payout_cents)}</b></div><StatusPill status={SETTLEMENT_LABELS[effectiveSettlementState(open)]} /></div>
         {(() => { const rec = settlementReconciliation(open); return <section aria-label="Award reconciliation" className="rounded-ds border border-ds-border bg-ds-surface p-3 ds-caption tabular-nums"><p className="ds-label uppercase">Award reconciliation</p>
           <dl className="grid gap-x-5 gap-y-3 rounded-[9px] border-2 border-dotted border-[#c3d6e5] p-[13px] sm:grid-cols-2 md:grid-cols-3">
             <div><dt className="text-ds-on-subtle">{rec.direction === 'Sent' ? 'Sent to' : rec.direction === 'Received' ? 'Received from' : 'Counterparty'}</dt><dd>{open.counterparty_name ?? NOT_RECORDED} · {open.counterparty_mfn_id ?? NOT_RECORDED}</dd></div>

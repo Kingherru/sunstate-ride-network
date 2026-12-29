@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { DsField, DsInput, DsSelect } from '@/components/ds/controls';
 import { listEarningsLegs } from '@/lib/earnings-breakdown.functions';
 import { earningsTotals, groupEarnings, legLabel, periodRange, NOT_RECORDED, type EarningsLeg, type GroupBy, type Period } from '@/lib/earnings-breakdown';
 import { settlementDate } from '@/lib/network-settlement-rules';
@@ -21,7 +20,7 @@ export function EarningsLegTable({ legs, onTrip }: { legs: EarningsLeg[]; onTrip
 }
 
 /** Daily, weekly or monthly leg records grouped by driver, vehicle, provider or patient. Payables are listed apart and never added to income. */
-export function EarningsBreakdown() {
+export function EarningsBreakdown({ onBack }: { onBack?: () => void }) {
   const [period, setPeriod] = useState<Period>('weekly'), [by, setBy] = useState<GroupBy>('driver'), [anchor, setAnchor] = useState(''), [page, setPage] = useState(0);
   useEffect(() => { setAnchor(etToday()); }, []);
   const preview = usePortalPreview(), list = useServerFn(listEarningsLegs), openTrip = useRequestDetails();
@@ -30,23 +29,25 @@ export function EarningsBreakdown() {
   const legs = q.data ?? [], groups = groupEarnings(legs, by), all = earningsTotals(legs);
   const pages = Math.max(1, Math.ceil(groups.length / BOARD_PAGE_SIZE)), at = Math.min(page, pages - 1), shown = groups.slice(at * BOARD_PAGE_SIZE, (at + 1) * BOARD_PAGE_SIZE);
   const csv = () => { if (preview.active) { toast('Preview only — no file was created or downloaded.'); return; } downloadCsv(`earnings-breakdown-${range?.start}-${range?.end}`, [['Group', 'Trip', 'Date', 'Leg', 'Driver', 'Driver type', 'Vehicle', 'Provider', 'Patient', 'Receivable (USD)', 'Payable (USD, not income)', 'Driver pay (USD)', 'Leg status', 'Trip progress'], ...groups.flatMap(g => g.legs.map(l => [g.label, l.reference, l.date, legLabel(l), l.driver, l.driverType, l.vehicle, l.provider, l.patient, l.receivableCents == null ? '' : (l.receivableCents / 100).toFixed(2), l.payableCents == null ? '' : (l.payableCents / 100).toFixed(2), l.driverPayCents == null ? '' : (l.driverPayCents / 100).toFixed(2), l.status, l.tripProgress]))]); };
-  return <div className="psv-board space-y-3" data-testid="earnings-breakdown">
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,11rem))_1fr] lg:items-end">
-      <DsField label="Period">{p => <DsSelect {...p} value={period} onChange={e => { setPeriod(e.target.value as Period); setPage(0); }}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></DsSelect>}</DsField>
-      <DsField label="Date">{p => <DsInput {...p} type="date" value={anchor} onChange={e => { if (e.target.value) { setAnchor(e.target.value); setPage(0); } }} />}</DsField>
-      <DsField label="Group by">{p => <DsSelect {...p} value={by} onChange={e => { setBy(e.target.value as GroupBy); setPage(0); }}><option value="driver">Driver</option><option value="vehicle">Vehicle</option><option value="provider">Provider</option><option value="patient">Patient</option></DsSelect>}</DsField>
-      <div className="flex flex-wrap items-center justify-end gap-2"><span className="ds-caption">{range ? `${shortDay(range.start)} – ${shortDay(range.end)}` : ''}</span><button type="button" className="psv-btn" disabled={!legs.length} onClick={csv}>Download CSV</button></div>
+  return <div data-testid="earnings-breakdown">
+    <div className="psv-tools" role="toolbar" aria-label="Breakdown period">
+      {(['daily', 'weekly', 'monthly'] as Period[]).map(v => <button key={v} type="button" aria-pressed={period === v} className={`psv-btn psv-small ${period === v ? 'psv-btn-primary' : ''}`} onClick={() => { setPeriod(v); setPage(0); }}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
+      <input type="date" aria-label="Period date" value={anchor} onChange={e => { if (e.target.value) { setAnchor(e.target.value); setPage(0); } }} />
+      <small>{range ? `${shortDay(range.start)} to ${shortDay(range.end)}` : ''}</small><span className="psv-grow" />
+      <button type="button" className="psv-btn psv-small" onClick={() => onBack?.()}>‹ Back to overview</button><button type="button" className="psv-btn psv-small" disabled={!legs.length} onClick={csv}>Download CSV</button>
     </div>
-    <SplitGroup><SplitFacts items={[['Leg records', all.count], ['Receivables', earningsUsd(all.receivableCents)], ['Driver pay', earningsUsd(all.driverPayCents)], ['Payables · not income', earningsUsd(all.payableCents)], ['Legs without a recorded receivable', all.receivableMissing]]} /></SplitGroup>
+    <div className="psv-earn-body space-y-3">
+    <div className="psv-groupby" role="group" aria-label="Group by">Group by {(['driver', 'vehicle', 'provider', 'patient'] as GroupBy[]).map(v => <button key={v} type="button" aria-pressed={by === v} className={`psv-btn psv-small ${by === v ? 'psv-btn-primary' : ''}`} onClick={() => { setBy(v); setPage(0); }}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}</div>
+    <div className="psv-strip" role="status"><div>{all.count} leg records{all.receivableMissing ? ` · ${all.receivableMissing} without a recorded receivable` : ''}<small>Payables are listed apart and are not income. The CSV includes the full period.</small></div><div>Receivable <strong className="portal-money">{earningsUsd(all.receivableCents)}</strong></div><div>Driver pay <strong className="portal-money">{earningsUsd(all.driverPayCents)}</strong></div><div>Payable <strong className="portal-money">{earningsUsd(all.payableCents)}</strong></div></div>
     {q.isLoading ? <p role="status" className="ds-support">Loading leg records…</p> : q.isError ? <p role="alert" className="ds-support text-ds-error">Earnings breakdown is unavailable right now.</p> :
       <SplitView<(typeof groups)[number]> label="Earnings breakdown" rows={shown} rowKey={g => g.key} empty="No leg records in this period."
         item={g => ({ title: g.label, sub: `${g.legs.length} leg${g.legs.length === 1 ? '' : 's'} · Receivable ${earningsUsd(g.receivableCents)}`, sub2: `Driver pay ${earningsUsd(g.driverPayCents)}` })}
-        listFooter={pages > 1 ? <div className="flex items-center justify-between gap-2 p-2"><button type="button" className="psv-btn" disabled={!at} onClick={() => setPage(at - 1)}>Previous</button><span className="ds-caption">Page {at + 1} of {pages}</span><button type="button" className="psv-btn" disabled={at + 1 >= pages} onClick={() => setPage(at + 1)}>Next</button></div> : undefined}
+        listFooter={<footer className="psv-foot" role="status">{at * BOARD_PAGE_SIZE + 1}–{at * BOARD_PAGE_SIZE + shown.length} of {groups.length}<span className="psv-grow" />{at > 0 && <button type="button" className="psv-btn psv-small" onClick={() => setPage(at - 1)}>‹ Previous</button>}{at + 1 < pages && <button type="button" className="psv-btn psv-small" onClick={() => setPage(at + 1)}>Next ›</button>}</footer>}
         detail={g => <><SplitHead eyebrow={`Grouped by ${by}`} title={g.label} sub={`${g.legs.length} matching leg record${g.legs.length === 1 ? '' : 's'}`} />
           <SplitGroup title="Totals for this group"><SplitFacts items={[['Receivables', earningsUsd(g.receivableCents)], ['Driver pay', earningsUsd(g.driverPayCents)], ['Payables · not income', earningsUsd(g.payableCents)], ['Without a recorded receivable', g.receivableMissing]]} /></SplitGroup>
           <SplitGroup title="Leg records"><EarningsLegTable legs={g.legs} onTrip={l => openTrip({ kind: 'trip', id: l.tripId } as never)} /></SplitGroup></>} />}
     <p className="ds-caption">A receivable is shown per leg only when it is recorded for that leg: an accepted referral amount, or the trip total when the trip has one active leg. Multi-leg trip totals are not split or repeated across legs.</p>
-  </div>;
+  </div></div>;
 }
 
 /** Legs, driver, vehicle and driver pay for the trip behind a settlement, as far as the signed-in provider may read them. */
