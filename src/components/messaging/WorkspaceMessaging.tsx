@@ -101,14 +101,18 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
   const pageIndex = Math.min(listPage, Math.max(0, Math.ceil(conversations.length / 5) - 1));
   const shownConversations = providerConnections ? conversations.slice(pageIndex * 5, pageIndex * 5 + 5) : conversations;
   const listReady = !!demo || !(convosQuery.isLoading || recipientsQuery.isLoading || driversQuery.isLoading);
+  // A conversation the user explicitly opened (new recipient, lookup, deep link) stays open until the list catches up; it is never swapped for another thread.
+  const pinned = useRef<string | null>(initialConversationId ?? null);
+  const openId = (id: string) => { pinned.current = id; setSelected(id); };
   useEffect(() => {
-    if (!providerConnections || !listReady) return;
+    if (!providerConnections || !listReady || opening) return;
     const at = selected ? conversations.findIndex(c => c.id === selected) : -1;
-    if (at >= 0) { if (Math.floor(at / 5) !== pageIndex) setListPage(Math.floor(at / 5)); return; }
+    if (at >= 0) { if (pinned.current === selected) pinned.current = null; if (Math.floor(at / 5) !== pageIndex) setListPage(Math.floor(at / 5)); return; }
+    if (selected && pinned.current === selected) return;
     if (selected && unreadOnly && baseConversations.some(c => c.id === selected)) return; // just read: keep it open
     const first = shownConversations.find(c => !c.pending);
     if ((first?.id ?? null) !== selected && (first || !allConversations.some(c => c.id === selected))) setSelected(first?.id ?? null);
-  }, [conversations, listPage, selected, providerConnections, listReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [conversations, listPage, selected, providerConnections, listReady, opening]); // eslint-disable-line react-hooks/exhaustive-deps
   const selectedRow = allConversations.find(c => c.id === selected);
 
   async function openRecipient(row: Pick<ConversationRow, 'otherWorkspaceId' | 'driverId'>) {
@@ -116,9 +120,9 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
     setOpening(true); setSendError('');
     try {
       if (row.driverId) {
-        const r = await openDriver({ data: { workspaceId: row.otherWorkspaceId, driverId: row.driverId } }); setSelected(`driver:${r.conversationId}`);
+        const r = await openDriver({ data: { workspaceId: row.otherWorkspaceId, driverId: row.driverId } }); openId(`driver:${r.conversationId}`);
       } else {
-        const r = await startBusiness({ data: { senderWorkspaceId: effectiveWorkspaceId as string, targetWorkspaceId: row.otherWorkspaceId } }); setSelected(r.conversationId);
+        const r = await startBusiness({ data: { senderWorkspaceId: effectiveWorkspaceId as string, targetWorkspaceId: row.otherWorkspaceId } }); openId(r.conversationId);
       }
       await Promise.all([qc.invalidateQueries({ queryKey: ['workspace-conversations'] }), qc.invalidateQueries({ queryKey: ['driver-messaging'] })]);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Conversation unavailable.'); } finally { setOpening(false); }
@@ -188,7 +192,7 @@ export function WorkspaceMessaging({ mode, workspaceId, readOnly, driverMode = f
   const demoThread = demo?.find(d => d.convo.id === selected), thread: any = demoThread ? { ok: true, conversation: demoThread.convo, messages: demoThread.messages } : threadQuery.data?.ok ? threadQuery.data : null;
   const canCompose = !readOnly && !selectedRow?.pending && selectedRow?.canSend !== false && thread?.conversation.canSend !== false && (driverMode || !!effectiveWorkspaceId) && (mode === 'portal' ? !thread?.conversation.archived : true);
 
-  const lookup = mode === 'portal' && !readOnly && <NewMessageLookup workspaceId={effectiveWorkspaceId} demo={!!demo} localOnly={driverMode} recipients={allConversations.filter(c => c.canSend !== false && (driverMode || !!c.driverId)).map(c => ({ key: c.id, name: c.otherName, detail: messageCategoryLabel(c.category) }))} onPick={key => { const row = allConversations.find(c => c.id === key); if (row) { if (row.pending) void openRecipient(row); else setSelected(row.id); } }} onOpen={id => { setSelected(id); qc.invalidateQueries({ queryKey: ['workspace-conversations'] }); }} />;
+  const lookup = mode === 'portal' && !readOnly && <NewMessageLookup workspaceId={effectiveWorkspaceId} demo={!!demo} localOnly={driverMode} recipients={allConversations.filter(c => c.canSend !== false && (driverMode || !!c.driverId)).map(c => ({ key: c.id, name: c.otherName, detail: messageCategoryLabel(c.category) }))} onPick={key => { const row = allConversations.find(c => c.id === key); if (row) { if (row.pending) void openRecipient(row); else setSelected(row.id); } }} onOpen={id => { openId(id); qc.invalidateQueries({ queryKey: ['workspace-conversations'] }); }} />;
   const listStates = <>
           {!demo && (convosQuery.isLoading || recipientsQuery.isLoading || driversQuery.isLoading) && <p className='ds-support p-3'>Loading…</p>}
           {(wsQuery.isError || convosQuery.isError || recipientsQuery.isError) && <p role='alert' className='ds-support p-3 text-ds-error'>{driverMode ? 'Connected providers could not load. Please try again.' : 'Business conversations could not load. Please try again.'}</p>}
